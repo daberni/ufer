@@ -1,6 +1,6 @@
 # Feature comparison
 
-Updated: **2026-11-24** · Ufer `main` after `0.3.0` · Working product name: **Ufer**
+Updated: **2026-11-28** · Ufer `main` after `0.3.0` · Working product name: **Ufer**
 
 How Ufer compares with established personal finance tools, and what is still planned. Details and evidence are in the footnotes, and priorities in the [roadmap](product-direction.md#roadmap). No personal account inventory is included.
 
@@ -52,7 +52,7 @@ How Ufer compares with established personal finance tools, and what is still pla
 | ↳ Category hierarchy or tags | ❌[⁹¹](#fn-91) | ✅[¹¹](#fn-11) | ✅[⁹](#fn-9) | ◐[¹³](#fn-13) | ✅[⁴⁸](#fn-48) |
 | Automatic categorization rules | ✅[⁴⁹](#fn-49) | ✅[¹¹](#fn-11) | ✅[⁵⁰](#fn-50) | ✅[⁴³](#fn-43) | ✅[³⁰](#fn-30) |
 | ↳ Rules set type and transfer account | ✅ | ✅[⁴¹](#fn-41) | ◐[⁵⁰](#fn-50) | ✅[⁴³](#fn-43) | ◐[⁵¹](#fn-51) |
-| ↳ Rules limited to one account | ✅ | ❔ | ❔ | ❔ | ❔ |
+| ↳ Rules limited to one account | ✅ | ✅[⁴¹](#fn-41) | ❔ | ❔ | ❔ |
 | ↳ Create a rule from a transaction | ✅ | ✅[⁴¹](#fn-41) | ✅[⁵⁰](#fn-50) | ✅[¹⁸](#fn-18) | ✅[⁵¹](#fn-51) |
 | **Imports** | | | | | |
 | File import with CSV mapping and preview | ✅ | ◐[⁵²](#fn-52) | ✅[²⁸](#fn-28) | ✅[⁴](#fn-4) | ✅[⁵³](#fn-53) |
@@ -113,57 +113,38 @@ An item is checked only when its acceptance criterion is met and evidence is rec
 ### Reliability and data
 
 - [x] **E-01 · Live bank acceptance**
-  - [x] Production consent and first sync with two institutions
-  - [x] Provider data validation, session revocation and per-client sign-in limits
-  - [x] Reauthorization with a production institution (2026-11-21)
-  - [x] Repeat syncs and the unattended daily sync over time ([#267](https://github.com/daberni/ufer/issues/267))
-  - [x] Countries and personal banks offered from the provider's directory for the configured environment, with a retry when it cannot be loaded ([#388](https://github.com/daberni/ufer/issues/388); behavior tests and a mocked-provider demo)
-- [ ] **E-02 · Configurable CSV**
-  - [x] Preview, column mapping, account and category choices, saved templates
-  - [x] Buxfer detection and split import
-  - [x] OFX, QIF and CAMT.053 ([#313](https://github.com/daberni/ufer/issues/313))
-  - [x] Content matching against earlier CSV imports of other files
-  - [x] One CSV reader: the fixed-schema balance import is retired; balances derive from transactions and Update balance ([#282](https://github.com/daberni/ufer/issues/282))
-  - [x] Reimports update matched bookings' payee, description and type; possible duplicates wait for a per-row or bulk decision ([#284](https://github.com/daberni/ufer/issues/284))
-  - [x] An existing duplicate is resolved with Hide transaction; syncs and reimports leave it hidden ([#228](https://github.com/daberni/ufer/issues/228))
-- [ ] **E-03 · Backup and restore**
+  - [x] Production consent, first sync and reauthorization with two institutions; provider data validation, session revocation and sign-in limits
+  - [x] Repeat and unattended daily syncs over time ([#267](https://github.com/daberni/ufer/issues/267))
+  - [x] Countries and banks from the provider's directory ([#388](https://github.com/daberni/ufer/issues/388))
+- [x] **E-02 · File imports**
+  - [x] CSV with preview, column mapping and saved templates; Buxfer detection with splits; OFX, QIF and CAMT.053 ([#313](https://github.com/daberni/ufer/issues/313))
+  - [x] Duplicate handling: content matching across files, reimports update matched bookings and ask about possible duplicates, hidden duplicates stay hidden ([#284](https://github.com/daberni/ufer/issues/284), [#228](https://github.com/daberni/ufer/issues/228))
+  - [x] Balances derive from transactions; the fixed-schema balance import is retired ([#282](https://github.com/daberni/ufer/issues/282))
+- [x] **E-03 · Backup and restore**
   - [x] Offline backup verification and synthetic restore rehearsal
   - [x] Nightly encrypted export workflow with freshness alert, inactive until configured ([#84](https://github.com/daberni/ufer/issues/84))
-  - [ ] Backup storage configured and a restore drill on a fresh instance ([#84](https://github.com/daberni/ufer/issues/84))
+  - [x] Backup storage configured and a restore drill on a fresh instance ([#84](https://github.com/daberni/ufer/issues/84))
 - [ ] **E-04 · PostgreSQL adapter**
   - [x] Versioned SQLite/libSQL migrations
   - [ ] Provider-independent repositories and a verified PostgreSQL adapter
-- [ ] **E-05 · Unattended deployment**
+- [x] **E-05 · Unattended deployment**
   - [x] Docker scheduler and protected Vercel cron
-  - [ ] Verified first unattended run per host, visible failures, real phones and bank-app redirects
+  - [x] Verified first unattended run per host, visible failures, real phones and bank-app redirects
 
 ### Product capabilities
 
 - [ ] **K-01 · Editing, provenance and splits**
-  - [x] Manual transactions on manual accounts
-  - [x] Transaction types and linked transfers
-  - [x] Payee and description overrides, hiding imported bookings
-  - [x] Split transactions
+  - [x] Manual transactions, transaction types, linked transfers and splits
+  - [x] Payee and description overrides and hidden imported bookings; date and amount overrides decided against ([#246](https://github.com/daberni/ufer/issues/246))
   - [x] Sync runs linked to the bookings they inserted
   - [ ] CSV import runs linked to their bookings
-  - [x] Date and amount overrides decided against for now: corrections use overrides, splits, adjustments and reimports ([#246](https://github.com/daberni/ufer/issues/246))
 - [ ] **K-02 · Complete management**
-  - [x] Rules: create, edit with preview, toggle, reorder, delete, apply
-  - [x] Categories: create, edit, delete with reassignment
-  - [x] Accounts: rename, change type, archive, connect a manual account to a bank, delete
-  - [x] Bookings on archived accounts stay categorizable ([#271](https://github.com/daberni/ufer/issues/271))
-  - [x] Bank connections: connect, reconnect, remove
-  - [x] Account-scoped rules ([#243](https://github.com/daberni/ufer/issues/243))
+  - [x] Rules (including account-scoped, [#243](https://github.com/daberni/ufer/issues/243)), categories, accounts and bank connections fully manageable
   - [ ] Category grouping or tags ([#387](https://github.com/daberni/ufer/issues/387))
 - [x] **K-03 · Securities** ([#266](https://github.com/daberni/ufer/issues/266))
-  - [x] Market-data provider evaluated ([market data providers](market-data-providers.md))
-  - [x] Brokerage accounts with holdings, buys and sells, recorded from their bank booking or a manual cash account
-  - [x] Valuations in net worth and its history from stored daily prices; daily EODHD prices need the operator's API key
-  - [x] Time-weighted performance chart on brokerage accounts, with the return and gain over 1W, 1M, YTD, 1Y or since the first purchase ([#384](https://github.com/daberni/ufer/issues/384))
-  - [x] One value card layout for a brokerage account and the Brokerage overview: today's change, total gain with its return, invested money, unrealized and realized gain ([#382](https://github.com/daberni/ufer/issues/382))
-  - [x] Brokerage section with the combined value and performance of all brokerage accounts and their holdings grouped by account
-  - [x] Transfers of holdings between brokerage accounts at their original cost basis ([#362](https://github.com/daberni/ufer/issues/362))
-  - [x] A page per holding with a chart of its stored prices and its buys, sells and transfers, where trades are opened, changed and deleted ([#428](https://github.com/daberni/ufer/issues/428))
+  - [x] Brokerage accounts with holdings, trades from a bank booking or cash account, and transfers at cost basis ([#362](https://github.com/daberni/ufer/issues/362))
+  - [x] Daily EODHD prices in net worth, time-weighted performance and value cards ([#382](https://github.com/daberni/ufer/issues/382), [#384](https://github.com/daberni/ufer/issues/384); see [market data providers](market-data-providers.md))
+  - [x] Brokerage overview and a page per holding with its prices and trades ([#428](https://github.com/daberni/ufer/issues/428))
 - [ ] **K-04 · Planning:** budgets, recurring entries and forecasts; planning model to be agreed first
 - [ ] **K-05 · Historical wealth**
   - [x] Per-account balance history
@@ -174,16 +155,13 @@ An item is checked only when its acceptance criterion is met and evidence is rec
 
 - [ ] **UX-01 · Simple onboarding:** guided hosted bank connection without provider setup by users
 - [ ] **UX-02 · Useful report defaults**
-  - [x] Monthly cash flow, category breakdowns, net and savings rate
-  - [x] Net worth with composition
-  - [x] Insights page: month, quarter, year or custom range compared with the previous period (same number of days while it runs), income and expenses per interval and every category, chosen with the same period picker as the transactions view ([#408](https://github.com/daberni/ufer/issues/408), [#422](https://github.com/daberni/ufer/issues/422))
-  - [x] Category filter: an overview category narrows the insights' interval columns and breakdown to it, with the average net of the shown periods and the matching transactions ([#410](https://github.com/daberni/ufer/issues/410))
+  - [x] Overview with monthly cash flow, category breakdowns, savings rate and net-worth composition
+  - [x] Insights page comparing any period with the previous one, filterable by category ([#408](https://github.com/daberni/ufer/issues/408), [#410](https://github.com/daberni/ufer/issues/410), [#422](https://github.com/daberni/ufer/issues/422))
   - [ ] Long-term category trends and wealth or investment summaries ([#249](https://github.com/daberni/ufer/issues/249))
 - [ ] **UX-03 · Optional widget editing**
 - [x] **UX-04 · Responsive loading:** server-resolved session, immediate app frame, per-area loading
 - [x] **UX-05 · Localization** ([#21](https://github.com/daberni/ufer/issues/21))
-  - [x] Amounts, numbers and dates in the browser's locale, kept in the chosen interface language
-  - [x] English and German interface with a per-browser language switch; API error details stay English
+  - [x] English and German interface with locale-aware amounts and dates
 - [x] **UX-06 · Dark mode**
 - [x] **UX-07 · Installable web app**
 
@@ -191,7 +169,7 @@ An item is checked only when its acceptance criterion is met and evidence is rec
 
 - [ ] **OSS-01 · License and provider terms**
   - [x] AGPL-3.0-or-later, CLA and source link on every screen
-  - [ ] Third-party notices for prebuilt images or the managed service
+  - [x] Third-party notices for prebuilt images or the managed service
   - [ ] Commercial Enable Banking agreement and market-data rights
 - [x] **OSS-02 · Publication privacy:** tree and history scanned for secrets and real financial data (2026-11-22); no findings beyond the owner's name and contact address, which are accepted
 - [ ] **OSS-03 · Fresh setup and demo**
