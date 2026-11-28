@@ -32,7 +32,8 @@ export function AccountDetailActions({
   const close = () => setDialog(false);
   const addTransaction = () => setDialog(true);
   const brokerage = account.kind === "brokerage";
-  const acceptsEntries = account.provider === "manual" && account.archived_at === null;
+  // A holding's trade form identifies its security by ISIN, so a security without one gets no Add trade there.
+  const acceptsEntries = account.provider === "manual" && account.archived_at === null && isin !== null;
   const label = brokerage ? t("addTrade") : t("addTransaction");
   const holding = isin !== undefined;
 
