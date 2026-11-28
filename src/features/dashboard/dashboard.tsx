@@ -75,7 +75,7 @@ function DashboardShell({ children }: {
   // The holding's own query, shared with its page: its actions appear only once the account holds the security, and its failure shows on the page.
   const holding = useBrokerageHolding(accountId, holdingSecurity, view === "holding");
   const selectedAccount = view === "account" || view === "holding" ? accounts.data?.find(account => account.id === accountId) : undefined;
-  const selectedSecurity = view === "holding" ? holding.data?.security : undefined;
+  const selectedSecurity = view === "holding" && holding.isSuccess ? holding.data.security : undefined;
   let heading = view === "account" ? selectedAccount?.name ?? t("views.accountDetails") : t(`navigation.${nav.id}.heading`);
 
   if (view === "import") {
