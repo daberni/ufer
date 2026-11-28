@@ -127,7 +127,7 @@ function DashboardShell({ children }: {
             {selectedAccount && (view === "account" || selectedSecurity) ? (
               <div className={styles["account-actions"]}>
                 <AccountDetailActions
-                  key={selectedAccount.id}
+                  key={`${selectedAccount.id}:${selectedSecurity?.id ?? ""}`}
                   account={selectedAccount}
                   isin={selectedSecurity?.isin}
                   manualAccounts={bookableManualAccounts(activeAccounts(accounts.data ?? []))}
