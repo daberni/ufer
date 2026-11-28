@@ -15,6 +15,7 @@ import { TradeDialog } from "@/features/securities/components/trade-dialog";
 /**
  * The selected account's actions in the page heading: its "…" menu and, for an active manual account, "Add transaction" (on a brokerage account "Add trade"), which phones offer inside the menu.
  * Its balance is updated beside the balance. Changing accounts remounts the actions and closes their dialogs.
+ * A holding's page shows only "Add trade": its heading names the security, so account management stays on the account page.
  */
 export function AccountDetailActions({
   account,
@@ -22,8 +23,8 @@ export function AccountDetailActions({
   manualAccounts
 }: {
   account: Account;
-  /** On a holding's page, the trade form starts with its security. */
-  isin?: string;
+  /** On a holding's page, the trade form starts with its security; null when the security has no ISIN. */
+  isin?: string | null;
   manualAccounts: Account[];
 }) {
   const t = useTranslations("accounts.actions");
@@ -33,12 +34,13 @@ export function AccountDetailActions({
   const brokerage = account.kind === "brokerage";
   const acceptsEntries = account.provider === "manual" && account.archived_at === null;
   const label = brokerage ? t("addTrade") : t("addTransaction");
+  const holding = isin !== undefined;
 
   return (
     <>
-      <AccountMenu account={account} addTransaction={acceptsEntries ? addTransaction : undefined} addLabel={label} />
+      {!holding && <AccountMenu account={account} addTransaction={acceptsEntries ? addTransaction : undefined} addLabel={label} />}
       {acceptsEntries && (
-        <button className={clsx(ui["button"], ui["primary"], styles["add"])} onClick={addTransaction}>
+        <button className={clsx(ui["button"], ui["primary"], !holding && styles["add"])} onClick={addTransaction}>
           <Plus size={15} />
           {label}
         </button>
@@ -47,7 +49,7 @@ export function AccountDetailActions({
         <TradeDialog
           brokerageAccounts={[account]}
           accountId={account.id}
-          isin={isin}
+          isin={isin ?? undefined}
           settlementAccounts={manualAccounts}
           close={close}
         />

@@ -129,7 +129,7 @@ function DashboardShell({ children }: {
                 <AccountDetailActions
                   key={selectedAccount.id}
                   account={selectedAccount}
-                  isin={selectedSecurity?.isin ?? undefined}
+                  isin={selectedSecurity?.isin}
                   manualAccounts={bookableManualAccounts(activeAccounts(accounts.data ?? []))}
                 />
                 {showSync && <SyncButton bankAccounts={bankAccounts} showConnections={() => router.push(bankConnectionsHref)} />}
