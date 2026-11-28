@@ -145,3 +145,22 @@ test("closes before a split are shown in the units held after it, so the split i
 
   assert.deepEqual(detail.prices.map(price => price.close_micros), [112_000_000, 111_000_000, 54_000_000]);
 });
+
+test("a split after the latest close shows the holding's price in the units held", async context => {
+  await isolatedDatabase(context);
+  const db = await (globalThis as unknown as {
+    budgetDb: Promise<Database>
+  }).budgetDb;
+
+  await db.insert(schema.securitySplits).values({
+    security_id: "etf",
+    date: "2026-10-14",
+    numerator: 2,
+    denominator: 1
+  });
+
+  const detail = await readBrokerageHolding("depot", "etf", now);
+
+  assert.equal(detail.prices[0].close_micros, 56_000_000);
+  assert.equal(detail.holding.price?.close_micros, 56_000_000);
+});

@@ -241,6 +241,7 @@ export function valueHolding(quantityMicros: number, splits: PositionSplit[], pr
     status: age > staleAfterDays ? "stale" : "current",
     // A split newer than the close leaves the close in pre-split units until a newer quote arrives.
     value_minor: amountMinor(quantityBeforeSplits(quantityMicros, splits, price.date, date), price.close_micros, currency),
-    price
+    // The reported close is in the held units, so it matches the quantity and cost beside it.
+    price: closesAfterSplits([price], splits.filter(split => split.date <= date))[0]
   };
 }
