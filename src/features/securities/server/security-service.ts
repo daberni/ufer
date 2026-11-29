@@ -13,7 +13,7 @@ import { readAccountTransfers } from "./transfer-repository";
 import { parseMicros } from "../quantities";
 import { priceSourceStatus } from "./price-update-service";
 import { changeSummary, valueHoldings } from "../valuation";
-import { performanceSeries, totalReturn } from "../performance";
+import { firstPurchase, performanceSeries, totalReturn } from "../performance";
 import { readHoldingInputs } from "./valuation-repository";
 import { readPriceHistory, readSplits } from "./price-repository";
 import { settlementRefusal, settlementWindowDays, tradeCashAmount, type SettlementRefusal } from "../trade-decisions";
@@ -521,7 +521,7 @@ export async function readCombinedBrokeragePerformance(now = Temporal.Now.instan
         missing: valueHoldings(holdings, date).missing,
         points: performanceSeries(history, date),
         summary: changeSummary(holdings, date),
-        total_return: totalReturn(performanceSeries(holdings, date))
+        total_return: totalReturn(performanceSeries(holdings, date), firstPurchase(holdings))
       };
     })
   };

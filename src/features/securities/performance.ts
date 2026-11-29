@@ -19,15 +19,23 @@ export type PerformancePoint = {
  * Only periods with holdings count: the series starts the day before the first holding, ends on the date the last one is closed, and leaves out the dates between a closing and the next holding, which hold nothing to perform.
  * A transfer is an external flow of the single account at the moved quantity's value on its date: received like a buy, sent like a sale. Across several accounts both legs cancel, so a transfer changes no combined figure.
  */
-/** The time-weighted return since the first trade and that trade's date, or null without any trade. The series opens the day before the first trade, so its second point is the first purchase. */
-export function totalReturn(points: PerformancePoint[]) {
-  const first = points[1];
+/**
+ * The time-weighted return from `since` through the series' end and that date, or null without any trade; `since` defaults to the series' first trade, whose point follows the zero start point.
+ * The combined overview starts at the first purchase of the shown accounts, so a transfer received earlier from an archived account does not date it.
+ */
+export function totalReturn(points: PerformancePoint[], since = points[1]?.date) {
+  const start = since ? points.findLast(point => point.date < since) : undefined;
   const last = points[points.length - 1];
 
-  return first && last ? {
-    ratio: last.growth - 1,
-    since: first.date
+  return since && start && last ? {
+    ratio: last.growth / start.growth - 1,
+    since
   } : null;
+}
+
+/** The date of the first buy among the holdings, or undefined without any. */
+export function firstPurchase(holdings: HoldingInputs[]) {
+  return holdings.flatMap(holding => holding.trades).filter(trade => trade.side === "buy").map(trade => trade.date).sort()[0];
 }
 
 export function performanceSeries(holdings: HoldingInputs[], endDate: string): PerformancePoint[] {

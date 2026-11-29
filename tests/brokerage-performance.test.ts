@@ -5,6 +5,7 @@ import type { Database } from "../src/server/database/connection";
 import * as schema from "../src/server/database/schema";
 import { readBrokeragePerformance, readCombinedBrokeragePerformance } from "../src/features/securities/server/security-service";
 import { performanceInRange, pricesInRange } from "../src/features/securities/performance-range";
+import { recordTransfer } from "../src/features/securities/server/transfer-service";
 import { depot, isolatedDatabase, now, security, settlementAccount, trade } from "./fixtures/brokerage";
 
 async function price(db: Database, securityId: string, date: string, close: number) {
@@ -233,4 +234,40 @@ test("a price range opens with the close valid on its start date and keeps every
   assert.deepEqual(pricesInRange(prices, "1W", "2026-10-14").map(price => price.date), ["2026-10-02", "2026-10-09", "2026-10-16"]);
   assert.deepEqual(pricesInRange(prices, "1W", "2026-10-02").map(price => price.date), ["2026-09-25", "2026-10-02", "2026-10-09", "2026-10-16"]);
   assert.equal(pricesInRange(prices, "All", "2026-10-14"), prices);
+});
+
+test("the combined total return is dated by the first purchase of the active accounts, not an earlier one of an archived account", async context => {
+  const db = await isolatedDatabase(context);
+  const cash = await settlementAccount();
+  const active = await depot();
+  const archived = await depot();
+  const etf = await security();
+  const buy = (account: string, date: string) => trade(account, {
+    security_id: etf,
+    date,
+    side: "buy",
+    quantity: "1",
+    price: "100",
+    fee: "0",
+    settlement: {
+      account_id: cash
+    }
+  });
+
+  await price(db, etf, "2026-09-02", 100);
+  await buy(archived, "2026-09-02");
+  await buy(active, "2026-10-05");
+  await recordTransfer(archived, {
+    security_id: etf,
+    to_account_id: active,
+    date: "2026-09-20",
+    quantity: "1"
+  }, now);
+  await db.update(schema.accounts).set({
+    archived_at: "2026-10-01T00:00:00.000Z"
+  }).where(eq(schema.accounts.id, archived));
+
+  const combined = await readCombinedBrokeragePerformance(now);
+
+  assert.equal(combined.currencies[0]?.total_return?.since, "2026-10-05");
 });

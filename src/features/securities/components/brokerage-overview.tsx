@@ -165,8 +165,9 @@ function AccountHoldingsSkeleton() {
   const t = useTranslations("securities.tradeForm");
 
   return (
-    <section className={ui["panel"]} aria-hidden="true">
+    <section className={clsx(ui["panel"], styles["account-panel"])} aria-hidden="true">
       <div className={styles["account-link"]}>
+        <span className={clsx(accountStyles["account-logo"], ui["skeleton"])} />
         <h3><span className={ui["skeleton"]}>{t("brokerageAccount")}</span></h3>
         <AccountFiguresSkeleton />
         <ArrowRight size={16} aria-hidden="true" />
@@ -200,10 +201,14 @@ function AccountHoldings({ account }: {
   const securities = useSecurities();
   const held = trades.data?.valuation.holdings.filter(holding => holding.quantity_micros > 0) ?? [];
   const headingId = `${account.id}-overview`;
+  const Icon = accountIcon("brokerage");
 
   return (
-    <section className={ui["panel"]} aria-labelledby={headingId} aria-busy={trades.isPending}>
+    <section className={clsx(ui["panel"], styles["account-panel"])} aria-labelledby={headingId} aria-busy={trades.isPending}>
       <Link className={styles["account-link"]} href={accountHref(account.id)}>
+        <span className={clsx(accountStyles["account-logo"], accountStyles["brokerage"])}>
+          <Icon size={20} aria-hidden="true" />
+        </span>
         <h3 id={headingId}>{account.name}</h3>
         {trades.isPending ? <AccountFiguresSkeleton /> : (
           <span className={styles["account-figures"]}>

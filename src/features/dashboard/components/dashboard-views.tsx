@@ -1,6 +1,5 @@
 "use client";
 
-import ui from "../../../components/ui/primitives.module.css";
 
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
@@ -17,8 +16,7 @@ import { FileImportPage } from "@/features/imports/components/file-import-page";
 import { AccountCashFlowSummary } from "@/features/reports/components/account-cash-flow";
 import { BrokeragePanel } from "@/features/securities/components/brokerage-panel";
 import { BrokerageOverview } from "@/features/securities/components/brokerage-overview";
-import { HoldingDetail } from "@/features/securities/components/holding-detail";
-import { HoldingsTableSkeleton } from "@/features/securities/components/brokerage-panel";
+import { HoldingDetail, HoldingDetailSkeleton } from "@/features/securities/components/holding-detail";
 import { AreaPlaceholder } from "@/components/ui/area-placeholder";
 import { withArchivedAccountsOpen } from "@/client/app-location";
 import { replacePage, setSyncRun, useAccountHref, useAccountTransactionsHref, useViewHref, useViewQuery } from "@/client/use-app-url";
@@ -225,9 +223,7 @@ export function HoldingPage() {
   if (account.status === "pending") {
     return (
       <AreaPlaceholder area={account} failureTitle={details("failure")}>
-        <section className={ui["panel"]}>
-          <HoldingsTableSkeleton rows={1} />
-        </section>
+        <HoldingDetailSkeleton />
       </AreaPlaceholder>
     );
   }

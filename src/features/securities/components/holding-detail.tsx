@@ -3,6 +3,7 @@
 import ui from "../../../components/ui/primitives.module.css";
 import styles from "./brokerage-panel.module.css";
 import detail from "./holding-detail.module.css";
+import accountDetails from "../../accounts/components/account-details.module.css";
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
@@ -20,13 +21,15 @@ import { useAccounts } from "@/features/accounts/queries";
 import { useBrokerageHolding } from "../queries";
 import type { Holding, Trade } from "../types";
 import { formatPrice, formatQuantity, priceDigits } from "./holding-format";
-import { HoldingsTable, HoldingsTableSkeleton } from "./brokerage-panel";
+import { AccountSummarySkeleton } from "@/features/accounts/components/account-summary";
+import { HoldingsTableSkeleton } from "./brokerage-panel";
+import { HoldingSummary } from "./holding-summary";
 import { PriceHistoryPanel } from "./price-history-chart";
 import { BookingDialog } from "./booking-dialog";
 import { TransferDialog, TransferEditDialog } from "./transfer-dialog";
 
 /**
- * One holding of a brokerage account: its figures today, its buys, sells and transfers newest first, and a chart of the closes Ufer stores for its security.
+ * One holding of a brokerage account in an account page's layout: its figures today beside a chart of the closes Ufer stores for its security, then its buys, sells and transfers newest first.
  * A trade row opens its booking, where the trade is changed or deleted (ADR 012), and a transfer row opens the transfer; shares move to another brokerage account from here.
  */
 export function HoldingDetail({ account }: {
@@ -51,9 +54,7 @@ export function HoldingDetail({ account }: {
 
   if (detailQuery.isPending) {
     return (
-      <section className={ui["panel"]} aria-busy="true">
-        <HoldingsTableSkeleton rows={1} />
-      </section>
+      <HoldingDetailSkeleton />
     );
   }
 
@@ -71,17 +72,21 @@ export function HoldingDetail({ account }: {
   const tradesId = `${securityId}-trades`;
 
   return (
-    <div className={detail["detail"]}>
-      <section className={ui["panel"]} aria-label={t("position")}>
-        <HoldingsTable
-          label={t("position")}
-          holdings={[holding]}
-          trades={trades}
-          securities={[security]}
+    <>
+      <div className={accountDetails["details-grid"]}>
+        <HoldingSummary
+          holding={holding}
+          security={security}
           currency={currency}
-          priceDigits={digits}
+          digits={digits}
         />
-      </section>
+        <PriceHistoryPanel
+          title={t("prices")}
+          prices={prices}
+          currency={currency}
+          digits={digits}
+        />
+      </div>
       <section className={clsx(ui["panel"], styles["panel"])} aria-labelledby={tradesId}>
         <div className={detail["panel-heading"]}>
           <h2 id={tradesId}>{t("trades")}</h2>
@@ -100,12 +105,6 @@ export function HoldingDetail({ account }: {
           openTransfer={setEditing}
         />
       </section>
-      <PriceHistoryPanel
-        title={t("prices")}
-        prices={prices}
-        currency={currency}
-        digits={digits}
-      />
       {booking && <BookingDialog transactionId={booking} depotId={account.id} close={() => setBooking(null)} />}
       {transferring && (
         <TransferDialog
@@ -116,6 +115,21 @@ export function HoldingDetail({ account }: {
         />
       )}
       {editing && <TransferEditDialog trade={editing} accountName={account.name} close={() => setEditing(null)} />}
+    </>
+  );
+}
+
+/** The holding page's layout before the holding has loaded. */
+export function HoldingDetailSkeleton() {
+  return (
+    <div aria-busy="true">
+      <div className={accountDetails["details-grid"]}>
+        <AccountSummarySkeleton />
+        <section className={clsx(ui["panel"], detail["chart-placeholder"])} aria-hidden="true" />
+      </div>
+      <section className={clsx(ui["panel"], styles["panel"])} aria-hidden="true">
+        <HoldingsTableSkeleton rows={2} />
+      </section>
     </div>
   );
 }
