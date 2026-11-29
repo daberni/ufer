@@ -8,3 +8,6 @@ export const manualEntryPrefix = "manual:";
 
 /** The mapped CSV import derives these references from row content or an export ID; a bank delivery adopts such rows under its own reference. */
 export const mappedReferencePrefix = "csv:m:";
+
+/** Every file import's reference starts with this prefix: the mapped import's and the earlier fixed-column importer's `csv:<id>`, which no migration rewrote. */
+export const fileReferencePrefix = "csv:";

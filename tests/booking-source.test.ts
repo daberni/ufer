@@ -57,6 +57,7 @@ async function seed(context: TestContext) {
   await db.insert(schema.transactions).values([
     booking("synced-earlier", "former-bank", "bank-entry-1"),
     booking("imported-to-linked", "linked", "csv:m:abc"),
+    booking("legacy-import", "linked", "csv:legacy-1"),
     booking("entered", "former-bank", "manual:1"),
     booking("counterpart", "former-bank", "transfer:entered")
   ]);
@@ -74,6 +75,7 @@ test("a booking's source follows its persisted reference, not its account's curr
   assert.deepEqual(sources, {
     "synced-earlier": "bank",
     "imported-to-linked": "file",
+    "legacy-import": "file",
     entered: "entered",
     counterpart: "counterpart"
   });

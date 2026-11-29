@@ -8,7 +8,7 @@ import { dateRangeCondition, periodCondition } from "@/features/transactions/ser
 import { searchCondition } from "@/features/transactions/server/search-condition";
 import type { DashboardFilters } from "@/server/http/dashboard-filters";
 import type { TransactionType } from "@/lib/transaction-types";
-import { createdCounterpartPrefix, manualEntryPrefix, mappedReferencePrefix } from "@/lib/booking-references";
+import { createdCounterpartPrefix, fileReferencePrefix, manualEntryPrefix } from "@/lib/booking-references";
 
 import type { BookingSource } from "@/features/transactions/types";
 import { listRules } from "@/features/categorization/server/rule-repository";
@@ -23,7 +23,7 @@ function enteredColumn(booking: string, account: string) {
 
 /** Where a booking came from, by its persisted reference alone, since an account's provider changes when its bank connection is removed: entered in Ufer, created as a transfer counterpart, read from a file or delivered by the bank. */
 function sourceColumn(booking: string) {
-  return sql.raw(`CASE WHEN ${booking}.provider_reference LIKE '${manualEntryPrefix}%' THEN 'entered' WHEN ${booking}.provider_reference LIKE '${createdCounterpartPrefix}%' THEN 'counterpart' WHEN ${booking}.provider_reference LIKE '${mappedReferencePrefix}%' THEN 'file' ELSE 'bank' END`);
+  return sql.raw(`CASE WHEN ${booking}.provider_reference LIKE '${manualEntryPrefix}%' THEN 'entered' WHEN ${booking}.provider_reference LIKE '${createdCounterpartPrefix}%' THEN 'counterpart' WHEN ${booking}.provider_reference LIKE '${fileReferencePrefix}%' THEN 'file' ELSE 'bank' END`);
 }
 
 const bookingSources: readonly BookingSource[] = ["entered", "counterpart", "bank", "file"];
