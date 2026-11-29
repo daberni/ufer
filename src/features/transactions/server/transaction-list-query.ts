@@ -8,7 +8,8 @@ import { dateRangeCondition, periodCondition } from "@/features/transactions/ser
 import { searchCondition } from "@/features/transactions/server/search-condition";
 import type { DashboardFilters } from "@/server/http/dashboard-filters";
 import type { TransactionType } from "@/lib/transaction-types";
-import { createdCounterpartPrefix, manualEntryPrefix } from "@/lib/booking-references";
+import { createdCounterpartPrefix, manualEntryPrefix, mappedReferencePrefix } from "@/lib/booking-references";
+
 import type { BookingSource } from "@/features/transactions/types";
 import { listRules } from "@/features/categorization/server/rule-repository";
 import { prepareRules, ruleAssignment, type PreparedRule } from "@/features/categorization/server/rule-assignment";
@@ -20,15 +21,15 @@ function enteredColumn(booking: string, account: string) {
   return sql.raw(`((${account}.provider='manual' AND (${booking}.provider_reference LIKE '${manualEntryPrefix}%' OR ${booking}.provider_reference LIKE '${createdCounterpartPrefix}%')) OR (${account}.provider<>'manual' AND ${booking}.provider_reference LIKE '${manualEntryPrefix}%' AND ${booking}.type IN ('opening_balance','adjustment')))`);
 }
 
-/** Where a booking came from, by its persisted reference: entered in Ufer, created as a transfer counterpart, delivered by the bank or read from a file. */
-function sourceColumn(booking: string, account: string) {
-  return sql.raw(`CASE WHEN ${booking}.provider_reference LIKE '${manualEntryPrefix}%' THEN 'entered' WHEN ${booking}.provider_reference LIKE '${createdCounterpartPrefix}%' THEN 'counterpart' WHEN ${account}.provider<>'manual' THEN 'bank' ELSE 'file' END`);
+/** Where a booking came from, by its persisted reference alone, since an account's provider changes when its bank connection is removed: entered in Ufer, created as a transfer counterpart, read from a file or delivered by the bank. */
+function sourceColumn(booking: string) {
+  return sql.raw(`CASE WHEN ${booking}.provider_reference LIKE '${manualEntryPrefix}%' THEN 'entered' WHEN ${booking}.provider_reference LIKE '${createdCounterpartPrefix}%' THEN 'counterpart' WHEN ${booking}.provider_reference LIKE '${mappedReferencePrefix}%' THEN 'file' ELSE 'bank' END`);
 }
 
 const bookingSources: readonly BookingSource[] = ["entered", "counterpart", "bank", "file"];
 
 function bookingSource(value: unknown): BookingSource {
-  return bookingSources.find(source => source === value) ?? "file";
+  return bookingSources.find(source => source === value) ?? "bank";
 }
 
 /** Whether a listed booking was entered in Ufer and, if so, whether it follows a linked imported booking. A counterpart created for an imported booking is not editable as an entry. */
@@ -164,7 +165,7 @@ export async function readTransactionPage<Run extends ListedSyncRun>(filters: Da
 // Banks report dates without a time, so bookings within a day are ordered by payee and description; empty payees come last.
 function selectTransactions(db: Awaited<ReturnType<typeof database>>, condition: SQL, limit: number, offset: number) {
   return db.all<Record<string, unknown>>(sql`
-    SELECT t.id,t.date,t.booking_date,${sourceColumn("t", "a")} AS source,t.amount_minor,t.currency,t.instructed_amount_minor,t.instructed_currency,COALESCE(t.counterparty_override,t.counterparty) AS counterparty,COALESCE(t.description_override,t.description) AS description,t.counterparty AS source_counterparty,t.description AS source_description,t.counterparty_override,t.description_override,t.suppressed_at IS NOT NULL AS hidden,a.name AS account_name,t.account_id,t.category_id,t.category_source,t.category_rule_id,t.type,t.type_source,t.type_rule_id,a.provider='manual' AS manual_account,a.archived_at IS NOT NULL AS account_archived,COALESCE(pa.archived_at IS NOT NULL,0) AS counterpart_archived,t.provider_reference LIKE ${`${createdCounterpartPrefix}%`} AS created_counterpart,${enteredColumn("t", "a")} AS entered,${enteredColumn("p", "pa")} AS counterpart_entered,p.id AS counterpart_id,pa.name AS counterpart_account_name,p.date AS counterpart_booking_date,st.id AS trade_id,st.side AS trade_side,st.date AS trade_date,st.quantity_micros AS trade_quantity_micros,st.price_micros AS trade_price_micros,st.gross_minor AS trade_gross_minor,st.fee_minor AS trade_fee_minor,st.tax_minor AS trade_tax_minor,sec.name AS trade_security_name,sec.isin AS trade_security_isin,ba.id AS trade_account_id,ba.name AS trade_account_name,ba.archived_at IS NOT NULL AS trade_account_archived,t.provider_reference LIKE ${`${manualEntryPrefix}%`} AS trade_entry_owned
+    SELECT t.id,t.date,t.booking_date,${sourceColumn("t")} AS source,t.amount_minor,t.currency,t.instructed_amount_minor,t.instructed_currency,COALESCE(t.counterparty_override,t.counterparty) AS counterparty,COALESCE(t.description_override,t.description) AS description,t.counterparty AS source_counterparty,t.description AS source_description,t.counterparty_override,t.description_override,t.suppressed_at IS NOT NULL AS hidden,a.name AS account_name,t.account_id,t.category_id,t.category_source,t.category_rule_id,t.type,t.type_source,t.type_rule_id,a.provider='manual' AS manual_account,a.archived_at IS NOT NULL AS account_archived,COALESCE(pa.archived_at IS NOT NULL,0) AS counterpart_archived,t.provider_reference LIKE ${`${createdCounterpartPrefix}%`} AS created_counterpart,${enteredColumn("t", "a")} AS entered,${enteredColumn("p", "pa")} AS counterpart_entered,p.id AS counterpart_id,pa.name AS counterpart_account_name,p.date AS counterpart_booking_date,st.id AS trade_id,st.side AS trade_side,st.date AS trade_date,st.quantity_micros AS trade_quantity_micros,st.price_micros AS trade_price_micros,st.gross_minor AS trade_gross_minor,st.fee_minor AS trade_fee_minor,st.tax_minor AS trade_tax_minor,sec.name AS trade_security_name,sec.isin AS trade_security_isin,ba.id AS trade_account_id,ba.name AS trade_account_name,ba.archived_at IS NOT NULL AS trade_account_archived,t.provider_reference LIKE ${`${manualEntryPrefix}%`} AS trade_entry_owned
     FROM transactions t
     JOIN accounts a ON a.id=t.account_id
     LEFT JOIN transactions p ON p.transfer_id=t.transfer_id AND p.id<>t.id
