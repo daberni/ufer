@@ -8,9 +8,18 @@ import { today } from "@/lib/time";
 const rangeKey = "range";
 const categoryKey = "category";
 
-/** The insights' range from the URL; the current month when absent or invalid. */
+/** The range the insights show without a choice: the current month. */
+export function defaultRange(current = today()) {
+  return rangeContaining("month", current);
+}
+
+export function isDefaultRange(range: PeriodRange, current = today()) {
+  return serializeRange(range) === serializeRange(defaultRange(current));
+}
+
+/** The insights' range from the URL; the default range when absent or invalid. */
 export function insightsRange(value: string | null, current = today()) {
-  return (value ? parseRange(value) : null) ?? rangeContaining("month", current);
+  return (value ? parseRange(value) : null) ?? defaultRange(current);
 }
 
 export function useInsightsRange() {
@@ -22,9 +31,8 @@ export function useInsightsRange() {
 /** Selects a range as a new history entry; the current month is the default and leaves the URL plain. */
 export function selectRange(range: PeriodRange) {
   const params = new URLSearchParams(window.location.search);
-  const isDefault = serializeRange(range) === serializeRange(rangeContaining("month", today()));
 
-  if (isDefault) {
+  if (isDefaultRange(range)) {
     params.delete(rangeKey);
   } else {
     params.set(rangeKey, serializeRange(range));

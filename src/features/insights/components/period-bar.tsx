@@ -6,7 +6,7 @@ import { useId } from "react";
 import { clsx } from "clsx";
 import { useTranslations } from "next-intl";
 import styles from "./period-bar.module.css";
-import { selectRange } from "@/features/insights/insights-location";
+import { defaultRange, isDefaultRange, selectRange } from "@/features/insights/insights-location";
 import { daySpanLabel, rangeTitle } from "@/features/insights/range-format";
 import { CurrencyChoice } from "@/features/accounts/components/currency-choice";
 import { PeriodStepper } from "@/components/ui/period-stepper";
@@ -68,6 +68,7 @@ export function PeriodBar({
             }
           }}
           onStep={steps => selectRange(shiftRange(range, steps))}
+          onReset={isDefaultRange(range) ? null : () => selectRange(defaultRange())}
         />
       </div>
       {range.interval === "custom" && <CustomRange key={`${range.start}:${range.end}`} range={range} />}
