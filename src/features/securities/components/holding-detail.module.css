@@ -53,3 +53,8 @@
 .settlement {
   overflow-wrap: anywhere;
 }
+
+/* A missing or outdated price makes the holding's value an estimate. */
+.warning {
+  color: var(--status-warning-text);
+}

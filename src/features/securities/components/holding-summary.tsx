@@ -4,6 +4,7 @@ import ui from "../../../components/ui/primitives.module.css";
 import summaryStyles from "../../accounts/components/account-summary.module.css";
 import accountStyles from "../../accounts/components/account-presentation.module.css";
 import figureStyles from "./change-figures.module.css";
+import styles from "./holding-detail.module.css";
 
 import { clsx } from "clsx";
 import { Temporal } from "temporal-polyfill";
@@ -57,10 +58,10 @@ export function HoldingSummary({
         <strong className={summaryStyles["balance"]}>{held ? money(holding.value_minor, currency, locale) : t("sold")}</strong>
       </div>
       {held && (
-        <p className={summaryStyles["status"]}>
-          {priced ? t("closingPrice", {
+        <p className={clsx(summaryStyles["status"], (!priced || holding.status === "stale") && styles["warning"])}>
+          {priced ? [t("closingPrice", {
             date: dateWithYear(Temporal.PlainDate.from(holding.price!.date), locale)
-          }) : `${t("noPrice")} · ${t("valuedAtCost")}`}
+          }), holding.status === "stale" ? t("notUpdatedRecently") : null].filter(Boolean).join(" · ") : `${t("noPrice")} · ${t("valuedAtCost")}`}
         </p>
       )}
       <dl className={figureStyles["figures"]}>
