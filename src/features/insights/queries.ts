@@ -33,8 +33,8 @@ export function useNetWorthChange(range: PeriodRange, currency: string) {
   });
 }
 
-/** One page of a category's bookings in the range and currency, listed below the insights narrowed to that category. */
-export function useCategoryTransactions(range: PeriodRange, currency: string, category: string, page: number) {
+/** The first page of bookings in the range and currency, narrowed to a category when one is given (an ID, "uncategorized" or "" for all), listed at the end of the insights. */
+export function useRangeTransactions(range: PeriodRange, currency: string, category: string) {
   const filters = {
     period: "",
     range: serializeRange(range),
@@ -44,7 +44,7 @@ export function useCategoryTransactions(range: PeriodRange, currency: string, ca
     category,
     type: "",
     syncRun: "",
-    page
+    page: 1
   };
 
   return useQuery({
