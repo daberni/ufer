@@ -170,7 +170,7 @@ test("an account without trades has no performance", async context => {
   assert.deepEqual((await readBrokeragePerformance(account, now)).points, []);
 });
 
-test("the combined performance adds up active accounts of one currency, keeps other currencies apart and keeps archived accounts' history out of today's figures only", async context => {
+test("the combined performance adds up active accounts of one currency, keeps other currencies apart and counts archived accounts' history in its gain and return", async context => {
   const db = await isolatedDatabase(context);
   const euroCash = await settlementAccount();
   const dollarCash = await settlementAccount("USD");
@@ -213,10 +213,10 @@ test("the combined performance adds up active accounts of one currency, keeps ot
 
   assert.equal(combined.currencies.length, 2);
   assert.deepEqual(euro.account_ids.toSorted(), [first, second].toSorted());
-  // The series includes the archived account's history; its account list and today's summary do not.
+  // The series and gain include the archived account's history; its account list does not.
   assert.equal(last.value_minor, 15 * 110_00 + 100 * 200_00);
   assert.equal(last.invested_minor, 115 * 100_00);
-  assert.equal(euro.summary.total.gain_minor, 15 * 10_00);
+  assert.equal(euro.summary.total.gain_minor, 15 * 10_00 + 100 * 100_00);
   // The total return spans the whole history, so the archived holding's doubling counts.
   assert.equal(Math.round((euro.total_return?.ratio ?? NaN) * 10_000) / 10_000, 0.8826);
   assert.equal(euro.total_return?.since, "2026-09-10");
