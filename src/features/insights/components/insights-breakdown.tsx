@@ -119,23 +119,13 @@ export function InsightsBreakdown({
           <h2>{title}</h2>
         </div>
         {choice}
-        {/* A selected category's actions take a row of their own below the title and grouping choice. */}
+        {/* Clearing the category takes a row of its own below the title and grouping choice. */}
         {category && (
           <div className={choiceStyles["category-actions"]}>
             <button type="button" className={ui["text-button"]} onClick={clearCategory}>
               <X size={15} aria-hidden="true" />
               {tInsights("allCategories")}
             </button>
-            <Link
-              className={ui["text-button"]}
-              href={rangeTransactionsHref(column.range, currency, category)}
-              aria-label={t("viewTransactionsLabel", {
-                context
-              })}
-            >
-              {t("viewTransactions")}
-              <ChevronRight className={styles["link-icon"]} size={16} />
-            </Link>
           </div>
         )}
       </div>
@@ -179,6 +169,20 @@ export function InsightsBreakdown({
           empty={tInsights("noExpenses")}
         />
       </div>
+      {category && (
+        <div className={choiceStyles["transactions-link"]}>
+          <Link
+            className={ui["text-button"]}
+            href={rangeTransactionsHref(column.range, currency, category)}
+            aria-label={t("viewTransactionsLabel", {
+              context
+            })}
+          >
+            {t("viewTransactions")}
+            <ChevronRight className={styles["link-icon"]} size={16} />
+          </Link>
+        </div>
+      )}
     </section>
   );
 }
