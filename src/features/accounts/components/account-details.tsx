@@ -81,6 +81,18 @@ export function BackNavigation({ back }: {
   );
 }
 
+/** The back link's row while its target, such as a holding's account, is still loading. */
+export function BackNavigationSkeleton() {
+  return (
+    <div className={contextStyles["context-row"]} aria-hidden="true">
+      <span className={clsx(contextStyles["back-link"], ui["text-button"])}>
+        <ArrowLeft size={15} />
+        <span className={ui["skeleton"]}>Brokerage account</span>
+      </span>
+    </div>
+  );
+}
+
 /** Shown for an id that is unknown or removed. */
 export function AccountNotFound({ back }: {
   back: BackLink

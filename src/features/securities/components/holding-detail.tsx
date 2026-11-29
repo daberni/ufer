@@ -21,10 +21,8 @@ import { useAccounts } from "@/features/accounts/queries";
 import { useBrokerageHolding } from "../queries";
 import type { Holding, Trade } from "../types";
 import { formatPrice, formatQuantity, priceDigits } from "./holding-format";
-import { AccountSummarySkeleton } from "@/features/accounts/components/account-summary";
-import { HoldingsTableSkeleton } from "./brokerage-panel";
-import { HoldingSummary } from "./holding-summary";
-import { PriceHistoryPanel } from "./price-history-chart";
+import { HoldingSummary, HoldingSummarySkeleton } from "./holding-summary";
+import { PriceHistoryPanel, PriceHistoryPanelSkeleton } from "./price-history-chart";
 import { BookingDialog } from "./booking-dialog";
 import { TransferDialog, TransferEditDialog } from "./transfer-dialog";
 
@@ -119,17 +117,61 @@ export function HoldingDetail({ account }: {
   );
 }
 
-/** The holding page's layout before the holding has loaded. */
+/** The holding page's layout before the holding has loaded: its value card, price chart and trades panel. */
 export function HoldingDetailSkeleton() {
+  const t = useTranslations("securities.holding");
+
   return (
-    <div aria-busy="true">
-      <div className={accountDetails["details-grid"]}>
-        <AccountSummarySkeleton />
-        <section className={clsx(ui["panel"], detail["chart-placeholder"])} aria-hidden="true" />
+    <>
+      <div className={accountDetails["details-grid"]} aria-busy="true">
+        <HoldingSummarySkeleton />
+        <PriceHistoryPanelSkeleton title={t("prices")} />
       </div>
       <section className={clsx(ui["panel"], styles["panel"])} aria-hidden="true">
-        <HoldingsTableSkeleton rows={2} />
+        <div className={detail["panel-heading"]}>
+          <h2>{t("trades")}</h2>
+          <span className={clsx(ui["button"], ui["small"], ui["skeleton"])}>
+            <ArrowRightLeft size={14} aria-hidden="true" /> {t("transferAction")}
+          </span>
+        </div>
+        <TradesTableSkeleton />
       </section>
+    </>
+  );
+}
+
+/** The trades table's columns with placeholder buys. */
+function TradesTableSkeleton() {
+  const t = useTranslations("securities.holdings.columns");
+
+  return (
+    <div className={styles["table"]}>
+      <div className={clsx(styles["row"], styles["head"])}>
+        <span>{t("trade")}</span>
+        <span className={styles["number"]}>{t("shares")}</span>
+        <span className={styles["number"]} />
+        <span className={styles["number"]}>{t("costBasis")}</span>
+        <span className={styles["number"]}>{t("price")}</span>
+        <span className={styles["number"]}>{t("proceeds")}</span>
+        <span className={styles["number"]}>{t("realizedGain")}</span>
+      </div>
+      {[0, 1].map(index => (
+        <div key={index} className={styles["row"]}>
+          <span className={clsx(styles["security"], styles["skeleton-security"])}>
+            <strong className={ui["skeleton"]}>Buy</strong>
+            <small className={ui["skeleton"]}>Cash account · Broker</small>
+          </span>
+          <span className={styles["number"]} data-label={t("shares")}><span className={ui["skeleton"]}>00.000</span></span>
+          <span className={clsx(styles["number"], styles["empty"])} data-label={t("averageCost")} />
+          <span className={styles["number"]} data-label={t("costBasis")}><span className={ui["skeleton"]}>€0,000.00</span></span>
+          <span className={styles["number"]} data-label={t("price")}>
+            <span className={ui["skeleton"]}>€00.00</span>
+            <small className={ui["skeleton"]}>23 Nov 2026</small>
+          </span>
+          <span className={clsx(styles["number"], styles["empty"])} data-label={t("proceeds")} />
+          <span className={clsx(styles["number"], styles["empty"])} data-label={t("realizedGain")} />
+        </div>
+      ))}
     </div>
   );
 }

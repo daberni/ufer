@@ -50,14 +50,39 @@ function ratioTone(ratio: number) {
 /** The figure rows' layout, held while the holdings load; it reserves every row, so only a row that does not apply can leave. */
 export function ChangeFiguresSkeleton() {
   const t = useTranslations("securities.change");
-  const rows = [t("today"), t("totalGain"), t("invested"), t("unrealized"), t("realized")];
+  // The day's change and the total gain carry a secondary line with their percentage.
+  const rows = [
+    {
+      label: t("today"),
+      detail: true
+    },
+    {
+      label: t("totalGain"),
+      detail: true
+    },
+    {
+      label: t("invested"),
+      detail: false
+    },
+    {
+      label: t("unrealized"),
+      detail: false
+    },
+    {
+      label: t("realized"),
+      detail: false
+    }
+  ];
 
   return (
     <dl className={styles["figures"]} aria-hidden="true">
-      {rows.map(label => (
-        <div key={label} className={styles["figure"]}>
-          <dt><span className={ui["skeleton"]}>{label}</span></dt>
-          <dd><span className={ui["skeleton"]}>+€0,000.00</span></dd>
+      {rows.map(row => (
+        <div key={row.label} className={styles["figure"]}>
+          <dt><span className={ui["skeleton"]}>{row.label}</span></dt>
+          <dd>
+            <span className={ui["skeleton"]}>+€0,000.00</span>
+            {row.detail && <small className={ui["skeleton"]}>+0.00% since 00 Mmm 0000</small>}
+          </dd>
         </div>
       ))}
     </dl>
