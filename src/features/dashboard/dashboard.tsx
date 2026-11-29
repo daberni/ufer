@@ -74,8 +74,8 @@ function DashboardShell({ children }: {
   // The holding's own query, shared with its page: its actions appear only once the account holds the security, and its failure shows on the page.
   const holding = useBrokerageHolding(accountId, holdingSecurity, view === "holding");
   const selectedAccount = view === "account" || view === "holding" ? accounts.data?.find(account => account.id === accountId) : undefined;
-  // Until the account loads, the list it was opened from tells whether it is a brokerage account.
-  const brokerageAccount = selectedAccount ? selectedAccount.kind === "brokerage" : accountList === "brokerage";
+  // Active brokerage accounts belong to Brokerage; archived ones stay under Accounts, which lists them. Until the account loads, the list it was opened from decides.
+  const brokerageAccount = selectedAccount ? selectedAccount.kind === "brokerage" && selectedAccount.archived_at === null : accountList === "brokerage";
   const section = sectionOf(view, brokerageAccount);
   const nav = navigation.find(item => item.id === section)!;
   const selectedSecurity = view === "holding" && holding.isSuccess ? holding.data.security : undefined;
