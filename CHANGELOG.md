@@ -4,6 +4,33 @@ All notable changes to Ufer are documented here. Versions follow [Semantic Versi
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-29
+
+### Insights
+
+- A new Insights page compares income and expenses with the previous period, by month, quarter, year or a custom range, and breaks them down by category or account.
+- Narrow the insights to one category from the overview or the breakdown; clicking a chart column shows that period's transactions below.
+- The overview's income and expenses scroll back through earlier months, and its panel titles link to Insights.
+
+### Brokerage
+
+- Each holding has its own page with its figures, buys and sells, and a price chart, laid out like account pages.
+- Brokerage lists share the transaction list design, depot and holding pages sit under Brokerage in the navigation, and their loading skeletons match the loaded pages.
+- The combined "total gain since" date ignores archived accounts.
+
+### Transactions and imports
+
+- Drop an import file on the overview, a transaction list or an account to start the file import.
+- Transaction cards on phones show their details directly, and the transaction dialog lists all of a booking's facts, including its date and source.
+- The period picker is shared by transactions and insights, keeps its controls in place and can reset to the default range.
+- Searchable selects clear their search with Escape and keep the current choice out of the typed text.
+
+### Accounts and sign-in
+
+- Bank connections offer every country and bank Enable Banking provides.
+- Sessions last seven days of inactivity, and password managers can submit the sign-in form.
+- Navigation labels are simplified to Accounts and Categorization.
+
 ## [0.4.0] - 2026-11-25
 
 ### Brokerage
@@ -133,7 +160,8 @@ First release of Ufer, a self-hosted personal finance overview for one household
 - Deployment on Vercel with a Turso (libSQL) database, versioned SQL migrations, Docker and Compose for self-hosting.
 - Preview deployments for pull requests with a shared synthetic demo dataset (`npm run demo:seed`) and a sandbox bank connection.
 
-[Unreleased]: https://github.com/daberni/ufer/compare/0.4.0...main
+[Unreleased]: https://github.com/daberni/ufer/compare/0.5.0...main
+[0.5.0]: https://github.com/daberni/ufer/releases/tag/0.5.0
 [0.4.0]: https://github.com/daberni/ufer/releases/tag/0.4.0
 [0.3.0]: https://github.com/daberni/ufer/releases/tag/0.3.0
 [0.2.0]: https://github.com/daberni/ufer/releases/tag/0.2.0
