@@ -236,7 +236,7 @@ test("a price range opens with the close valid on its start date and keeps every
   assert.equal(pricesInRange(prices, "All", "2026-10-14"), prices);
 });
 
-test("the combined total return is dated by the first purchase of the active accounts, not an earlier one of an archived account", async context => {
+test("the combined total return starts when the active accounts first hold shares, by purchase or transfer, not with an archived account's earlier purchase", async context => {
   const db = await isolatedDatabase(context);
   const cash = await settlementAccount();
   const active = await depot();
@@ -269,5 +269,5 @@ test("the combined total return is dated by the first purchase of the active acc
 
   const combined = await readCombinedBrokeragePerformance(now);
 
-  assert.equal(combined.currencies[0]?.total_return?.since, "2026-10-05");
+  assert.equal(combined.currencies[0]?.total_return?.since, "2026-09-20");
 });
