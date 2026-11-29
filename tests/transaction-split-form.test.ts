@@ -16,6 +16,8 @@ const outgoing: Transaction = {
   date: "2026-09-02",
   amount_minor: -35000,
   currency: "EUR",
+  booking_date: null,
+  source: "bank",
   instructed_amount_minor: null,
   instructed_currency: null,
   counterparty: "Example Market",

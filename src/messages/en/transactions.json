@@ -26,11 +26,6 @@
     "originalAmount": "{amount} original",
     "edit": "Edit transaction: {subject}",
     "noDescription": "No description",
-    "detailsFor": "Details for {subject}",
-    "details": "Details",
-    "payee": "Payee",
-    "notProvided": "Not provided",
-    "description": "Description",
     "hidden": "Hidden"
   },
   "category": {
@@ -181,5 +176,23 @@
   },
   "rules": {
     "created": "{count, plural, =0 {Rule created.} one {Rule created; # transaction categorized.} other {Rule created; # transactions categorized.}}"
+  },
+  "facts": {
+    "date": "Date",
+    "bookingDate": "Booked by the bank",
+    "account": "Account",
+    "originalAmount": "Original amount",
+    "type": "Type",
+    "payee": "Payee",
+    "description": "Description",
+    "notProvided": "Not provided",
+    "transfer": "Transfer",
+    "source": "Source",
+    "sources": {
+      "entered": "Entered in Ufer",
+      "counterpart": "Created as transfer counterpart",
+      "bank": "Bank sync",
+      "file": "File import"
+    }
   }
 }

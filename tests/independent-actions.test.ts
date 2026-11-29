@@ -52,6 +52,8 @@ const transaction: Transaction = {
   date: "2000-01-10",
   amount_minor: -1250,
   currency: "EUR",
+  booking_date: null,
+  source: "bank",
   instructed_amount_minor: null,
   instructed_currency: null,
   counterparty: "Example Market",

@@ -105,21 +105,6 @@ function TransactionRow({
               <span className={clsx(styles["description"], styles["spacer"])} aria-hidden="true">&nbsp;</span>
             </>
           )}
-          {transaction.counterparty || transaction.description ? (
-            <details className={styles["transaction-details"]}>
-              <summary
-                aria-label={t("list.detailsFor", {
-                  subject
-                })}
-              >{t("list.details")}</summary>
-              <dl>
-                <dt>{t("list.payee")}</dt>
-                <dd>{transaction.counterparty || t("list.notProvided")}</dd>
-                <dt>{t("list.description")}</dt>
-                <dd>{transaction.description || t("list.noDescription")}</dd>
-              </dl>
-            </details>
-          ) : <span className={styles["no-details"]}>{t("list.noDescription")}</span>}
         </div>
         {editing && <TransactionEditDialog transaction={transaction} close={() => setEditing(false)} />}
       </th>
@@ -195,11 +180,6 @@ export function TransactionListSkeleton({ rows }: {
                   <span className={styles["description"]}>
                     <span className={ui["skeleton"]}>{placeholder.description}</span>
                   </span>
-                  <details className={styles["transaction-details"]} inert>
-                    <summary>
-                      <span className={ui["skeleton"]}>Details</span>
-                    </summary>
-                  </details>
                 </div>
               </th>
               <td className={styles["category"]}>

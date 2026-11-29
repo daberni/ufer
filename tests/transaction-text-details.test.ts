@@ -5,7 +5,7 @@ import { fireEvent, within } from "@testing-library/react";
 import { render } from "./fixtures/intl";
 import { createElement } from "react";
 import type { Transaction } from "../src/features/transactions/types";
-import { browser, withQueryClient } from "./fixtures/browser";
+import { browser, wait, withQueryClient } from "./fixtures/browser";
 import { stubCssModules } from "./fixtures/css-modules";
 
 stubCssModules();
@@ -18,6 +18,8 @@ const booking: Transaction = {
   date: "2026-09-02",
   amount_minor: -1250,
   currency: "EUR",
+  booking_date: null,
+  source: "bank",
   instructed_amount_minor: null,
   instructed_currency: null,
   counterparty: fullPayee,
@@ -46,9 +48,19 @@ const booking: Transaction = {
 
 async function showBooking(context: TestContext, transaction = booking) {
   const environment = browser(context);
+
+  window.HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+
+  window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  };
+
   const { TransactionList } = await import("../src/features/transactions/components/transaction-list");
   const { TransactionRuleProvider } = await import("../src/features/transactions/components/transaction-rule-provider");
-  const screen = render(withQueryClient(environment.queryClient, createElement(TransactionRuleProvider, {
+
+  return render(withQueryClient(environment.queryClient, createElement(TransactionRuleProvider, {
     fallbackFocus: {
       current: null
     }
@@ -56,80 +68,77 @@ async function showBooking(context: TestContext, transaction = booking) {
     transactions: [transaction],
     categories: []
   }))));
-  const details = screen.container.querySelector("details");
-
-  assert.ok(details, "Full bank text needs a disclosure independently of whether a description exists.");
-  const summary = details.querySelector("summary");
-
-  assert.ok(summary);
-  fireEvent.click(summary);
-  assert.equal(details.open, true);
-
-  return {
-    screen,
-    details
-  };
 }
 
-test("reading full bank text exposes the complete labelled values and does not open transaction editing", async context => {
-  const {
-    screen,
-    details
-  } = await showBooking(context);
-  const payee = within(details).getByText("Payee").nextElementSibling;
-  const description = within(details).getByText("Description").nextElementSibling;
+async function openDialog(screen: Awaited<ReturnType<typeof showBooking>>) {
+  fireEvent.click(screen.getAllByRole("button", {
+    name: /^Edit transaction/
+  })[0]!);
+  await wait(0);
 
-  assert.equal(payee?.textContent, fullPayee);
-  assert.equal(description?.textContent, fullDescription);
-  fireEvent.click(payee!);
-  fireEvent.click(description!);
-  assert.equal(screen.queryByRole("dialog"), null);
-  fireEvent.click(details.querySelector("summary")!);
-  assert.equal(details.open, false);
-});
-
-for (const example of [
-  {
-    name: "a payee without a description",
-    counterparty: fullPayee,
-    description: "",
-    expectedPayee: fullPayee,
-    expectedDescription: "No description"
-  },
-  {
-    name: "a description without a payee",
-    counterparty: "",
-    description: fullDescription,
-    expectedPayee: "Not provided",
-    expectedDescription: fullDescription
-  }
-]) {
-  test(`full text remains readable for ${example.name}`, async context => {
-    const {
-      screen,
-      details
-    } = await showBooking(context, {
-      ...booking,
-      counterparty: example.counterparty,
-      description: example.description
-    });
-
-    assert.equal(within(details).getByText("Payee").nextElementSibling?.textContent, example.expectedPayee);
-    assert.equal(within(details).getByText("Description").nextElementSibling?.textContent, example.expectedDescription);
-    assert.equal(screen.queryByRole("dialog"), null);
+  return screen.getByRole("dialog", {
+    name: "Edit transaction"
   });
 }
 
+/** The value a labelled fact shows in the dialog's facts list. */
+function fact(dialog: HTMLElement, label: string) {
+  const term = within(dialog).queryAllByText(label).find(element => element.tagName === "DT");
+
+  return term?.nextElementSibling?.textContent;
+}
+
+test("a card has no disclosure; its dialog keeps the complete bank text readable", async context => {
+  const longDescription = fullDescription.replace("\n", " ");
+  const screen = await showBooking(context, {
+    ...booking,
+    description: longDescription,
+    source_description: longDescription
+  });
+
+  assert.equal(screen.container.querySelector("details"), null);
+  const dialog = await openDialog(screen);
+
+  assert.ok(within(dialog).getByDisplayValue(fullPayee));
+  const fields = [...dialog.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")].map(field => field.value);
+
+  assert.ok(fields.includes(longDescription), JSON.stringify(fields));
+});
+
+test("the dialog shows the booking's date, bank booking date, account, original amount and source", async context => {
+  const screen = await showBooking(context, {
+    ...booking,
+    date: "2026-09-02",
+    booking_date: "2026-09-04",
+    instructed_amount_minor: -1400,
+    instructed_currency: "USD"
+  });
+  const dialog = await openDialog(screen);
+
+  assert.match(fact(dialog, "Date") ?? "", /2/);
+  assert.match(fact(dialog, "Booked by the bank") ?? "", /4/);
+  assert.equal(fact(dialog, "Account"), "Synthetic checking");
+  assert.match(fact(dialog, "Original amount") ?? "", /14\.00/);
+  assert.equal(fact(dialog, "Source"), "Bank sync");
+});
+
+test("a bank booking date equal to the value date is not repeated", async context => {
+  const screen = await showBooking(context, {
+    ...booking,
+    booking_date: booking.date
+  });
+  const dialog = await openDialog(screen);
+
+  assert.equal(fact(dialog, "Booked by the bank"), undefined);
+});
+
 test("a description without a payee is the row's title and is not repeated as its description line", async context => {
-  const {
-    screen,
-    details
-  } = await showBooking(context, {
+  const screen = await showBooking(context, {
     ...booking,
     counterparty: "",
     description: "Standing order rent"
   });
-  const visible = screen.getAllByText("Standing order rent").filter(element => !details.contains(element));
+  const visible = screen.getAllByText("Standing order rent");
 
   assert.equal(visible.length, 1);
   assert.ok(visible[0]!.closest("button"), "The description takes the payee's place as the editable title.");

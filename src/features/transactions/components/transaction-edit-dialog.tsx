@@ -15,7 +15,7 @@ import { Select } from "@/components/ui/select";
 import { CategoryPicker } from "@/features/categorization/components/category-picker";
 import { useCategories } from "@/features/categorization/queries";
 import { describeDate } from "@/lib/date-format";
-import { decimalAmount, minorUnits, signedMoney } from "@/lib/money";
+import { decimalAmount, minorUnits, money, signedMoney } from "@/lib/money";
 import { derivedTransactionType, entryTransactionTypes, isTransactionType, manualAccountTypes, type TransactionType } from "@/lib/transaction-types";
 import { useDeleteTransaction, useHideTransaction, useSaveTransaction, type EntryEdit, type TransactionEdit } from "@/features/transactions/mutations";
 import { useTransferOptions } from "@/features/transactions/queries";
@@ -24,6 +24,7 @@ import { bookkeepingFrozen, type Transaction, type TransferBooking, type Transfe
 import { EntryFields, suggestedType } from "./entry-fields";
 import { draftEdits, draftState, initialDraft } from "@/features/transactions/split-draft";
 import { SplitEditor } from "./transaction-split";
+import { TransferDirection } from "./transaction-type";
 import { PayeeInput } from "./payee-input";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/client/query-keys";
@@ -199,7 +200,18 @@ export function TransactionEditDialog({
   );
 }
 
-/** The amount, prominently, with payee, date and account; the edit form places the type beside the amount, since it describes the amount. */
+/** The original amount of a foreign-currency booking; the direction is already shown by the booked amount. */
+function originalAmount(transaction: Transaction, locale: string) {
+  const currency = transaction.instructed_currency;
+
+  if (transaction.instructed_amount_minor === null || !currency || currency === transaction.currency) {
+    return null;
+  }
+
+  return money(Math.abs(transaction.instructed_amount_minor), currency, locale);
+}
+
+/** The amount, prominently, then the booking's stored facts that no form field shows; the edit form places the type beside the amount, since it describes the amount. */
 function TransactionFacts({
   transaction,
   children
@@ -208,9 +220,12 @@ function TransactionFacts({
   children?: ReactNode;
 }) {
   const locale = useLocale();
-  const t = useTranslations("transactions.types");
-  const subject = transaction.counterparty || transaction.description || t(transaction.type);
-  const date = describeDate(Temporal.PlainDate.from(transaction.date), locale).label;
+  const t = useTranslations("transactions");
+  const dateLabel = (value: string) => describeDate(Temporal.PlainDate.from(value), locale).label;
+  const original = originalAmount(transaction, locale);
+  // Imported and entered bookings show payee and description as fields; a created counterpart and the confirmation steps show them here.
+  const showsText = !children || (transaction.created_counterpart && !transaction.entered);
+  const bookedLater = transaction.booking_date !== null && transaction.booking_date !== transaction.date;
 
   return (
     <div className={styles["facts"]}>
@@ -218,7 +233,49 @@ function TransactionFacts({
         <span className={clsx(styles["facts-amount"], transaction.amount_minor > 0 && styles["incoming"])}>{signedMoney(transaction.amount_minor, transaction.currency, locale)}</span>
         {children}
       </div>
-      <span className={styles["facts-meta"]}>{[subject, date, transaction.account_name].join(" · ")}</span>
+      <dl className={styles["facts-list"]}>
+        <dt>{t("facts.date")}</dt>
+        <dd>{dateLabel(transaction.date)}</dd>
+        {bookedLater && transaction.booking_date && (
+          <>
+            <dt>{t("facts.bookingDate")}</dt>
+            <dd>{dateLabel(transaction.booking_date)}</dd>
+          </>
+        )}
+        <dt>{t("facts.account")}</dt>
+        <dd>{transaction.account_name}</dd>
+        {original && (
+          <>
+            <dt>{t("facts.originalAmount")}</dt>
+            <dd>{original}</dd>
+          </>
+        )}
+        {!children && (
+          <>
+            <dt>{t("facts.type")}</dt>
+            <dd>{t(`types.${transaction.type}`)}</dd>
+          </>
+        )}
+        {showsText && (
+          <>
+            <dt>{t("facts.payee")}</dt>
+            <dd>{transaction.counterparty || t("facts.notProvided")}</dd>
+            <dt>{t("facts.description")}</dt>
+            <dd>{transaction.description || t("facts.notProvided")}</dd>
+          </>
+        )}
+        {transaction.type === "transfer" && (
+          <>
+            <dt>{t("facts.transfer")}</dt>
+            <dd>
+              <TransferDirection transaction={transaction} />
+              {transaction.counterpart && ` · ${dateLabel(transaction.counterpart.date)}`}
+            </dd>
+          </>
+        )}
+        <dt>{t("facts.source")}</dt>
+        <dd>{t(`facts.sources.${transaction.source}`)}</dd>
+      </dl>
     </div>
   );
 }
