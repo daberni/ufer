@@ -152,9 +152,7 @@ export function TransactionEditDialog({
         })}
         onClose={close}
       >
-        <dl className={styles["facts-list"]}>
-          <BookingText transaction={transaction} />
-        </dl>
+        <TransactionFacts transaction={transaction} />
         <BookingTradePanel
           transaction={transaction}
           trade={transaction.trade}
