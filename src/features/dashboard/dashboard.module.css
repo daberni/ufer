@@ -27,11 +27,13 @@
 .sandbox-note .status-dot {
   background: var(--status-warning);
 }
-/* Two rows at every width: brand with claim, then legal links; each row wraps only when it does not fit. */
+/* Brand and legal links share one row when both fit; otherwise the legal links move to a second row, and each part wraps only when it does not fit on its own. */
 .page-footer {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
   padding: var(--space-6) 0;
   margin-top: var(--space-4);
   font-size: var(--text-sm);
