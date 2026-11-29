@@ -18,8 +18,10 @@
 .trade {
   position: relative;
 }
-.trade:has(.open-trade):hover {
-  background: var(--surface-muted);
+@media (hover: hover) {
+  .trade:has(.open-trade):hover {
+    background: var(--surface-muted);
+  }
 }
 .trade > :first-child {
   display: grid;
@@ -38,6 +40,7 @@
   content: "";
   position: absolute;
   inset: 0;
+  border-radius: inherit;
 }
 .open-trade:focus-visible {
   outline: none;

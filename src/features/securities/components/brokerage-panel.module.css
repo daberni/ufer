@@ -78,8 +78,10 @@
 .holding {
   position: relative;
 }
-.holding:hover {
-  background: var(--surface-muted);
+@media (hover: hover) {
+  .holding:hover {
+    background: var(--surface-muted);
+  }
 }
 .holding .price,
 .holding .warning {
@@ -143,10 +145,24 @@
   }
 
   /* Each figure becomes a label on the left and its value right-aligned, so money stays right-aligned on phones too. */
-  .row {
+  /* Phones show each row as a card, like the transaction list. */
+  .table {
+    gap: var(--space-3);
+    padding: 0 var(--space-4) var(--space-4);
+  }
+
+  .row,
+  .table > .row:last-child {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
-    padding-inline: var(--space-4);
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface-muted);
+  }
+
+  .open-holding::after {
+    border-radius: inherit;
   }
 
   .panel > :not(.table) {
