@@ -53,7 +53,7 @@
   display: block;
   width: 100%;
 }
-/* The native button covers the row; category controls and disclosure stay above its hit area. */
+/* The native button covers the row; category controls stay above its hit area. */
 .edit-transaction::after {
   content: "";
   position: absolute;
@@ -155,29 +155,6 @@
   color: var(--muted);
   margin-top: var(--space-1);
 }
-/* Wider layouts show the full payee and description as tooltips; only phone cards use the disclosure. */
-.transaction-details {
-  display: none;
-  white-space: normal;
-}
-.transaction-details dl {
-  margin: 0;
-  padding-bottom: var(--space-3);
-}
-.transaction-details dt {
-  margin-top: var(--space-2);
-  color: var(--muted);
-}
-.transaction-details dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  line-height: 1.75;
-  color: var(--ink-soft);
-}
-.no-details {
-  display: none;
-}
 .account {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -201,7 +178,7 @@
   color: var(--muted);
 }
 
-/* The card: account and date, payee and amount, the description, then the category. The payee cell spans the heading and description rows through subgrid, so the opened description takes the card's full width below the amount. */
+/* The card: account and date, payee and amount, the description, then the category. The payee cell spans the title and description rows through subgrid, so the description takes the card's full width below the amount. */
 @media (--mobile) {
   .table {
     display: block;
@@ -230,7 +207,7 @@
     text-align: inherit;
     cursor: pointer;
   }
-  /* The native button covers the row; category controls and disclosure stay above its hit area. */
+  /* The native button covers the row; category controls stay above its hit area. */
   .edit-transaction::after {
     content: "";
     position: absolute;
@@ -292,11 +269,11 @@
   .name-preview {
     display: block;
   }
-  .description,
   .spacer {
     display: none;
   }
-  .name {
+  .name,
+  .title-only .name {
     padding-left: calc(32px + var(--space-3));
     grid-column: 1;
     grid-row: 1;
@@ -308,33 +285,12 @@
     line-height: 1.5;
     overflow-wrap: anywhere;
   }
-  .transaction-details {
-    position: relative;
-    z-index: var(--layer-raised);
-    display: block;
+  /* Below the title and amount across the card's full width, and under the card's edit button, since touch has no tooltip; the dialog shows the full text. */
+  .description {
+    position: static;
     grid-column: 1 / -1;
     grid-row: 2;
-    width: auto;
-    min-width: 0;
     margin-top: var(--space-1);
-    font-size: var(--text-sm);
-  }
-  .transaction-details summary {
-    min-height: 44px;
-    padding: var(--space-3) 0;
-    cursor: pointer;
-    color: var(--green-text);
-  }
-  /* Takes the disclosure's place on phones, so a card without a description, such as an adjustment, is as tall as the others and their placeholders. */
-  .no-details {
-    display: block;
-    grid-column: 1 / -1;
-    grid-row: 2;
-    min-height: 44px;
-    margin-top: var(--space-1);
-    padding: var(--space-3) 0;
-    font-size: var(--text-sm);
-    color: var(--muted);
   }
   .amount {
     grid-row: 2;

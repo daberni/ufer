@@ -26,11 +26,6 @@
     "originalAmount": "{amount} ursprünglich",
     "edit": "Buchung bearbeiten: {subject}",
     "noDescription": "Kein Verwendungszweck",
-    "detailsFor": "Details zu {subject}",
-    "details": "Details",
-    "payee": "Empfänger",
-    "notProvided": "Nicht angegeben",
-    "description": "Verwendungszweck",
     "hidden": "Ausgeblendet"
   },
   "category": {
@@ -181,5 +176,23 @@
   },
   "rules": {
     "created": "{count, plural, =0 {Regel erstellt.} one {Regel erstellt; # Buchung kategorisiert.} other {Regel erstellt; # Buchungen kategorisiert.}}"
+  },
+  "facts": {
+    "date": "Datum",
+    "bookingDate": "Von der Bank gebucht",
+    "account": "Konto",
+    "originalAmount": "Ursprünglicher Betrag",
+    "type": "Typ",
+    "payee": "Empfänger",
+    "description": "Beschreibung",
+    "notProvided": "Keine Angabe",
+    "transfer": "Umbuchung",
+    "source": "Herkunft",
+    "sources": {
+      "entered": "In Ufer erfasst",
+      "counterpart": "Als Gegenbuchung angelegt",
+      "bank": "Banksynchronisierung",
+      "file": "Dateiimport"
+    }
   }
 }

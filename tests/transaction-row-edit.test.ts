@@ -16,6 +16,8 @@ const transfer: Transaction = {
   date: "2026-09-02",
   amount_minor: -35000,
   currency: "EUR",
+  booking_date: null,
+  source: "bank",
   instructed_amount_minor: null,
   instructed_currency: null,
   counterparty: "Synthetic savings",
@@ -47,7 +49,7 @@ const transfer: Transaction = {
   }
 };
 
-test("editing a row opens its dialog and restores focus without turning category or description interactions into editing", async context => {
+test("editing a row opens its dialog and restores focus without turning category interactions into editing", async context => {
   const environment = browser(context);
 
   window.HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
@@ -73,10 +75,6 @@ test("editing a row opens its dialog and restores focus without turning category
     name: "Edit transaction: Synthetic savings"
   });
 
-  fireEvent.click(within(row).getByText("Details", {
-    selector: "summary"
-  }));
-  assert.equal(screen.queryByRole("dialog"), null);
   fireEvent.focus(within(row).getByRole("combobox"));
   assert.equal(screen.queryByRole("dialog"), null);
 

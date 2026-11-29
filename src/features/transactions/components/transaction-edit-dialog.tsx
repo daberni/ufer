@@ -15,7 +15,7 @@ import { Select } from "@/components/ui/select";
 import { CategoryPicker } from "@/features/categorization/components/category-picker";
 import { useCategories } from "@/features/categorization/queries";
 import { describeDate } from "@/lib/date-format";
-import { decimalAmount, minorUnits, signedMoney } from "@/lib/money";
+import { decimalAmount, minorUnits, money, signedMoney } from "@/lib/money";
 import { derivedTransactionType, entryTransactionTypes, isTransactionType, manualAccountTypes, type TransactionType } from "@/lib/transaction-types";
 import { useDeleteTransaction, useHideTransaction, useSaveTransaction, type EntryEdit, type TransactionEdit } from "@/features/transactions/mutations";
 import { useTransferOptions } from "@/features/transactions/queries";
@@ -24,6 +24,7 @@ import { bookkeepingFrozen, type Transaction, type TransferBooking, type Transfe
 import { EntryFields, suggestedType } from "./entry-fields";
 import { draftEdits, draftState, initialDraft } from "@/features/transactions/split-draft";
 import { SplitEditor } from "./transaction-split";
+import { TransferDirection } from "./transaction-type";
 import { PayeeInput } from "./payee-input";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/client/query-keys";
@@ -151,6 +152,7 @@ export function TransactionEditDialog({
         })}
         onClose={close}
       >
+        <TransactionFacts transaction={transaction} />
         <BookingTradePanel
           transaction={transaction}
           trade={transaction.trade}
@@ -199,18 +201,51 @@ export function TransactionEditDialog({
   );
 }
 
-/** The amount, prominently, with payee, date and account; the edit form places the type beside the amount, since it describes the amount. */
+/** The booking's full payee and description as facts, for dialogs without text fields; touch devices have no tooltip for the list's clamped text. */
+function BookingText({ transaction }: {
+  transaction: Transaction
+}) {
+  const t = useTranslations("transactions.facts");
+
+  return (
+    <>
+      <dt>{t("payee")}</dt>
+      <dd>{transaction.counterparty || t("notProvided")}</dd>
+      <dt>{t("description")}</dt>
+      <dd>{transaction.description || t("notProvided")}</dd>
+    </>
+  );
+}
+
+/** The original amount of a foreign-currency booking; the direction is already shown by the booked amount. */
+function originalAmount(transaction: Transaction, locale: string) {
+  const currency = transaction.instructed_currency;
+
+  if (transaction.instructed_amount_minor === null || !currency || currency === transaction.currency) {
+    return null;
+  }
+
+  return money(Math.abs(transaction.instructed_amount_minor), currency, locale);
+}
+
+/** The amount, prominently, then the booking's stored facts that no form field shows; the edit form places the type beside the amount, since it describes the amount. */
 function TransactionFacts({
   transaction,
+  textFields = false,
   children
 }: {
   transaction: Transaction;
+  /** Whether the form shows payee and description as fields, so the facts do not repeat them. */
+  textFields?: boolean;
   children?: ReactNode;
 }) {
   const locale = useLocale();
-  const t = useTranslations("transactions.types");
-  const subject = transaction.counterparty || transaction.description || t(transaction.type);
-  const date = describeDate(Temporal.PlainDate.from(transaction.date), locale).label;
+  const t = useTranslations("transactions");
+  const dateLabel = (value: string) => describeDate(Temporal.PlainDate.from(value), locale).label;
+  const original = originalAmount(transaction, locale);
+  // A single-line description field drops line breaks, so a multi-line bank text is also listed as it is stored.
+  const multiline = transaction.description.includes("\n");
+  const bookedLater = transaction.booking_date !== null && transaction.booking_date !== transaction.date;
 
   return (
     <div className={styles["facts"]}>
@@ -218,7 +253,48 @@ function TransactionFacts({
         <span className={clsx(styles["facts-amount"], transaction.amount_minor > 0 && styles["incoming"])}>{signedMoney(transaction.amount_minor, transaction.currency, locale)}</span>
         {children}
       </div>
-      <span className={styles["facts-meta"]}>{[subject, date, transaction.account_name].join(" · ")}</span>
+      <dl className={styles["facts-list"]}>
+        <dt>{t("facts.date")}</dt>
+        <dd>{dateLabel(transaction.date)}</dd>
+        {bookedLater && transaction.booking_date && (
+          <>
+            <dt>{t("facts.bookingDate")}</dt>
+            <dd>{dateLabel(transaction.booking_date)}</dd>
+          </>
+        )}
+        <dt>{t("facts.account")}</dt>
+        <dd>{transaction.account_name}</dd>
+        {original && (
+          <>
+            <dt>{t("facts.originalAmount")}</dt>
+            <dd>{original}</dd>
+          </>
+        )}
+        {!children && (
+          <>
+            <dt>{t("facts.type")}</dt>
+            <dd>{t(`types.${transaction.type}`)}</dd>
+          </>
+        )}
+        {!textFields && <BookingText transaction={transaction} />}
+        {textFields && multiline && (
+          <>
+            <dt>{t("facts.description")}</dt>
+            <dd>{transaction.description}</dd>
+          </>
+        )}
+        {transaction.type === "transfer" && (
+          <>
+            <dt>{t("facts.transfer")}</dt>
+            <dd>
+              <TransferDirection transaction={transaction} />
+              {transaction.counterpart && ` · ${dateLabel(transaction.counterpart.date)}`}
+            </dd>
+          </>
+        )}
+        <dt>{t("facts.source")}</dt>
+        <dd>{t(`facts.sources.${transaction.source}`)}</dd>
+      </dl>
     </div>
   );
 }
@@ -535,7 +611,7 @@ function TransactionEditForm({
     >
       {/* Every control waits while the save runs, since the request carries the values as they were when Save was pressed. */}
       <fieldset className={styles["busy"]} disabled={pending}>
-        <TransactionFacts transaction={transaction}>
+        <TransactionFacts transaction={transaction} textFields={imported || editsEntry}>
           <Select
             className={styles["type-control"]}
             aria-label={t("edit.type")}

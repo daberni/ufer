@@ -17,10 +17,16 @@ export type TransactionSplit = {
   balanced: boolean;
 };
 
+/** Where a booking came from: entered in Ufer, created by Ufer as a transfer counterpart, synced from a bank or imported from a file. */
+export type BookingSource = "entered" | "counterpart" | "bank" | "file";
+
 export type Transaction = {
   id: string;
   /** The date the booking counts on; for a bank booking its value date. */
   date: string;
+  /** The bank's own booking date of a synced booking; null for other sources. */
+  booking_date: string | null;
+  source: BookingSource;
   amount_minor: number;
   currency: string;
   /** The original amount of a foreign-currency booking, when the bank provides it. */
