@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FocusEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type PointerEvent } from "react";
 import { useDismiss } from "@/components/ui/use-dismiss";
 
 /**
@@ -76,7 +76,7 @@ export function useChartDetails() {
     }
   };
 
-  function targetProps(key: string, onActivate: () => void) {
+  function targetProps(key: string, onActivate: (event: MouseEvent<HTMLElement>) => void) {
     return {
       onPointerEnter(event: PointerEvent) {
         if (event.pointerType === "mouse") {
@@ -104,13 +104,13 @@ export function useChartDetails() {
         }
       },
       // A tap first selects; tapping the selected target again activates it.
-      onClick() {
+      onClick(event: MouseEvent<HTMLElement>) {
         const firstTap = inputMethod.current === "touch" && !pressedSelected.current;
 
         if (firstTap) {
           setSelectedKey(key);
         } else {
-          onActivate();
+          onActivate(event);
         }
       }
     };

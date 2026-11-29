@@ -38,6 +38,10 @@
   .summary {
     gap: var(--space-4);
   }
+  /* Narrow figures wrap a long change onto a second line; reserving it keeps the row's height as the figures change, such as when a category is selected. */
+  .detail {
+    min-height: 2lh;
+  }
 }
 @media (--tablet) {
   .summary {

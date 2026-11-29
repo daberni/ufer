@@ -2,7 +2,7 @@
 
 import ui from "../../../components/ui/primitives.module.css";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type MouseEvent } from "react";
 import { clsx } from "clsx";
 import { useTranslations } from "next-intl";
 import styles from "../../reports/components/cash-flow-chart.module.css";
@@ -15,7 +15,6 @@ import { formatSavingsRate, netFlow } from "@/features/reports/cash-flow-selecti
 import type { useChartDetails } from "@/features/reports/use-chart-details";
 import { columnRanges, insightsColumns, type InsightsColumn } from "@/features/insights/insights-columns";
 import { columnsLabel, rangeLabel, rangeTitle } from "@/features/insights/range-format";
-import { selectRange } from "@/features/insights/insights-location";
 import { averageNet } from "@/features/insights/category-filter";
 import { areaProps, valueMask } from "@/components/ui/result-presentation";
 import { money, signedMoney } from "@/lib/money";
@@ -23,12 +22,15 @@ import { cssPercent } from "@/lib/percent";
 import { useLocale } from "@/client/locale-provider";
 import type { Area, AreaResult } from "@/components/ui/use-area-result";
 import type { PeriodRange } from "@/lib/period-range";
-import type { Insights } from "@/features/insights/types";
+import type { ColumnSelection, Insights } from "@/features/insights/types";
 
 type Props = {
   range: PeriodRange;
   insights: Area<Insights>;
   activeKey: string | null;
+  /** The column whose transactions the excerpt shows; null for the selected range, the rightmost column. */
+  selectedKey: string | null;
+  onSelect: (selection: ColumnSelection) => void;
   targetProps: ReturnType<typeof useChartDetails>["targetProps"];
   detailsId: string;
   /** Called when the active column is no longer among the columns that fit, so the breakdown does not describe a hidden column. */
@@ -36,12 +38,14 @@ type Props = {
 };
 
 /**
- * The overview's income and expenses panel with one column per interval of the selected range: the range itself rightmost and highlighted, as many intervals before it as fit. Hovering, focusing or tapping a column shows its categories beside it; activating it selects that interval.
+ * The overview's income and expenses panel with one column per interval of the selected range: the range itself rightmost, as many intervals before it as fit. Hovering, focusing or tapping a column shows its categories beside it; activating it shows its transactions below, only its income or expenses when one of its bars was clicked.
  */
 export function InsightsChart({
   range,
   insights,
   activeKey,
+  selectedKey,
+  onSelect,
   targetProps,
   detailsId,
   onSelectionHidden
@@ -85,6 +89,8 @@ export function InsightsChart({
             insights={insights}
             columns={visible}
             activeKey={activeKey}
+            selectedKey={selectedKey}
+            onSelect={onSelect}
             targetProps={targetProps}
             detailsId={detailsId}
             onSelectionHidden={onSelectionHidden}
@@ -99,6 +105,8 @@ function ChartPlot({
   insights,
   columns,
   activeKey,
+  selectedKey: chosenKey,
+  onSelect,
   targetProps,
   detailsId,
   onSelectionHidden
@@ -120,7 +128,7 @@ function ChartPlot({
   const chartRef = useDevicePixelRatioProperty();
   const { currency } = insights.data;
   const scale = cashFlowScale(columns);
-  const selectedKey = columns.at(-1)?.key;
+  const selectedKey = columns.some(column => column.key === chosenKey) ? chosenKey : columns.at(-1)?.key;
   const activeColumn = columns.find(column => column.key === activeKey);
   const selectionHidden = activeKey !== null && activeColumn === undefined;
 
@@ -182,7 +190,11 @@ function ChartPlot({
                 aria-controls={detailsId}
                 data-active={column === activeColumn ? "" : undefined}
                 data-current={selected ? "" : undefined}
-                {...targetProps(column.key, () => selectRange(column.range))}
+                {...targetProps(column.key, event => onSelect({
+                  key: column.key,
+                  range: column.range,
+                  type: clickedFlow(event)
+                }))}
               >
                 <ColumnBars
                   column={{
@@ -208,4 +220,18 @@ function ChartPlot({
       {!hasFlows && <p className={clsx(styles["chart-empty-note"], valueMask(insights.status))}>{tReports("empty")}</p>}
     </>
   );
+}
+
+/** The flow of the bar a pointer clicked; a keyboard activation or a click beside the bars covers both. */
+function clickedFlow(event: MouseEvent<HTMLElement>): ColumnSelection["type"] {
+  const bar = event.target instanceof Element ? event.target.closest("[data-flow]") : null;
+
+  switch (bar?.getAttribute("data-flow")) {
+    case "income":
+      return "income";
+    case "expenses":
+      return "expense";
+    default:
+      return "";
+  }
 }

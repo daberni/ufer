@@ -69,6 +69,7 @@
   display: grid;
 }
 .reserved-rows,
+.reserved-list,
 .shown-rows {
   grid-area: 1 / 1;
   min-width: 0;
@@ -84,6 +85,10 @@
   .reserved-rows {
     display: block;
   }
+}
+.reserved-list {
+  visibility: hidden;
+  pointer-events: none;
 }
 /* Heading and context stay on one line for every selection, so the panel's height never depends on the title's length. */
 .panel .heading {

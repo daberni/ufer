@@ -48,6 +48,9 @@
   },
   "transactions": {
     "title": "Buchungen, {period}",
+    "incomeTitle": "Einnahmen, {period}",
+    "expensesTitle": "Ausgaben, {period}",
+    "showRange": "Zurück zu {period}",
     "emptyTitle": "Keine Buchungen",
     "empty": "Keine passenden Buchungen im gewählten Zeitraum."
   }
