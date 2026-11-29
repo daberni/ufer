@@ -23,7 +23,7 @@ function tone(value: number) {
 }
 
 /**
- * A holding's value card in the account summary's layout: its value and the price it is valued with, then its shares, average cost, cost basis and gain.
+ * A holding's value card in the account summary's layout: the security's name and ISIN, its value and the price it is valued with, then its shares, average cost, cost basis and gain.
  * A closed position shows what its sales realized instead.
  */
 export function HoldingSummary({
@@ -52,7 +52,7 @@ export function HoldingSummary({
         <span className={clsx(accountStyles["account-logo"], accountStyles["brokerage"])}>
           <Icon size={23} aria-hidden="true" />
         </span>
-        <p className={summaryStyles["meta"]}>{security.isin ?? position("position")}</p>
+        <p className={summaryStyles["meta"]}>{[holding.security_name, security.isin].filter(Boolean).join(" · ")}</p>
       </div>
       <div className={summaryStyles["balance-row"]}>
         <strong className={summaryStyles["balance"]}>{held ? money(holding.value_minor, currency, locale) : t("sold")}</strong>
@@ -61,7 +61,7 @@ export function HoldingSummary({
         <p className={clsx(summaryStyles["status"], (!priced || holding.status === "stale") && styles["warning"])}>
           {priced ? [t("closingPrice", {
             date: dateWithYear(Temporal.PlainDate.from(holding.price!.date), locale)
-          }), holding.status === "stale" ? t("notUpdatedRecently") : null].filter(Boolean).join(" · ") : `${t("noPrice")} · ${t("valuedAtCost")}`}
+          }), holding.status === "stale" ? t("notUpdatedRecently") : null].filter(Boolean).join(" · ") : [t("noPrice"), t("valuedAtCost"), security.price_error].filter(Boolean).join(" · ")}
         </p>
       )}
       <dl className={figureStyles["figures"]}>
