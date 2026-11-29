@@ -250,6 +250,21 @@ export function categoryTransactionsHref(currency: string, category: string) {
   });
 }
 
+/** The transaction list behind a range, narrowed to a category when one is given; the list filters by month, so a longer range opens all months. */
+export function rangeTransactionsHref(range: PeriodRange, currency: string, category: string) {
+  const period: Period = range.interval === "month" ? {
+    kind: "month",
+    month: range.start.toPlainYearMonth()
+  } : allMonthsPeriod;
+
+  return withQueryChanges(viewPaths.transactions, "", {
+    period,
+    currency,
+    category,
+    page: 1
+  });
+}
+
 /** The insights narrowed to one category (an ID or "uncategorized"), ending at the breakdown's month in its currency; a breakdown over all months opens the years up to this one. */
 export function categoryInsightsHref(filter: Pick<BreakdownTransactions, "period" | "currency" | "key">) {
   const range = filter.period.kind === "all" ? rangeContaining("year", today()) : rangeContaining("month", filter.period.month.toPlainDate({

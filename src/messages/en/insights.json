@@ -48,9 +48,7 @@
   },
   "transactions": {
     "title": "Transactions, {period}",
-    "failure": "The transactions could not be loaded",
     "emptyTitle": "No transactions",
-    "empty": "Nothing in this category in the selected period.",
-    "viewAll": "All transactions"
+    "empty": "Nothing matches in the selected period."
   }
 }

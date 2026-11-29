@@ -7,7 +7,7 @@ import { clsx } from "clsx";
 import { useTranslations } from "next-intl";
 import styles from "../../reports/components/cash-flow-chart.module.css";
 import own from "./insights-chart.module.css";
-import { ChartHeading, ChartSkeleton, ColumnBars, NetArea, usePlotColumns, useDevicePixelRatioProperty, ZeroLine } from "@/features/reports/components/cash-flow-chart";
+import { ChartHeading, ChartSkeleton, ColumnBars, usePlotColumns, useDevicePixelRatioProperty, ZeroLine } from "@/features/reports/components/cash-flow-chart";
 import { describeCategoryGroups } from "@/features/reports/components/category-rows";
 import { groupByCategory } from "@/features/reports/category-groups";
 import { cashFlowScale } from "@/features/reports/cash-flow-scale";
@@ -158,7 +158,6 @@ function ChartPlot({
               }}
             />
           )}
-          {hasFlows && <NetArea nets={nets.map(net => net.net)} leftEdgeNet={null} scale={scale} />}
           <ZeroLine scale={scale} />
           {columns.map((column, index) => {
             const incomeGroups = groupByCategory(column.incomeBreakdown);

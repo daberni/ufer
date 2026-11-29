@@ -17,3 +17,14 @@
 .grouping-input {
   composes: interval-input from "./period-bar.module.css";
 }
+/* While a category is selected the choice keeps its place but only lists categories. */
+.groupings:disabled {
+  opacity: 0.55;
+}
+.category-actions {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}

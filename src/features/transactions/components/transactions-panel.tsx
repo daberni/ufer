@@ -39,6 +39,10 @@ type Props = {
   page: number;
 } & ({
   view: "overview";
+  /** Replaces "Recent transactions" when the excerpt covers a narrower selection, such as the insights' range. */
+  title?: string;
+  /** The whole list this excerpt continues; all months in the current currency by default. */
+  viewAllHref?: string;
 } | {
   view: "transactions";
   /** The period selection, shown in the section heading's row. */
@@ -126,10 +130,10 @@ export function TransactionsPanel(props: Props) {
       <section className={clsx(ui["panel"], styles["transaction-panel"], props.view === "transactions" && styles["below-heading"], drop.className)} {...drop.handlers} aria-label={props.view === "transactions" ? t("title") : undefined}>
         {props.view !== "transactions" && (
           <div className={styles["card-heading"]}>
-            <h2 ref={headingRef} tabIndex={-1}>{props.view === "overview" ? t("recent") : t("title")}</h2>
+            <h2 ref={headingRef} tabIndex={-1}>{props.view === "overview" ? props.title ?? t("recent") : t("title")}</h2>
             {props.view === "overview" && (
               // The overview lists the latest bookings of every month, so the full list continues them over all months.
-              <Link className={ui["text-button"]} href={allTransactionsHref}>
+              <Link className={ui["text-button"]} href={props.viewAllHref ?? allTransactionsHref}>
                 {t("viewAll")} <ArrowRight size={15} />
               </Link>
             )}

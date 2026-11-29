@@ -6,7 +6,7 @@ import { PeriodBar } from "./period-bar";
 import { InsightsSummary } from "./insights-summary";
 import { InsightsChart } from "./insights-chart";
 import { InsightsBreakdown } from "./insights-breakdown";
-import { CategoryTransactions } from "./category-transactions";
+import { InsightsTransactions } from "./insights-transactions";
 import { useInsightsCategory, useInsightsRange } from "@/features/insights/insights-location";
 import { useInsights, useNetWorthChange } from "@/features/insights/queries";
 import { accountGroups, useAccounts } from "@/features/accounts/queries";
@@ -17,7 +17,7 @@ import { serializeRange, type PeriodRange } from "@/lib/period-range";
 import { filterInsights } from "@/features/insights/category-filter";
 import type { Insights } from "@/features/insights/types";
 
-/** The insights view: one period bar drives the summary, the interval columns and the breakdown that follows the active column. A category narrows the summary, columns and breakdown to it and lists its transactions. */
+/** The insights view: one period bar drives the summary, the interval columns and the breakdown that follows the active column. A category narrows the summary, columns, breakdown and closing transaction excerpt to it. */
 export function InsightsPage() {
   const range = useInsightsRange();
   const category = useInsightsCategory();
@@ -40,8 +40,7 @@ export function InsightsPage() {
         insights={flows}
         category={category}
       />
-      {/* Another category or currency starts at the first page of its transactions. */}
-      {category && <CategoryTransactions key={`${category}:${currency}`} range={range} category={category} />}
+      <InsightsTransactions range={range} category={category} />
     </>
   );
 }
