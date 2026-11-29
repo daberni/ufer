@@ -157,3 +157,10 @@ test("a frozen entered booking, which has no text fields, lists its full payee a
   assert.equal(fact(dialog, "Payee"), fullPayee);
   assert.equal(fact(dialog, "Description"), fullDescription);
 });
+
+test("an imported multi-line description is listed with its line breaks beside the single-line field", async context => {
+  const screen = await showBooking(context);
+  const dialog = await openDialog(screen);
+
+  assert.equal(fact(dialog, "Description"), fullDescription);
+});

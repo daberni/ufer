@@ -245,6 +245,8 @@ function TransactionFacts({
   const t = useTranslations("transactions");
   const dateLabel = (value: string) => describeDate(Temporal.PlainDate.from(value), locale).label;
   const original = originalAmount(transaction, locale);
+  // A single-line description field drops line breaks, so a multi-line bank text is also listed as it is stored.
+  const multiline = transaction.description.includes("\n");
   const bookedLater = transaction.booking_date !== null && transaction.booking_date !== transaction.date;
 
   return (
@@ -277,6 +279,12 @@ function TransactionFacts({
           </>
         )}
         {!textFields && <BookingText transaction={transaction} />}
+        {textFields && multiline && (
+          <>
+            <dt>{t("facts.description")}</dt>
+            <dd>{transaction.description}</dd>
+          </>
+        )}
         {transaction.type === "transfer" && (
           <>
             <dt>{t("facts.transfer")}</dt>
