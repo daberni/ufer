@@ -16,29 +16,38 @@
   font-size: var(--text-md);
 }
 
+/* Each account is a card whose heading band sets it apart from its holdings; the rows span the card's width like the transaction list. */
+.account-panel {
+  padding: 0;
+  overflow: hidden;
+}
+
 .account-link {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) var(--space-3);
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-6);
   color: inherit;
   text-decoration: none;
 }
-.account-link:hover {
-  background: var(--surface-muted);
+@media (hover: hover) {
+  .account-link:hover {
+    background: var(--surface-muted);
+  }
 }
 .account-link:focus-visible {
   outline: var(--focus-ring);
+  outline-offset: -3px;
 }
 .account-link h3 {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
-.account-link svg {
+.account-link > svg {
   flex: none;
   color: var(--muted);
 }
@@ -58,11 +67,28 @@
 
 .note {
   margin: 0;
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  border-top: 1px solid var(--border-subtle);
   color: var(--muted);
 }
 
 @media (--laptop) {
   .combined {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (--mobile) {
+  .account-link,
+  .note {
+    padding-inline: var(--space-4);
+  }
+
+  .account-link {
+    margin-bottom: var(--space-1);
+  }
+
+  .note {
+    border-top: 0;
   }
 }

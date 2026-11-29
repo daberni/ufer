@@ -7,7 +7,6 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { clsx } from "clsx";
 import { Temporal } from "temporal-polyfill";
-import { ChevronRight } from "lucide-react";
 import { Empty } from "@/components/ui/empty-state";
 import { FormError } from "@/components/ui/form-error";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -58,7 +57,7 @@ export function BrokeragePanel({ account }: {
   const closed = valuation.holdings.filter(holding => holding.quantity_micros === 0);
 
   return (
-    <>
+    <div className={styles["sections"]}>
       <section className={clsx(ui["panel"], styles["panel"])} aria-labelledby={`${account.id}-holdings`}>
         <h2 id={`${account.id}-holdings`}>{t("title")}</h2>
         {priceSource && !priceSource.configured && (
@@ -88,7 +87,7 @@ export function BrokeragePanel({ account }: {
           />
         </section>
       )}
-    </>
+    </div>
   );
 }
 
@@ -231,10 +230,7 @@ function HoldingRow({
     <div className={clsx(styles["row"], href && styles["holding"])} role="row">
       <span role="rowheader" className={styles["security"]}>
         {href ? (
-          <Link className={styles["open-holding"]} href={href}>
-            {name}
-            <ChevronRight size={16} aria-hidden="true" />
-          </Link>
+          <Link className={styles["open-holding"]} href={href}>{name}</Link>
         ) : name}
       </span>
       <span role="cell" className={styles["number"]} data-label={t("columns.shares")}>{held ? formatQuantity(holding.quantity_micros, locale) : t("sold")}</span>

@@ -496,7 +496,7 @@ export async function readBrokeragePerformance(accountId: string, now = Temporal
 
 /**
  * The time-weighted performance of all brokerage accounts together, one series per currency, since amounts are never summed across currencies.
- * The series includes archived accounts for the periods they held positions, so closing a depot keeps its history; both legs of a transfer between them cancel. Today's figures cover the active accounts.
+ * The series includes archived accounts for the periods they held positions, so closing a depot keeps its history; both legs of a transfer between them cancel. The gain figures and total return span the whole history, so they start with the first purchase of any account; the account list and missing prices cover the active accounts.
  */
 export async function readCombinedBrokeragePerformance(now = Temporal.Now.instant()) {
   const accounts = await listAllBrokerageAccounts();
@@ -520,8 +520,8 @@ export async function readCombinedBrokeragePerformance(now = Temporal.Now.instan
         account_ids: accountIds,
         missing: valueHoldings(holdings, date).missing,
         points: performanceSeries(history, date),
-        summary: changeSummary(holdings, date),
-        total_return: totalReturn(performanceSeries(holdings, date))
+        summary: changeSummary(history, date),
+        total_return: totalReturn(performanceSeries(history, date))
       };
     })
   };

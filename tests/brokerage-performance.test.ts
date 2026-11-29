@@ -5,6 +5,7 @@ import type { Database } from "../src/server/database/connection";
 import * as schema from "../src/server/database/schema";
 import { readBrokeragePerformance, readCombinedBrokeragePerformance } from "../src/features/securities/server/security-service";
 import { performanceInRange, pricesInRange } from "../src/features/securities/performance-range";
+import { recordTransfer } from "../src/features/securities/server/transfer-service";
 import { depot, isolatedDatabase, now, security, settlementAccount, trade } from "./fixtures/brokerage";
 
 async function price(db: Database, securityId: string, date: string, close: number) {
@@ -169,7 +170,7 @@ test("an account without trades has no performance", async context => {
   assert.deepEqual((await readBrokeragePerformance(account, now)).points, []);
 });
 
-test("the combined performance adds up active accounts of one currency, keeps other currencies apart and keeps archived accounts' history out of today's figures and total return only", async context => {
+test("the combined performance adds up active accounts of one currency, keeps other currencies apart and counts archived accounts' history in its gain and return", async context => {
   const db = await isolatedDatabase(context);
   const euroCash = await settlementAccount();
   const dollarCash = await settlementAccount("USD");
@@ -212,12 +213,12 @@ test("the combined performance adds up active accounts of one currency, keeps ot
 
   assert.equal(combined.currencies.length, 2);
   assert.deepEqual(euro.account_ids.toSorted(), [first, second].toSorted());
-  // The series includes the archived account's history; its account list and today's summary do not.
+  // The series and gain include the archived account's history; its account list does not.
   assert.equal(last.value_minor, 15 * 110_00 + 100 * 200_00);
   assert.equal(last.invested_minor, 115 * 100_00);
-  assert.equal(euro.summary.total.gain_minor, 15 * 10_00);
-  // The return beside that gain covers the same active accounts: 10 %, not the archived holding's doubling.
-  assert.equal(Math.round((euro.total_return?.ratio ?? NaN) * 10_000) / 10_000, 0.1);
+  assert.equal(euro.summary.total.gain_minor, 15 * 10_00 + 100 * 100_00);
+  // The total return spans the whole history, so the archived holding's doubling counts.
+  assert.equal(Math.round((euro.total_return?.ratio ?? NaN) * 10_000) / 10_000, 0.8826);
   assert.equal(euro.total_return?.since, "2026-09-10");
   assert.deepEqual(dollar.account_ids, [dollars]);
   assert.equal(dollar.points.at(-1)!.value_minor, 100_00);
@@ -233,4 +234,40 @@ test("a price range opens with the close valid on its start date and keeps every
   assert.deepEqual(pricesInRange(prices, "1W", "2026-10-14").map(price => price.date), ["2026-10-02", "2026-10-09", "2026-10-16"]);
   assert.deepEqual(pricesInRange(prices, "1W", "2026-10-02").map(price => price.date), ["2026-09-25", "2026-10-02", "2026-10-09", "2026-10-16"]);
   assert.equal(pricesInRange(prices, "All", "2026-10-14"), prices);
+});
+
+test("the combined total return starts with the first purchase of any account, archived ones included", async context => {
+  const db = await isolatedDatabase(context);
+  const cash = await settlementAccount();
+  const active = await depot();
+  const archived = await depot();
+  const etf = await security();
+  const buy = (account: string, date: string) => trade(account, {
+    security_id: etf,
+    date,
+    side: "buy",
+    quantity: "1",
+    price: "100",
+    fee: "0",
+    settlement: {
+      account_id: cash
+    }
+  });
+
+  await price(db, etf, "2026-09-02", 100);
+  await buy(archived, "2026-09-02");
+  await buy(active, "2026-10-05");
+  await recordTransfer(archived, {
+    security_id: etf,
+    to_account_id: active,
+    date: "2026-09-20",
+    quantity: "1"
+  }, now);
+  await db.update(schema.accounts).set({
+    archived_at: "2026-10-01T00:00:00.000Z"
+  }).where(eq(schema.accounts.id, archived));
+
+  const combined = await readCombinedBrokeragePerformance(now);
+
+  assert.equal(combined.currencies[0]?.total_return?.since, "2026-09-02");
 });

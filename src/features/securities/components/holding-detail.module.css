@@ -1,6 +1,5 @@
-.detail {
-  display: grid;
-  gap: var(--space-4);
+.chart-placeholder {
+  min-height: 20rem;
 }
 
 .panel-heading {
@@ -9,7 +8,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 .panel-heading h2 {
   margin: 0;
@@ -18,15 +17,11 @@
 /* A trade row sits in the holdings table's columns; its opening button covers the row, like transaction rows. */
 .trade {
   position: relative;
-  isolation: isolate;
 }
-.trade:has(.open-trade):hover::before {
-  content: "";
-  position: absolute;
-  inset: 0 calc(var(--space-3) * -1);
-  border-radius: var(--radius-md);
-  background: var(--surface-muted);
-  z-index: -1;
+@media (hover: hover) {
+  .trade:has(.open-trade):hover {
+    background: var(--surface-muted);
+  }
 }
 .trade > :first-child {
   display: grid;
@@ -44,8 +39,8 @@
 .open-trade::after {
   content: "";
   position: absolute;
-  inset: 0 calc(var(--space-3) * -1);
-  border-radius: var(--radius-md);
+  inset: 0;
+  border-radius: inherit;
 }
 .open-trade:focus-visible {
   outline: none;
@@ -57,4 +52,9 @@
 
 .settlement {
   overflow-wrap: anywhere;
+}
+
+/* A missing or outdated price makes the holding's value an estimate. */
+.warning {
+  color: var(--status-warning-text);
 }
