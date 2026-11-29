@@ -52,6 +52,7 @@ export function InsightsPage() {
         category={category}
         selection={selection}
         onSelect={select}
+        onClear={() => select(null)}
       />
       <InsightsTransactions
         range={range}
@@ -69,7 +70,8 @@ function InsightsPanels({
   allCategories,
   category,
   selection,
-  onSelect
+  onSelect,
+  onClear
 }: {
   range: PeriodRange;
   insights: Area<Insights>;
@@ -78,6 +80,7 @@ function InsightsPanels({
   category: string | null;
   selection: ColumnSelection | null;
   onSelect: (selection: ColumnSelection) => void;
+  onClear: () => void;
 }) {
   const detailsId = useId();
   const {
@@ -95,6 +98,7 @@ function InsightsPanels({
         activeKey={activeKey}
         selectedKey={selection?.key ?? null}
         onSelect={onSelect}
+        onChosenHidden={onClear}
         targetProps={targetProps}
         detailsId={detailsId}
         onSelectionHidden={clear}

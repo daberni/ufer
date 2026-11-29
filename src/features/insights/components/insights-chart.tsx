@@ -31,6 +31,8 @@ type Props = {
   /** The column whose transactions the excerpt shows; null for the selected range, the rightmost column. */
   selectedKey: string | null;
   onSelect: (selection: ColumnSelection) => void;
+  /** Called when the chosen column no longer fits, so the excerpt and breakdown return to the range the chart marks. */
+  onChosenHidden: () => void;
   targetProps: ReturnType<typeof useChartDetails>["targetProps"];
   detailsId: string;
   /** Called when the active column is no longer among the columns that fit, so the breakdown does not describe a hidden column. */
@@ -46,6 +48,7 @@ export function InsightsChart({
   activeKey,
   selectedKey,
   onSelect,
+  onChosenHidden,
   targetProps,
   detailsId,
   onSelectionHidden
@@ -91,6 +94,7 @@ export function InsightsChart({
             activeKey={activeKey}
             selectedKey={selectedKey}
             onSelect={onSelect}
+            onChosenHidden={onChosenHidden}
             targetProps={targetProps}
             detailsId={detailsId}
             onSelectionHidden={onSelectionHidden}
@@ -107,6 +111,7 @@ function ChartPlot({
   activeKey,
   selectedKey: chosenKey,
   onSelect,
+  onChosenHidden,
   targetProps,
   detailsId,
   onSelectionHidden
@@ -128,7 +133,8 @@ function ChartPlot({
   const chartRef = useDevicePixelRatioProperty();
   const { currency } = insights.data;
   const scale = cashFlowScale(columns);
-  const selectedKey = columns.some(column => column.key === chosenKey) ? chosenKey : columns.at(-1)?.key;
+  const chosenHidden = chosenKey !== null && !columns.some(column => column.key === chosenKey);
+  const selectedKey = chosenKey !== null && !chosenHidden ? chosenKey : columns.at(-1)?.key;
   const activeColumn = columns.find(column => column.key === activeKey);
   const selectionHidden = activeKey !== null && activeColumn === undefined;
 
@@ -137,6 +143,12 @@ function ChartPlot({
       onSelectionHidden();
     }
   }, [selectionHidden, onSelectionHidden]);
+
+  useEffect(() => {
+    if (chosenHidden) {
+      onChosenHidden();
+    }
+  }, [chosenHidden, onChosenHidden]);
 
   const hasFlows = columns.some(column => column.income !== 0 || column.expenses !== 0);
   const nets = columns.map(column => netFlow(column.income, column.expenses));
