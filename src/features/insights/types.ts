@@ -1,4 +1,4 @@
-import type { DateSpan } from "@/lib/period-range";
+import type { DateSpan, PeriodRange } from "@/lib/period-range";
 import type { CategoryAmount } from "@/features/reports/types";
 
 /** Income and expenses with their categories and accounts over a span, from the counted lines; each breakdown sums to its total. */
@@ -32,4 +32,11 @@ export type NetWorthChangeComparison = {
   currency: string;
   current: number | null;
   previous: number | null;
+};
+
+/** The chart column whose transactions the excerpt shows, narrowed to one flow when a bar was chosen; "" covers every type. */
+export type ColumnSelection = {
+  key: string;
+  range: PeriodRange;
+  type: "" | "income" | "expense";
 };

@@ -43,6 +43,8 @@ type Props = {
   title?: string;
   /** The whole list this excerpt continues; all months in the current currency by default. */
   viewAllHref?: string;
+  /** A control before the link to the whole list, such as one widening a narrowed excerpt again. */
+  action?: ReactNode;
 } | {
   view: "transactions";
   /** The period selection, shown in the section heading's row. */
@@ -132,10 +134,13 @@ export function TransactionsPanel(props: Props) {
           <div className={styles["card-heading"]}>
             <h2 ref={headingRef} tabIndex={-1}>{props.view === "overview" ? props.title ?? t("recent") : t("title")}</h2>
             {props.view === "overview" && (
-              // The overview lists the latest bookings of every month, so the full list continues them over all months.
-              <Link className={ui["text-button"]} href={props.viewAllHref ?? allTransactionsHref}>
-                {t("viewAll")} <ArrowRight size={15} />
-              </Link>
+              <div className={styles["heading-actions"]}>
+                {props.action}
+                {/* The overview lists the latest bookings of every month, so the full list continues them over all months. */}
+                <Link className={ui["text-button"]} href={props.viewAllHref ?? allTransactionsHref}>
+                  {t("viewAll")} <ArrowRight size={15} />
+                </Link>
+              </div>
             )}
             {props.view === "account" && (
               <Link className={ui["text-button"]} href={props.filterHref}>

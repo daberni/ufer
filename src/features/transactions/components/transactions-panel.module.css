@@ -12,6 +12,12 @@
 .transaction-panel > .card-heading {
   padding: 0 var(--space-6) var(--space-4);
 }
+.heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
 /* The section heading above the card already separates it from the page header. */
 .below-heading {
   margin-top: 0;

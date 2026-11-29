@@ -250,8 +250,8 @@ export function categoryTransactionsHref(currency: string, category: string) {
   });
 }
 
-/** The transaction list behind a range, narrowed to a category when one is given; the list filters by month, so a longer range opens all months. */
-export function rangeTransactionsHref(range: PeriodRange, currency: string, category: string) {
+/** The transaction list behind a range, narrowed to a category and type when given; the list filters by month, so a longer range opens all months. */
+export function rangeTransactionsHref(range: PeriodRange, currency: string, category: string, type: string) {
   const period: Period = range.interval === "month" ? {
     kind: "month",
     month: range.start.toPlainYearMonth()
@@ -261,6 +261,7 @@ export function rangeTransactionsHref(range: PeriodRange, currency: string, cate
     period,
     currency,
     category,
+    type,
     page: 1
   });
 }

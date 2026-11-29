@@ -34,7 +34,7 @@ export function useNetWorthChange(range: PeriodRange, currency: string) {
 }
 
 /** The first page of bookings in the range and currency, narrowed to a category when one is given (an ID, "uncategorized" or "" for all), listed at the end of the insights. */
-export function useRangeTransactions(range: PeriodRange, currency: string, category: string) {
+export function useRangeTransactions(range: PeriodRange, currency: string, category: string, type: string) {
   const filters = {
     period: "",
     range: serializeRange(range),
@@ -42,7 +42,7 @@ export function useRangeTransactions(range: PeriodRange, currency: string, categ
     search: "",
     account: "",
     category,
-    type: "",
+    type,
     syncRun: "",
     page: 1
   };

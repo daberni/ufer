@@ -2,22 +2,21 @@
 
 import ui from "../../../components/ui/primitives.module.css";
 
-import Link from "next/link";
 import { useId, useState } from "react";
-import { ChevronRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import { clsx } from "clsx";
 import { useTranslations } from "next-intl";
 import styles from "../../reports/components/category-breakdown.module.css";
 import choiceStyles from "./insights-breakdown.module.css";
 import { breakdownRowLink, FlowColumn, FlowColumnSkeleton } from "@/features/reports/components/category-breakdown";
-import type { CategoryRowLink } from "@/features/reports/components/category-rows";
+import { CategoryRows, type CategoryRowLink } from "@/features/reports/components/category-rows";
 import type { CategoryGroup } from "@/features/reports/category-groups";
 import { formatSavingsRate, isNegativeRate, netFlow } from "@/features/reports/cash-flow-selection";
 import { compareCategories } from "@/features/insights/category-comparison";
 import { breakdownOf, insightsColumns, previousFlows, reservedComparisonRows, type InsightsColumn } from "@/features/insights/insights-columns";
 import { daySpanLabel, rangeTitle } from "@/features/insights/range-format";
 import { clearCategory } from "@/features/insights/insights-location";
-import { categoryRangeHref, rangeTransactionsHref } from "@/client/app-location";
+import { categoryRangeHref } from "@/client/app-location";
 import { AreaPlaceholder } from "@/components/ui/area-placeholder";
 import { areaProps, valueMask } from "@/components/ui/result-presentation";
 import { monthPeriod } from "@/lib/period";
@@ -31,7 +30,9 @@ import type { Insights } from "@/features/insights/types";
 
 type Props = {
   insights: Area<Insights>;
-  /** The hovered, focused or tapped column; without one, the selected range. */
+  /** The insights before narrowing to a category; their rows size the panel, so selecting or clearing a category keeps its height. */
+  allCategories: Area<Insights>;
+  /** The hovered, focused, tapped or chosen column; without one, the selected range. */
   activeKey: string | null;
   id: string;
   /** The category the insights are narrowed to; the breakdown then lists only it and offers to show all categories again. */
@@ -43,6 +44,7 @@ const groupings: BreakdownGrouping[] = ["category", "account"];
 /** Every income and expense category or account of the active column, each with its change against the span that column is compared with. */
 export function InsightsBreakdown({
   insights,
+  allCategories,
   activeKey,
   id,
   category
@@ -98,14 +100,22 @@ export function InsightsBreakdown({
   const comparedWith = comparisonName(data, columns, index, locale);
   const context = rangeTitle(column.range, locale);
   const net = netFlow(column.income, column.expenses);
-  const reserved = reservedComparisonRows(data, columns, grouping);
+  const sizing = allCategories.status === "pending" ? data : allCategories.data;
+  const sizingColumns = insightsColumns(sizing);
+  const reserved = reservedComparisonRows(sizing, sizingColumns, grouping);
+  // A narrowed breakdown keeps the full one's rows invisibly behind its own, so selecting or clearing a category keeps its height.
+  const full = category ? breakdownOf(sizingColumns[index], grouping) : null;
+  const fullPreviousFlow = category ? previousFlows(sizing, sizingColumns, index) : null;
+  const fullPrevious = fullPreviousFlow ? breakdownOf(fullPreviousFlow, grouping) : null;
   // The transaction list filters by month, so only month columns link to their transactions; category rows narrow the insights over any interval.
   const month = column.range.interval === "month" ? column.range.start.toPlainYearMonth() : null;
   const rowLink = (type: "income" | "expense", label: (name: string) => string) => {
     if (grouping === "category") {
       return (group: CategoryGroup): CategoryRowLink | null => group.key === "remainder" ? null : {
         href: categoryRangeHref(column.range, currency, group.key),
-        label: label(group.name)
+        label: label(group.name),
+        // Narrowing the insights stays on this page, so the rows keep their place.
+        scroll: false
       };
     }
 
@@ -115,19 +125,17 @@ export function InsightsBreakdown({
   return (
     <section className={clsx(ui["panel"], styles["panel"])} id={id}>
       <div className={clsx(ui["card-heading"], styles["heading"], choiceStyles["heading"])}>
-        <div className={styles["title"]}>
-          <h2>{title}</h2>
-        </div>
-        {choice}
-        {/* Clearing the category takes a row of its own below the title and grouping choice. */}
-        {category && (
-          <div className={choiceStyles["category-actions"]}>
-            <button type="button" className={ui["text-button"]} onClick={clearCategory}>
+        {/* While a category is selected, clearing it covers the title, which keeps its size and stays readable to assistive technology, so the heading keeps its height. */}
+        <div className={clsx(styles["title"], choiceStyles["title"])}>
+          <h2 className={clsx(category && choiceStyles["covered-title"])}>{title}</h2>
+          {category && (
+            <button type="button" className={clsx(ui["text-button"], choiceStyles["clear-category"])} onClick={clearCategory}>
               <X size={15} aria-hidden="true" />
               {tInsights("allCategories")}
             </button>
-          </div>
-        )}
+          )}
+        </div>
+        {choice}
       </div>
       <div className={styles["summary"]}>
         <span>
@@ -152,6 +160,10 @@ export function InsightsBreakdown({
             context
           }))}
           empty={tInsights("noIncome")}
+          full={full && {
+            current: full.income,
+            previous: fullPrevious?.income ?? null
+          }}
         />
         <ComparisonColumn
           label={t("expenses")}
@@ -167,22 +179,12 @@ export function InsightsBreakdown({
             context
           }))}
           empty={tInsights("noExpenses")}
+          full={full && {
+            current: full.expenses,
+            previous: fullPrevious?.expenses ?? null
+          }}
         />
       </div>
-      {category && (
-        <div className={choiceStyles["transactions-link"]}>
-          <Link
-            className={ui["text-button"]}
-            href={rangeTransactionsHref(column.range, currency, category)}
-            aria-label={t("viewTransactionsLabel", {
-              context
-            })}
-          >
-            {t("viewTransactions")}
-            <ChevronRight className={styles["link-icon"]} size={16} />
-          </Link>
-        </div>
-      )}
     </section>
   );
 }
@@ -254,7 +256,8 @@ function ComparisonColumn({
   reservedRows,
   currency,
   rowLink,
-  empty
+  empty,
+  full
 }: {
   label: string;
   total: number;
@@ -267,6 +270,11 @@ function ComparisonColumn({
   currency: string;
   rowLink?: (group: CategoryGroup) => CategoryRowLink | null;
   empty: string;
+  /** The column's rows before narrowing to a category, which reserve its height. */
+  full: {
+    current: CategoryAmount[];
+    previous: CategoryAmount[] | null;
+  } | null;
 }) {
   const t = useTranslations("insights.breakdown");
   const locale = useLocale();
@@ -274,9 +282,10 @@ function ComparisonColumn({
     groups,
     changes
   } = compareCategories(current, previous);
+  const fullComparison = full && compareCategories(full.current, full.previous);
 
-  function detail(group: CategoryGroup) {
-    const change = changes?.get(group.key);
+  function detail(group: CategoryGroup, comparison = changes) {
+    const change = comparison?.get(group.key);
 
     if (change === undefined) {
       return null;
@@ -305,6 +314,14 @@ function ComparisonColumn({
       rowLink={rowLink}
       detail={changes ? detail : undefined}
       empty={empty}
+      reservedList={fullComparison && (
+        <CategoryRows
+          groups={fullComparison.groups}
+          currency={currency}
+          rowLink={rowLink}
+          detail={fullComparison.changes ? group => detail(group, fullComparison.changes) : undefined}
+        />
+      )}
     />
   );
 }

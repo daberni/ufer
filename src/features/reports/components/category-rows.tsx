@@ -43,6 +43,8 @@ function groupCategory(group: CategoryGroup, locale: string, moreLabel: (count: 
 export type CategoryRowLink = {
   href: string;
   label: string;
+  /** False keeps the scroll position, for a link that only narrows the page it is on. */
+  scroll?: boolean;
 };
 
 type Props = {
@@ -100,6 +102,7 @@ export function CategoryRows({
             className={clsx(styles["row"], styles["link"], detail && styles["with-detail"])}
             key={group.key}
             href={link.href}
+            scroll={link.scroll}
             aria-label={link.label}
           >
             {content}

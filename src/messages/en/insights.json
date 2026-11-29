@@ -48,6 +48,9 @@
   },
   "transactions": {
     "title": "Transactions, {period}",
+    "incomeTitle": "Income, {period}",
+    "expensesTitle": "Expenses, {period}",
+    "showRange": "Back to {period}",
     "emptyTitle": "No transactions",
     "empty": "Nothing matches in the selected period."
   }

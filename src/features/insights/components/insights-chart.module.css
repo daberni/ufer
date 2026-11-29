@@ -6,6 +6,12 @@
 .average {
   margin-left: var(--space-2);
 }
+/* On phones the net entry with its average takes a line of its own, so the average's length never changes how many lines the legend needs. */
+@media (--mobile) {
+  .chart :has(> .average) {
+    flex-basis: 100%;
+  }
+}
 .average strong {
   color: var(--ink);
   font-weight: 600;
