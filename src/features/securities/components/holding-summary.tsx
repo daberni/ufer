@@ -108,3 +108,43 @@ export function HoldingSummary({
     </section>
   );
 }
+
+/** The value card's layout for a held, priced position, held while the holding loads. */
+export function HoldingSummarySkeleton() {
+  const t = useTranslations("securities.holdings");
+  const rows = [t("columns.shares"), t("columns.price"), t("columns.averageCost"), t("columns.costBasis")];
+
+  return (
+    <section className={clsx(ui["panel"], summaryStyles["summary"])} aria-hidden="true">
+      <div className={summaryStyles["header"]}>
+        <span className={clsx(accountStyles["account-logo"], ui["skeleton"])} />
+        <span className={clsx(summaryStyles["meta"], ui["skeleton"])}>Global equity ETF · IE00B0000000</span>
+      </div>
+      <div className={summaryStyles["balance-row"]}>
+        <strong className={summaryStyles["balance"]}>
+          <span className={ui["skeleton"]}>€0,000.00</span>
+        </strong>
+      </div>
+      <p className={summaryStyles["status"]}>
+        <span className={ui["skeleton"]}>{t("closingPrice", {
+          date: "23 Nov 2026"
+        })}</span>
+      </p>
+      <dl className={figureStyles["figures"]}>
+        {rows.map(label => (
+          <div key={label} className={figureStyles["figure"]}>
+            <dt><span className={ui["skeleton"]}>{label}</span></dt>
+            <dd><span className={ui["skeleton"]}>€0,000.00</span></dd>
+          </div>
+        ))}
+        <div className={figureStyles["figure"]}>
+          <dt><span className={ui["skeleton"]}>{t("columns.gain")}</span></dt>
+          <dd>
+            <span className={ui["skeleton"]}>+€000.00</span>
+            <small className={ui["skeleton"]}>+0.00%</small>
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+}

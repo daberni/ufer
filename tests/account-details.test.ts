@@ -246,6 +246,8 @@ test("an account's details path selects its transactions, keeps the period and b
   assert.equal(viewFromPathname("/accounts/acc-1/more"), "overview");
   assert.equal(accountIdFromPathname("/accounts/%E0"), "");
   assert.equal(sectionOf("account"), "accounts");
+  assert.equal(sectionOf("account", true), "brokerage");
+  assert.equal(sectionOf("holding"), "brokerage");
   assert.ok(isPeriodAware("account"));
   assert.deepEqual([query.account, query.search, query.category, query.page], ["acc-1", "", "", 2]);
   assert.equal(accountHref("acc 1", "period=2026-01"), "/accounts/acc%201?period=2026-01");

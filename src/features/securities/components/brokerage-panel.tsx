@@ -33,11 +33,16 @@ export function BrokeragePanel({ account }: {
   const securities = useSecurities();
   const priceSource = securities.data?.price_source;
 
-  // The price-source notice comes from the securities query and sits above the table, so the skeleton waits for both.
+  const priceSourceNotice = priceSource && !priceSource.configured && (
+    <p className={styles["notice"]}>{t("priceSourceNotice")}</p>
+  );
+
+  // The price-source notice comes from the securities query and sits above the table, so the skeleton waits for both and keeps the notice once it is known.
   if (!trades.isError && (trades.isPending || securities.isPending)) {
     return (
       <section className={clsx(ui["panel"], styles["panel"])} aria-labelledby={`${account.id}-holdings`} aria-busy="true">
         <h2 id={`${account.id}-holdings`}>{t("title")}</h2>
+        {priceSourceNotice}
         <HoldingsTableSkeleton />
       </section>
     );
@@ -60,9 +65,7 @@ export function BrokeragePanel({ account }: {
     <div className={styles["sections"]}>
       <section className={clsx(ui["panel"], styles["panel"])} aria-labelledby={`${account.id}-holdings`}>
         <h2 id={`${account.id}-holdings`}>{t("title")}</h2>
-        {priceSource && !priceSource.configured && (
-          <p className={styles["notice"]}>{t("priceSourceNotice")}</p>
-        )}
+        {priceSourceNotice}
         {open.length ? (
           <HoldingsTable
             label={t("title")}

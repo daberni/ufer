@@ -204,3 +204,48 @@ function PriceChart({
     </figure>
   );
 }
+
+/** The price panel's layout with the readout of a close, held while the holding loads. */
+export function PriceHistoryPanelSkeleton({ title }: {
+  title: string
+}) {
+  const t = useTranslations("securities.priceHistory");
+  const performance = useTranslations("securities.performance");
+
+  return (
+    <section className={clsx(ui["panel"], styles["performance"])} aria-hidden="true">
+      <div className={ui["card-heading"]}>
+        <h2>{title}</h2>
+        <div className={styles["ranges"]}>
+          {performanceRanges.map(option => (
+            <button
+              key={option}
+              type="button"
+              className={styles["range"]}
+              aria-pressed={option === "All"}
+              tabIndex={-1}
+            >{performance(`ranges.${option}`)}</button>
+          ))}
+        </div>
+      </div>
+      <figure className={chartStyles["chart"]}>
+        <figcaption className={styles["readout"]}>
+          <strong className={ui["skeleton"]}>€000.00</strong>
+          <span className={ui["skeleton"]}>+00.00%</span>
+          <small className={ui["skeleton"]}>{t("closeOn", {
+            date: "23 Nov 2026",
+            range: t("rangeContext.All")
+          })}</small>
+        </figcaption>
+        <div className={styles["frame"]}>
+          <div className={clsx(chartStyles["plot"], ui["skeleton"])} />
+          <div className={styles["axis"]} />
+          <div className={chartStyles["dates"]}>
+            <span className={ui["skeleton"]}>12 Jan 2025</span>
+            <span className={ui["skeleton"]}>23 Nov 2026</span>
+          </div>
+        </div>
+      </figure>
+    </section>
+  );
+}

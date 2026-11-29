@@ -8,7 +8,7 @@ import type { BreakdownGrouping } from "@/features/reports/types";
 
 export type View = "overview" | "insights" | "transactions" | "import" | "accounts" | "account" | "holding" | "brokerage" | "rules";
 
-/** A view in the navigation; an account's details and its holdings belong to accounts and the import page to transactions. */
+/** A view in the navigation; an account's details belong to accounts or, for a brokerage account, to brokerage with its holdings, and the import page to transactions. */
 export type Section = Exclude<View, "account" | "holding" | "import">;
 
 /** The lists an account's details are opened from and return to. */
@@ -124,9 +124,14 @@ export function viewFromPathname(pathname: string): View {
   return match ? match[0] as Section : "overview";
 }
 
-export function sectionOf(view: View): Section {
-  if (view === "account" || view === "holding") {
-    return "accounts";
+/** `brokerage` says whether an account's details belong to a brokerage account; its holdings always do. */
+export function sectionOf(view: View, brokerage = false): Section {
+  if (view === "holding") {
+    return "brokerage";
+  }
+
+  if (view === "account") {
+    return brokerage ? "brokerage" : "accounts";
   }
 
   return view === "import" ? "transactions" : view;

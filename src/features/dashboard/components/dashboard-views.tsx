@@ -11,7 +11,7 @@ import { SyncRunEmpty, SyncRunScope } from "@/features/transactions/components/s
 import { AccountsView } from "@/features/accounts/components/accounts-view";
 import { RulesView } from "@/features/categorization/components/rules-view";
 import { ConnectionsSection } from "@/features/banking/components/connections-view";
-import { AccountDetails, AccountNotFound, BackNavigation, type BackLink } from "@/features/accounts/components/account-details";
+import { AccountDetails, AccountNotFound, BackNavigation, BackNavigationSkeleton, type BackLink } from "@/features/accounts/components/account-details";
 import { FileImportPage } from "@/features/imports/components/file-import-page";
 import { AccountCashFlowSummary } from "@/features/reports/components/account-cash-flow";
 import { BrokeragePanel } from "@/features/securities/components/brokerage-panel";
@@ -171,10 +171,13 @@ export function AccountPage() {
   const cashFlow = useAreaResult(useAccountCashFlow(query.account, query.period));
   const account = selectedAccount(accounts, query.account);
   const archivedOpen = useAppStore(state => state.archivedAccountsOpen);
-  const listHref = viewHref(listView);
+  // An active brokerage account belongs to the brokerage section, so it returns there unless it was opened from the overview; the brokerage overview lists no archived accounts.
+  const brokerage = account?.status !== "pending" && account?.data.kind === "brokerage" && account.data.archived_at === null;
+  const backView = brokerage && listView === "accounts" ? "brokerage" : listView;
+  const listHref = viewHref(backView);
   const back: BackLink = {
-    href: listView === "accounts" && archivedOpen ? withArchivedAccountsOpen(listHref) : listHref,
-    label: t(`${listView}.label`)
+    href: backView === "accounts" && archivedOpen ? withArchivedAccountsOpen(listHref) : listHref,
+    label: t(`${backView}.label`)
   };
 
   if (!account) {
@@ -222,9 +225,12 @@ export function HoldingPage() {
 
   if (account.status === "pending") {
     return (
-      <AreaPlaceholder area={account} failureTitle={details("failure")}>
-        <HoldingDetailSkeleton />
-      </AreaPlaceholder>
+      <>
+        <BackNavigationSkeleton />
+        <AreaPlaceholder area={account} failureTitle={details("failure")}>
+          <HoldingDetailSkeleton />
+        </AreaPlaceholder>
+      </>
     );
   }
 
