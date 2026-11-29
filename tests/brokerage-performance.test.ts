@@ -170,7 +170,7 @@ test("an account without trades has no performance", async context => {
   assert.deepEqual((await readBrokeragePerformance(account, now)).points, []);
 });
 
-test("the combined performance adds up active accounts of one currency, keeps other currencies apart and keeps archived accounts' history out of today's figures and total return only", async context => {
+test("the combined performance adds up active accounts of one currency, keeps other currencies apart and keeps archived accounts' history out of today's figures only", async context => {
   const db = await isolatedDatabase(context);
   const euroCash = await settlementAccount();
   const dollarCash = await settlementAccount("USD");
@@ -217,8 +217,8 @@ test("the combined performance adds up active accounts of one currency, keeps ot
   assert.equal(last.value_minor, 15 * 110_00 + 100 * 200_00);
   assert.equal(last.invested_minor, 115 * 100_00);
   assert.equal(euro.summary.total.gain_minor, 15 * 10_00);
-  // The return beside that gain covers the same active accounts: 10 %, not the archived holding's doubling.
-  assert.equal(Math.round((euro.total_return?.ratio ?? NaN) * 10_000) / 10_000, 0.1);
+  // The total return spans the whole history, so the archived holding's doubling counts.
+  assert.equal(Math.round((euro.total_return?.ratio ?? NaN) * 10_000) / 10_000, 0.8826);
   assert.equal(euro.total_return?.since, "2026-09-10");
   assert.deepEqual(dollar.account_ids, [dollars]);
   assert.equal(dollar.points.at(-1)!.value_minor, 100_00);
@@ -236,7 +236,7 @@ test("a price range opens with the close valid on its start date and keeps every
   assert.equal(pricesInRange(prices, "All", "2026-10-14"), prices);
 });
 
-test("the combined total return starts when the active accounts first hold shares, by purchase or transfer, not with an archived account's earlier purchase", async context => {
+test("the combined total return starts with the first purchase of any account, archived ones included", async context => {
   const db = await isolatedDatabase(context);
   const cash = await settlementAccount();
   const active = await depot();
@@ -269,5 +269,5 @@ test("the combined total return starts when the active accounts first hold share
 
   const combined = await readCombinedBrokeragePerformance(now);
 
-  assert.equal(combined.currencies[0]?.total_return?.since, "2026-09-20");
+  assert.equal(combined.currencies[0]?.total_return?.since, "2026-09-02");
 });
