@@ -9,6 +9,7 @@ import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import type { Temporal } from "temporal-polyfill";
+import { Tooltip } from "@/components/ui/tooltip";
 import { PeriodPicker, type PickerUnit } from "@/components/ui/period-picker";
 
 type Props = {
@@ -69,7 +70,11 @@ export function PeriodStepper({
           selected={selected}
           onSelect={onSelect}
         />
-      ) : <strong className={pickerStyles["label"]} title={label} aria-live="polite">{label}</strong>}
+      ) : (
+        <Tooltip text={label} describes={false} onlyWhenTruncated>
+          {trigger => <strong {...trigger} className={pickerStyles["label"]} aria-live="polite">{label}</strong>}
+        </Tooltip>
+      )}
       <button
         ref={nextRef}
         type="button"
@@ -80,19 +85,23 @@ export function PeriodStepper({
       >
         <ChevronRight size={17} />
       </button>
-      <button
-        type="button"
-        className={clsx(ui["icon-button"], pickerStyles["reset"])}
-        aria-label={t("reset")}
-        title={t("reset")}
-        hidden={!onReset}
-        onClick={() => {
-          resetting.current = true;
-          onReset?.();
-        }}
-      >
-        <RotateCcw size={15} />
-      </button>
+      <Tooltip text={t("reset")} describes={false}>
+        {trigger => (
+          <button
+            {...trigger}
+            type="button"
+            className={clsx(ui["icon-button"], pickerStyles["reset"])}
+            aria-label={t("reset")}
+            hidden={!onReset}
+            onClick={() => {
+              resetting.current = true;
+              onReset?.();
+            }}
+          >
+            <RotateCcw size={15} />
+          </button>
+        )}
+      </Tooltip>
     </>
   );
 }
