@@ -143,3 +143,17 @@ test("a description without a payee is the row's title and is not repeated as it
   assert.equal(visible.length, 1);
   assert.ok(visible[0]!.closest("button"), "The description takes the payee's place as the editable title.");
 });
+
+test("a frozen entered booking, which has no text fields, lists its full payee and description", async context => {
+  const screen = await showBooking(context, {
+    ...booking,
+    source: "entered",
+    manual_account: true,
+    entered: true,
+    account_archived: true
+  });
+  const dialog = await openDialog(screen);
+
+  assert.equal(fact(dialog, "Payee"), fullPayee);
+  assert.equal(fact(dialog, "Description"), fullDescription);
+});

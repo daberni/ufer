@@ -152,6 +152,9 @@ export function TransactionEditDialog({
         })}
         onClose={close}
       >
+        <dl className={styles["facts-list"]}>
+          <BookingText transaction={transaction} />
+        </dl>
         <BookingTradePanel
           transaction={transaction}
           trade={transaction.trade}
@@ -200,6 +203,22 @@ export function TransactionEditDialog({
   );
 }
 
+/** The booking's full payee and description as facts, for dialogs without text fields; touch devices have no tooltip for the list's clamped text. */
+function BookingText({ transaction }: {
+  transaction: Transaction
+}) {
+  const t = useTranslations("transactions.facts");
+
+  return (
+    <>
+      <dt>{t("payee")}</dt>
+      <dd>{transaction.counterparty || t("notProvided")}</dd>
+      <dt>{t("description")}</dt>
+      <dd>{transaction.description || t("notProvided")}</dd>
+    </>
+  );
+}
+
 /** The original amount of a foreign-currency booking; the direction is already shown by the booked amount. */
 function originalAmount(transaction: Transaction, locale: string) {
   const currency = transaction.instructed_currency;
@@ -214,17 +233,18 @@ function originalAmount(transaction: Transaction, locale: string) {
 /** The amount, prominently, then the booking's stored facts that no form field shows; the edit form places the type beside the amount, since it describes the amount. */
 function TransactionFacts({
   transaction,
+  textFields = false,
   children
 }: {
   transaction: Transaction;
+  /** Whether the form shows payee and description as fields, so the facts do not repeat them. */
+  textFields?: boolean;
   children?: ReactNode;
 }) {
   const locale = useLocale();
   const t = useTranslations("transactions");
   const dateLabel = (value: string) => describeDate(Temporal.PlainDate.from(value), locale).label;
   const original = originalAmount(transaction, locale);
-  // Imported and entered bookings show payee and description as fields; a created counterpart and the confirmation steps show them here.
-  const showsText = !children || (transaction.created_counterpart && !transaction.entered);
   const bookedLater = transaction.booking_date !== null && transaction.booking_date !== transaction.date;
 
   return (
@@ -256,14 +276,7 @@ function TransactionFacts({
             <dd>{t(`types.${transaction.type}`)}</dd>
           </>
         )}
-        {showsText && (
-          <>
-            <dt>{t("facts.payee")}</dt>
-            <dd>{transaction.counterparty || t("facts.notProvided")}</dd>
-            <dt>{t("facts.description")}</dt>
-            <dd>{transaction.description || t("facts.notProvided")}</dd>
-          </>
-        )}
+        {!textFields && <BookingText transaction={transaction} />}
         {transaction.type === "transfer" && (
           <>
             <dt>{t("facts.transfer")}</dt>
@@ -592,7 +605,7 @@ function TransactionEditForm({
     >
       {/* Every control waits while the save runs, since the request carries the values as they were when Save was pressed. */}
       <fieldset className={styles["busy"]} disabled={pending}>
-        <TransactionFacts transaction={transaction}>
+        <TransactionFacts transaction={transaction} textFields={imported || editsEntry}>
           <Select
             className={styles["type-control"]}
             aria-label={t("edit.type")}
