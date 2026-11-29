@@ -2,7 +2,12 @@
 
 import ui from "./primitives.module.css";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import pickerStyles from "./period-picker.module.css";
+
+import { clsx } from "clsx";
+import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useEffect, useRef } from "react";
 import type { Temporal } from "temporal-polyfill";
 import { PeriodPicker, type PickerUnit } from "@/components/ui/period-picker";
 
@@ -17,9 +22,11 @@ type Props = {
   onStep: (steps: number) => void;
   /** Disables stepping, such as while all months are selected. */
   stepDisabled?: boolean;
+  /** Returns to the view's default range; null while the default is selected, which hides the reset but keeps its slot. */
+  onReset: (() => void) | null;
 };
 
-/** The period picker shared by the period-aware views: previous and next buttons around a label that opens the picker. */
+/** The period picker shared by the period-aware views: previous and next buttons around a label that opens the picker, followed by a reset to the default range. */
 export function PeriodStepper({
   label,
   previousLabel,
@@ -28,8 +35,21 @@ export function PeriodStepper({
   selected,
   onSelect,
   onStep,
-  stepDisabled = false
+  stepDisabled = false,
+  onReset
 }: Props) {
+  const t = useTranslations("common.periodPicker");
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const resetting = useRef(false);
+
+  // The reset hides once the default range is shown, so its focus moves to the next button instead of the page.
+  useEffect(() => {
+    if (!onReset && resetting.current) {
+      resetting.current = false;
+      nextRef.current?.focus();
+    }
+  }, [onReset]);
+
   // A fragment, so each view lays the buttons and the label out in its own grid or row.
   return (
     <>
@@ -49,8 +69,9 @@ export function PeriodStepper({
           selected={selected}
           onSelect={onSelect}
         />
-      ) : <strong aria-live="polite">{label}</strong>}
+      ) : <strong className={pickerStyles["label"]} title={label} aria-live="polite">{label}</strong>}
       <button
+        ref={nextRef}
         type="button"
         className={ui["icon-button"]}
         aria-label={nextLabel}
@@ -58,6 +79,19 @@ export function PeriodStepper({
         onClick={() => onStep(1)}
       >
         <ChevronRight size={17} />
+      </button>
+      <button
+        type="button"
+        className={clsx(ui["icon-button"], pickerStyles["reset"])}
+        aria-label={t("reset")}
+        title={t("reset")}
+        hidden={!onReset}
+        onClick={() => {
+          resetting.current = true;
+          onReset?.();
+        }}
+      >
+        <RotateCcw size={15} />
       </button>
     </>
   );

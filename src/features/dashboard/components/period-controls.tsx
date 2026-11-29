@@ -6,7 +6,7 @@ import { clsx } from "clsx";
 import styles from "./period-controls.module.css";
 import { CalendarRange, Check } from "lucide-react";
 import { periodLabel } from "@/lib/date-format";
-import { allMonthsPeriod, currentMonthPeriod, monthPeriod } from "@/lib/period";
+import { allMonthsPeriod, currentMonthPeriod, monthPeriod, serializePeriod } from "@/lib/period";
 import { selectPeriod, usePeriod } from "@/client/use-app-url";
 import { showsCurrencySelect } from "@/features/accounts/queries";
 import { CurrencyChoice } from "@/features/accounts/components/currency-choice";
@@ -59,6 +59,8 @@ function PeriodSelect() {
   const locale = useLocale();
   const period = usePeriod();
   const allMonths = period.kind === "all";
+  const defaultPeriod = currentMonthPeriod();
+  const isDefault = serializePeriod(period) === serializePeriod(defaultPeriod);
 
   return (
     <>
@@ -79,6 +81,7 @@ function PeriodSelect() {
           }
         }}
         stepDisabled={allMonths}
+        onReset={isDefault ? null : () => selectPeriod(defaultPeriod)}
       />
       <button
         type="button"
