@@ -27,7 +27,7 @@ import { useLocale } from "@/client/locale-provider";
 import { useTranslations } from "next-intl";
 import { cssPercent } from "@/lib/percent";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 type Props = {
   cashFlow: Area<CashFlow>;
@@ -107,28 +107,6 @@ export function CashFlowChart({
   );
 }
 
-/** A panel title that opens the panel's fuller view in the insights; the chevron marks it as a link for touch, the heading keeps the title as its name and the tooltip describes the link. */
-export function InsightsLink({
-  href,
-  title
-}: {
-  href: string;
-  title: string;
-}) {
-  const t = useTranslations("reports");
-
-  return (
-    <Link
-      className={styles["title-link"]}
-      href={href}
-      title={t("openInsights")}
-    >
-      {title}
-      <ChevronRight className={styles["title-icon"]} size={18} aria-hidden />
-    </Link>
-  );
-}
-
 /** The panel's title with the shown range, and the legend with the savings rate of the shown columns. */
 export function ChartHeading({
   range,
@@ -144,19 +122,25 @@ export function ChartHeading({
   rateMask: string;
   /** A figure beside the net entry, such as the shown columns' average net. */
   netDetail?: ReactNode;
-  /** Where the title leads; the overview's chart opens the insights. */
+  /** Where the heading's link leads; the overview's chart links to the insights. */
   href?: string;
 }) {
   const t = useTranslations("reports.chart");
+  const tReports = useTranslations("reports");
   const locale = useLocale();
 
   return (
     <>
       <div className={clsx(ui["card-heading"], styles["heading"])}>
         <div className={styles["title"]}>
-          <h2>{href ? <InsightsLink href={href} title={t("title")} /> : t("title")}</h2>
+          <h2>{t("title")}</h2>
           <span className={clsx(ui["subtle"], rangeMask)}>{range}</span>
         </div>
+        {href && (
+          <Link className={ui["text-button"]} href={href}>
+            {tReports("viewInsights")} <ArrowRight size={15} />
+          </Link>
+        )}
       </div>
       <div className={styles["chart-legend"]}>
         <span>
