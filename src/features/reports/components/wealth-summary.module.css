@@ -54,6 +54,10 @@
   position: relative;
   z-index: var(--layer-raised);
 }
+.headline-note {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
 /* The changes sit in the space beneath their figures without taking any, so showing them never changes the card's height. */
 .headline-delta {
   position: absolute;
@@ -174,13 +178,6 @@
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
-/* Leaves room for the headline's change line, which overlays the space beneath the figure. */
-.wealth-card > p {
-  font-size: var(--text-sm);
-  color: var(--muted);
-  margin-top: var(--space-6);
-  line-height: 1.5;
-}
 .bars {
   display: flex;
   flex-direction: column;
@@ -275,9 +272,6 @@
     font-size: clamp(1.75rem, 8vw, var(--text-3xl));
     letter-spacing: -1.2px;
     overflow-wrap: anywhere;
-  }
-  .wealth-card > p {
-    line-height: 1.7;
   }
   .wealth-allocation {
     gap: var(--space-4);

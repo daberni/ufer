@@ -94,6 +94,17 @@ export function WealthSummary({
       </div>
       <div className={styles["headline"]}>
         <div className={clsx(styles["wealth-number"], netWorthValue)}>{hasAccounts ? money(summary.netWorth, currency, locale) : "—"}</div>
+        {/* Beside the figure rather than beneath it, so a note arriving with the loaded figures does not push the card's content down. */}
+        {summary.unvalued > 0 && (
+          <span className={styles["headline-note"]}>{t("unvalued", {
+            count: summary.unvalued
+          })}</span>
+        )}
+        {summary.incompleteValuations > 0 && (
+          <span className={styles["headline-note"]}>{t("incompleteValuations", {
+            count: summary.incompleteValuations
+          })}</span>
+        )}
         {hasAccounts && (
           <span className={clsx(styles["headline-delta"], !shownChange && styles["concealed"])} aria-hidden="true">
             {delta(change?.amount_minor)} {change ? t("since", {
@@ -102,16 +113,6 @@ export function WealthSummary({
           </span>
         )}
       </div>
-      {summary.unvalued > 0 && (
-        <p>{t("unvalued", {
-          count: summary.unvalued
-        })}</p>
-      )}
-      {summary.incompleteValuations > 0 && (
-        <p>{t("incompleteValuations", {
-          count: summary.incompleteValuations
-        })}</p>
-      )}
       {/* Assets and loans share one scale; the loan track is always laid out, so the card's height does not depend on having loans. */}
       <div className={clsx(styles["bars"], netWorthValue)} aria-hidden="true">
         <div className={styles["bar-track"]}>
