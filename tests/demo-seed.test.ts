@@ -17,6 +17,11 @@ import { linkedTransactionCount, listSyncAccounts } from "../src/features/bankin
 
 const firstRun = Temporal.PlainDate.from("2026-11-16");
 const secondRun = Temporal.PlainDate.from("2026-12-01");
+// Valuations are read as of the seed run, so seeded prices never age into stale ones as real time passes.
+const secondRunInstant = secondRun.toZonedDateTime({
+  timeZone: "UTC",
+  plainTime: "12:00"
+}).toInstant();
 
 async function isolatedDatabase(context: TestContext) {
   const client = createClient({
@@ -165,7 +170,7 @@ test("re-running the demo seed replaces only demo rows and keeps bank-connected 
   const expected = dataset.accounts.reduce((total, account) => total + account.entries.length, dataset.createdCounterparts.length) + brokerage.trades.length;
   const seeded = await demoTransactions(db);
   const balanceBookings = seeded.filter(row => row.type === "opening_balance" || row.type === "adjustment");
-  const balances = new Map((await listAccounts()).map(account => [account.id, account.balance_minor]));
+  const balances = new Map((await listAccounts(secondRunInstant)).map(account => [account.id, account.balance_minor]));
   const lastValuation = (id: string) => dataset.accounts.find(account => account.id === id)?.valuations.at(-1)?.amount;
   const demoAccounts = await db.select().from(schema.accounts).where(like(schema.accounts.id, "demo-%"));
   const diningRule = await db.select().from(schema.categorizationRules).where(eq(schema.categorizationRules.id, "demo-rule-dining")).get();
@@ -179,7 +184,7 @@ test("re-running the demo seed replaces only demo rows and keeps bank-connected 
   assert.ok(seeded.every(row => ["demo:", "bank:demo:", "transfer:", "manual:"].some(prefix => row.provider_reference.startsWith(prefix))));
   assert.equal(demoAccounts.length, 12);
   // The demo brokerage is valued from its trades and synthetic weekly prices, none missing.
-  const depot = (await listAccounts()).find(account => account.id === "demo-brokerage");
+  const depot = (await listAccounts(secondRunInstant)).find(account => account.id === "demo-brokerage");
 
   assert.ok(depot && depot.balance_minor !== null && depot.balance_minor > 0);
   assert.deepEqual(depot?.valuation, {
