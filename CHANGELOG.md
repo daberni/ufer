@@ -4,6 +4,15 @@ All notable changes to Ufer are documented here. Versions follow [Semantic Versi
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-12
+
+### Fixes
+
+- The overview's income and expenses panel links to Insights from its top-right corner; the panel titles are plain headings again.
+- Notes about missing or old prices sit beside the net worth figure, so the card no longer shifts after loading.
+- Picking from a searchable select on a phone also closes the on-screen keyboard.
+- The dashboard footer stays on one row when it fits.
+
 ## [0.5.0] - 2026-11-29
 
 ### Insights
@@ -160,7 +169,8 @@ First release of Ufer, a self-hosted personal finance overview for one household
 - Deployment on Vercel with a Turso (libSQL) database, versioned SQL migrations, Docker and Compose for self-hosting.
 - Preview deployments for pull requests with a shared synthetic demo dataset (`npm run demo:seed`) and a sandbox bank connection.
 
-[Unreleased]: https://github.com/daberni/ufer/compare/0.5.0...main
+[Unreleased]: https://github.com/daberni/ufer/compare/0.5.1...main
+[0.5.1]: https://github.com/daberni/ufer/releases/tag/0.5.1
 [0.5.0]: https://github.com/daberni/ufer/releases/tag/0.5.0
 [0.4.0]: https://github.com/daberni/ufer/releases/tag/0.4.0
 [0.3.0]: https://github.com/daberni/ufer/releases/tag/0.3.0
