@@ -212,6 +212,8 @@ export function SearchableSelect<Value>({
   function choose(index: number) {
     const option = shown[index];
 
+    // Leaving the search field lets phones lower the on-screen keyboard; the toggle keeps focus inside the field.
+    toggleRef.current?.focus();
     setOpen(false);
 
     if (index === createIndex) {
