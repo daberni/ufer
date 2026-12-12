@@ -272,3 +272,46 @@ test("a tap outside that leaves the field focused, as on touch browsers, drops t
   assert.equal(field.value, "");
   assert.equal(field.placeholder, "Banana");
 });
+
+test("picking an option found through the search field moves focus to the toggle, so phones lower the keyboard", async context => {
+  const {
+    chosen,
+    screen,
+    field,
+    toggle
+  } = await renderSelect(context);
+
+  act(() => {
+    field.focus();
+    fireEvent.change(field, {
+      target: {
+        value: "ch"
+      }
+    });
+  });
+  act(() => {
+    fireEvent.click(screen.getByRole("option", {
+      name: "Cherry",
+      hidden: true
+    }));
+  });
+
+  assert.deepEqual(chosen, ["Cherry"]);
+  assert.equal(document.activeElement, toggle);
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(field.value, "Cherry");
+
+  act(() => {
+    field.focus();
+    fireEvent.change(field, {
+      target: {
+        value: "ap"
+      }
+    });
+  });
+  press(field, "Enter");
+
+  assert.deepEqual(chosen, ["Cherry", "Apple"]);
+  assert.equal(document.activeElement, toggle);
+  assert.equal(field.getAttribute("aria-expanded"), "false");
+});
