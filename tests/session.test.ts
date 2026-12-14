@@ -249,6 +249,44 @@ test("a session lasts seven days without use and activity renews it at most once
   assert.ok(Math.abs(await storedExpiry() - (Date.now() + 7 * day)) < 60_000);
 });
 
+test("a dashboard render leaves a session due for renewal to the next API request, which renews it", async context => {
+  const db = await isolatedAuth(context);
+  const day = 24 * 3_600_000;
+
+  await provisionUser(owner);
+  const signedIn = await signIn();
+  const storedSession = async () => {
+    const session = await db.select().from(schema.authSessions).get();
+
+    return {
+      expiresAt: session?.expiresAt.getTime(),
+      updatedAt: session?.updatedAt.getTime()
+    };
+  };
+
+  await db.update(schema.authSessions).set({
+    expiresAt: new Date(Date.now() + 5 * day),
+    updatedAt: new Date(Date.now() - 2 * day)
+  });
+  const aged = await storedSession();
+
+  // A Server Component cannot set the renewed cookie, so renewing here would mark the session fresh without extending the cookie.
+  assert.equal(await hasWorkspaceAccess(new Headers({
+    cookie: signedIn.cookie
+  })), true);
+  assert.deepEqual(await storedSession(), aged);
+
+  await requireAuth(new Request(`${origin}/api/accounts`, {
+    headers: {
+      cookie: signedIn.cookie
+    }
+  }));
+  const renewed = await storedSession();
+
+  assert.ok(Math.abs(renewed.expiresAt! - (Date.now() + 7 * day)) < 60_000);
+  assert.ok(renewed.updatedAt! > aged.updatedAt!);
+});
+
 test("valid identities without active membership cannot access financial data", async context => {
   const db = await isolatedAuth(context);
 
