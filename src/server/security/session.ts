@@ -12,11 +12,17 @@ export type AuthContext = {
   email: string;
 };
 
-/** The session the request carries and its membership in this workspace; null without a valid session. */
-async function sessionMembership(headers: Headers) {
+/**
+ * The session the request carries and its membership in this workspace; null without a valid session.
+ * `renew: false` skips the daily renewal for callers that cannot set the renewed cookie, such as Server Components: renewing there marks the session fresh while the cookie keeps its old expiry.
+ */
+async function sessionMembership(headers: Headers, renew = true) {
   const auth = await authentication();
   const identity = await auth.api.getSession({
-    headers
+    headers,
+    query: {
+      disableRefresh: !renew
+    }
   });
 
   if (!identity) {
@@ -58,7 +64,7 @@ export async function requireAuth(request: Request): Promise<AuthContext> {
 
 /** Whether the request carries a session with access to this workspace, which the API would accept. */
 export async function hasWorkspaceAccess(headers: Headers) {
-  const session = await sessionMembership(headers);
+  const session = await sessionMembership(headers, false);
 
   return Boolean(session?.membership);
 }
