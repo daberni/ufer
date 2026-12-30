@@ -1,6 +1,6 @@
 # Backup and restore
 
-The offline verifier, the synthetic recovery rehearsal and the [nightly backup workflow](#nightly-encrypted-backups) are implemented. The workflow stays inactive until the [one-time setup](#one-time-setup) is done; hosted point-in-time recovery and a restore of real hosted data are not verified yet. Track the remaining operations in [#84](https://github.com/daberni/ufer/issues/84).
+The offline verifier, the synthetic recovery rehearsal and the [nightly backup workflow](#nightly-encrypted-backups) are implemented. The one-time setup is done and the workflow runs nightly, with a freshness check that alerts when the newest backup is older than 36 hours. Hosted point-in-time recovery and a restore of real hosted data are not verified yet; see [open operations decisions](#open-operations-decisions).
 
 ## What a recovery needs
 
