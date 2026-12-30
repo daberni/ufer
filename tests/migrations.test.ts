@@ -526,7 +526,7 @@ test("the transaction type upgrade turns transfer-category bookings into transfe
       "INSERT INTO transactions(id,account_id,provider_reference,booking_date,amount_minor,currency,category_id,category_source) VALUES('marked-in','manual','csv:1','2026-09-05',50000,'EUR','transfer','manual')",
       "INSERT INTO transactions(id,account_id,provider_reference,booking_date,amount_minor,currency,category_id,category_source) VALUES('custom-transfer','bank','bank:5','2026-10-02',-20000,'EUR','savings-move','manual')",
       "INSERT INTO transactions(id,account_id,provider_reference,booking_date,amount_minor,currency,category_id,category_source) VALUES('uncategorized','bank','bank:6','2026-10-07',-900,'EUR',NULL,'rule')",
-      "INSERT INTO transactions(id,account_id,provider_reference,booking_date,amount_minor,currency,category_id,category_source) VALUES('zero','bank','bank:7','2026-10-08',0,'EUR',NULL,'rule')"
+      "INSERT INTO transactions(id,account_id,provider_reference,booking_date,amount_minor,currency,category_id,category_source) VALUES('zero','bank','csv:7','2026-10-08',0,'EUR',NULL,'rule')"
     ], "write");
     const transactionColumns = await columnList(client, "transactions");
     const transactionsBefore = await client.execute(`SELECT ${transactionColumns} FROM transactions ORDER BY id`);
