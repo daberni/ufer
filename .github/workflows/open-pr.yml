@@ -10,6 +10,11 @@ on:
         description: Existing head branch on origin
         required: true
         type: string
+      base:
+        description: Base branch (a parent branch for stacked PRs)
+        required: false
+        type: string
+        default: main
       title:
         description: Pull request title
         required: true
@@ -46,13 +51,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ inputs.branch }}
+          BASE: ${{ inputs.base }}
         run: |
-          if [ "$BRANCH" = "main" ]; then
-            echo "::error::Refusing to open a PR from main."
+          if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "$BASE" ]; then
+            echo "::error::Refusing to open a PR from main or into its own branch."
             exit 1
           fi
           if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BRANCH" --silent; then
             echo "::error::Branch does not exist on origin: $BRANCH"
+            exit 1
+          fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BASE" --silent; then
+            echo "::error::Base branch does not exist on origin: $BASE"
             exit 1
           fi
           existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json url --jq '.[0].url // empty')"
@@ -65,6 +75,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ inputs.branch }}
+          BASE: ${{ inputs.base }}
           TITLE: ${{ inputs.title }}
           BODY: ${{ inputs.body }}
           DRAFT: ${{ inputs.draft }}
@@ -75,6 +86,6 @@ jobs:
           if [ "$DRAFT" = "true" ]; then
             draft_flag=(--draft)
           fi
-          url="$(gh pr create --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --base main --title "$TITLE" --body-file "$body_file" "${draft_flag[@]}")"
+          url="$(gh pr create --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --base "$BASE" --title "$TITLE" --body-file "$body_file" "${draft_flag[@]}")"
           echo "Opened $url"
           echo "Opened pull request: $url" >> "$GITHUB_STEP_SUMMARY"
