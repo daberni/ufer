@@ -26,7 +26,7 @@
     "originalAmount": "{amount} original",
     "edit": "Edit transaction: {subject}",
     "noDescription": "No description",
-    "hidden": "Hidden"
+    "hidden": "Excluded"
   },
   "category": {
     "automaticUncategorized": "Automatic · Uncategorized",
@@ -47,16 +47,16 @@
     "steps": {
       "edit": "Edit transaction",
       "delete": "Delete transaction",
-      "hide": "Hide transaction",
+      "hide": "Exclude transaction",
       "trade": "Record trade"
     },
-    "hideEffect": "Excluded from balances and reports until shown again.",
-    "hideEffectLinked": "Excluded from balances and reports until shown again. Ends the link with {account}.",
+    "hideEffect": "Excluded from balances and reports until included again.",
+    "hideEffectLinked": "Excluded from balances and reports until included again. Ends the link with {account}.",
     "cancel": "Cancel",
-    "hide": "Hide",
+    "hide": "Exclude",
     "delete": "Delete",
-    "hiddenNote": "Hidden from balances and reports.",
-    "show": "Show transaction",
+    "hiddenNote": "Excluded from balances and reports.",
+    "show": "Include transaction",
     "deleteEffect": "This cannot be undone.",
     "deleteEffectKeepsLinked": "The booking on {account} stays. This cannot be undone.",
     "deleteEffectLinked": "Also deletes the booking on {account}. This cannot be undone.",

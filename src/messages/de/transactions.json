@@ -26,7 +26,7 @@
     "originalAmount": "{amount} ursprünglich",
     "edit": "Buchung bearbeiten: {subject}",
     "noDescription": "Kein Verwendungszweck",
-    "hidden": "Ausgeblendet"
+    "hidden": "Ausgeschlossen"
   },
   "category": {
     "automaticUncategorized": "Automatisch · Ohne Kategorie",
@@ -47,16 +47,16 @@
     "steps": {
       "edit": "Buchung bearbeiten",
       "delete": "Buchung löschen",
-      "hide": "Buchung ausblenden",
+      "hide": "Buchung ausschließen",
       "trade": "Trade erfassen"
     },
-    "hideEffect": "Bis zum erneuten Einblenden aus Salden und Auswertungen ausgenommen.",
-    "hideEffectLinked": "Bis zum erneuten Einblenden aus Salden und Auswertungen ausgenommen. Beendet die Verknüpfung mit {account}.",
+    "hideEffect": "Bis zum erneuten Einbeziehen aus Salden und Auswertungen ausgenommen.",
+    "hideEffectLinked": "Bis zum erneuten Einbeziehen aus Salden und Auswertungen ausgenommen. Beendet die Verknüpfung mit {account}.",
     "cancel": "Abbrechen",
-    "hide": "Ausblenden",
+    "hide": "Ausschließen",
     "delete": "Löschen",
-    "hiddenNote": "Aus Salden und Auswertungen ausgeblendet.",
-    "show": "Buchung einblenden",
+    "hiddenNote": "Aus Salden und Auswertungen ausgeschlossen.",
+    "show": "Buchung einbeziehen",
     "deleteEffect": "Das lässt sich nicht rückgängig machen.",
     "deleteEffectKeepsLinked": "Die Buchung auf {account} bleibt bestehen. Das lässt sich nicht rückgängig machen.",
     "deleteEffectLinked": "Löscht auch die Buchung auf {account}. Das lässt sich nicht rückgängig machen.",

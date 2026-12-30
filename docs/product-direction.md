@@ -133,7 +133,7 @@ Repository content must describe a generic product. Do not include personal inst
 Use the same synthetic data for these end-to-end checks; they are pending, not completed tests.
 
 - [ ] **First use and phone:** reach a useful overview, find a transaction, change its category and the report period without configuration; touch, keyboard, narrow layout and the bank redirect return work.
-- [ ] **Imports and corrections:** import overlapping history, sync again, keep a manual correction and a split, delete or hide an imported entry and confirm it does not return; counts and totals reconcile.
+- [ ] **Imports and corrections:** import overlapping history, sync again, keep a manual correction and a split, delete or exclude an imported entry and confirm it does not return; counts and totals reconcile.
 - [ ] **Investments:** identify one instrument and listing, record a buy with fees and a sell, keep settlement cash separate, update a price and verify holdings, currency and wealth history without double counting.
 - [ ] **Reports:** answer common spending and wealth questions with the defaults and change the dashboard layout.
 - [ ] **Unattended operation and restore:** with all browsers closed the scheduler syncs and reports failures and reconnects; a backup restores to a fresh instance with matching balances and metadata.
