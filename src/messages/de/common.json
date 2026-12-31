@@ -39,5 +39,17 @@
     "previousPage": "{unit, select, year {Frühere Jahre} other {Vorheriges Jahr}}",
     "nextPage": "{unit, select, year {Spätere Jahre} other {Nächstes Jahr}}",
     "reset": "Zeitraum zurücksetzen"
+  },
+  "periodBar": {
+    "label": "Zeitraum",
+    "month": "Monat",
+    "quarter": "Quartal",
+    "year": "Jahr",
+    "custom": "Eigener",
+    "all": "Alle",
+    "previous": "Vorheriger Zeitraum",
+    "next": "Nächster Zeitraum",
+    "from": "Von",
+    "to": "Bis"
   }
 }

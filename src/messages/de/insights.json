@@ -1,14 +1,5 @@
 {
   "period": {
-    "label": "Zeitraum",
-    "month": "Monat",
-    "quarter": "Quartal",
-    "year": "Jahr",
-    "custom": "Eigener",
-    "previous": "Vorheriger Zeitraum",
-    "next": "Nächster Zeitraum",
-    "from": "Von",
-    "to": "Bis",
     "versus": "ggü. {period}"
   },
   "summary": {
