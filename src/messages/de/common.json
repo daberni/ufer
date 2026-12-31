@@ -52,5 +52,10 @@
     "next": "Nächster Zeitraum",
     "from": "Von",
     "to": "Bis"
+  },
+  "amount": {
+    "format": "Gib eine Zahl wie {example} ein.",
+    "decimals": "{digits, plural, =0 {Gib eine ganze Zahl ein} one {Verwende höchstens # Nachkommastelle} other {Verwende höchstens # Nachkommastellen}}.",
+    "range": "Dieser Betrag ist zu groß."
   }
 }

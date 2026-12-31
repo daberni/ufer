@@ -3,11 +3,11 @@
 import ui from "../../../components/ui/primitives.module.css";
 
 import { PayeeInput } from "./payee-input";
+import { AmountInput } from "@/components/ui/amount-input";
 import { today } from "@/lib/time";
-import type { TransactionType } from "@/lib/transaction-types";
 import { useTranslations } from "next-intl";
 
-/** The values an entry form starts with; the amount as a signed decimal. */
+/** The values an entry form starts with; the amount as a signed decimal in the locale's number format. */
 export type EntryDefaults = {
   date: string;
   amount: string;
@@ -17,27 +17,21 @@ export type EntryDefaults = {
 
 type Props = {
   defaults?: EntryDefaults;
+  currency: string;
+  /** Whether the amount carries its direction as a sign; a new booking takes it from the chosen type instead. */
+  signed: boolean;
   /** Shows the payee field; a transfer between manual accounts names the other account instead. */
   payee: boolean;
   /** The account whose linked booking fixes the date and amount; they are then read-only. */
   followedAccount?: string;
-  onAmount: (amount: string) => void;
+  onAmount?: (amount: string) => void;
 };
-
-/** The type an amount suggests until the person chooses one: money in is income, money out an expense. */
-export function suggestedType(amount: string): TransactionType | null {
-  const value = amount.trim();
-
-  if (value.startsWith("-")) {
-    return "expense";
-  }
-
-  return Number(value) > 0 ? "income" : null;
-}
 
 /** Date, amount, payee and description of a transaction entered in Ufer; submitted with the surrounding form. */
 export function EntryFields({
   defaults,
+  currency,
+  signed,
   payee,
   followedAccount,
   onAmount
@@ -62,21 +56,22 @@ export function EntryFields({
         </label>
         <label>
           {t("amount")}
-          <input
+          <AmountInput
             name="amount"
             required
             readOnly={locked}
-            inputMode="decimal"
-            pattern="[+\-]?[0-9]+([.][0-9]+)?"
-            placeholder="-12.50"
+            currency={currency}
+            example={signed ? -1250 : 1250}
             defaultValue={defaults?.amount}
-            onChange={event => onAmount(event.target.value)}
+            onAmount={onAmount}
           />
         </label>
       </div>
-      <p className={ui["form-hint"]}>{locked ? t("followsLinked", {
-        account: followedAccount
-      }) : t("amountHint")}</p>
+      {(locked || signed) && (
+        <p className={ui["form-hint"]}>{locked ? t("followsLinked", {
+          account: followedAccount
+        }) : t("amountHint")}</p>
+      )}
       {payee && (
         <PayeeInput
           label={t("payee")}

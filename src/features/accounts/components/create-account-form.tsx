@@ -18,6 +18,9 @@ import { FormError } from "@/components/ui/form-error";
 import type { Failure } from "@/client/api";
 import { Dialog } from "@/components/ui/dialog";
 import { today } from "@/lib/time";
+import { AmountInput } from "@/components/ui/amount-input";
+import { useLocale } from "@/client/locale-provider";
+import { canonicalAmount } from "@/lib/money";
 
 export function CreateAccountDialog({ close }: DialogFormProps) {
   const t = useTranslations("accounts");
@@ -31,6 +34,7 @@ export function CreateAccountDialog({ close }: DialogFormProps) {
 
 function CreateAccountForm({ close }: DialogFormProps) {
   const t = useTranslations("accounts.create");
+  const locale = useLocale();
   const [kind, setKind] = useState<StoredAccountKind | null>(null);
   const ledger = useDialogSubmit(useCreateAccount(), close);
   const brokerage = useDialogSubmit(useCreateBrokerageAccount(), close);
@@ -50,7 +54,7 @@ function CreateAccountForm({ close }: DialogFormProps) {
         if (kind === "brokerage") {
           brokerage.submit(event, data => Object.fromEntries(data));
         } else {
-          ledger.submit(event, accountBody);
+          ledger.submit(event, data => accountBody(data, locale));
         }
       }}
       className={ui["form"]}
@@ -104,9 +108,12 @@ function BrokerageFields({
   );
 }
 
-// An empty balance date is omitted so the server records the balance as of today.
-function accountBody(data: FormData) {
+// An empty balance date is omitted so the server records the balance as of today. The balance field already blocks unreadable text; the API explains anything it still rejects.
+function accountBody(data: FormData, locale: string) {
   const body = Object.fromEntries(data);
+  const balance = String(body.balance ?? "");
+
+  body.balance = canonicalAmount(balance, locale) ?? balance;
 
   if (body.date === "") {
     delete body.date;
@@ -127,7 +134,9 @@ function AccountDetailsFields({
   pending
 }: DetailsProps) {
   const t = useTranslations("accounts");
+  const locale = useLocale();
   const latestDate = today().toString();
+  const [currency, setCurrency] = useState("EUR");
 
   return (
     <>
@@ -143,17 +152,17 @@ function AccountDetailsFields({
       <div className={styles["balance-grid"]}>
         <label>
           {t(`types.${kind}.balanceLabel`)}
-          <input
+          <AmountInput
             name="balance"
             required
-            inputMode="decimal"
-            pattern="[+-]?[0-9]+([.][0-9]+)?"
-            placeholder={balancePlaceholder(kind)}
+            currency={currency}
+            example={123450}
+            placeholder={balancePlaceholder(kind, currency, locale)}
           />
         </label>
         <label>
           {t("create.currency")}
-          <Select name="currency">
+          <Select name="currency" value={currency} onChange={event => setCurrency(event.target.value)}>
             <option>EUR</option>
             <option>USD</option>
             <option>CHF</option>
