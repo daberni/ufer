@@ -27,11 +27,6 @@ export function monthsCondition(first: Temporal.PlainYearMonth, last: Temporal.P
   })));
 }
 
-/** SQL condition on `t.date` for dates before the given month. */
-export function beforeMonthCondition(month: Temporal.PlainYearMonth): SQL {
-  return sql`t.date<${firstDayOf(month)}`;
-}
-
 /** SQL condition on `t.date` for the half-open range from `start` up to, but excluding, `end`. */
 export function dateRangeCondition(start: string, end: string): SQL {
   return sql`t.date>=${start} AND t.date<${end}`;
