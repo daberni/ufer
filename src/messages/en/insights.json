@@ -1,14 +1,5 @@
 {
   "period": {
-    "label": "Period",
-    "month": "Month",
-    "quarter": "Quarter",
-    "year": "Year",
-    "custom": "Custom",
-    "previous": "Previous period",
-    "next": "Next period",
-    "from": "From",
-    "to": "To",
     "versus": "vs {period}"
   },
   "summary": {

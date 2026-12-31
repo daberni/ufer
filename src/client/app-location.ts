@@ -2,7 +2,7 @@ import { isTransactionType, type TransactionType } from "@/lib/transaction-types
 import { allMonthsPeriod, currentMonth, currentMonthPeriod, parsePeriod, serializePeriod, type Period } from "@/lib/period";
 import { parsePage } from "@/lib/pagination";
 import { parseCurrencyCode } from "@/lib/money";
-import { rangeContaining, serializeRange, type PeriodRange } from "@/lib/period-range";
+import { parseRange, rangeContaining, serializeRange, type PeriodRange } from "@/lib/period-range";
 import { today } from "@/lib/time";
 import type { BreakdownGrouping } from "@/features/reports/types";
 
@@ -28,6 +28,8 @@ export const viewPaths: Record<Section, string> = {
 
 export type ViewQuery = {
   period: Period;
+  /** The transaction list's range when its period is one of the insights' intervals (a month included); null for all months and on other views. */
+  range: PeriodRange | null;
   currency: string;
   search: string;
   account: string;
@@ -39,7 +41,8 @@ export type ViewQuery = {
 
 /** Changes to the URL query; an empty or default value removes the parameter. */
 export type ViewQueryChanges = {
-  period?: Period;
+  /** A month or all months, or on the transaction list also a range of any interval. */
+  period?: Period | PeriodRange;
   currency?: string;
   search?: string;
   account?: string;
@@ -174,8 +177,11 @@ export function viewQuery(pathname: string, scope: string, params: SearchParams)
   const type = listParams.get("type") || "";
   const pageParams = view === "account" ? params : listParams;
 
+  const period = view === "overview" ? currentMonthPeriod() : parsePeriod(scoped.get("period") || "") || currentMonthPeriod();
+
   return {
-    period: view === "overview" ? currentMonthPeriod() : parsePeriod(scoped.get("period") || "") || currentMonthPeriod(),
+    period,
+    range: view === "transactions" ? listRange(scoped.get("period") || "", period) : null,
     currency: currencyOrDefault(scoped.get("currency")),
     search: listParams.get("search") || "",
     account: viewAccount(view, pathname) ?? (listParams.get("account") || ""),
@@ -184,6 +190,17 @@ export function viewQuery(pathname: string, scope: string, params: SearchParams)
     syncRun: listParams.get("syncRun") || "",
     page: parsePage(pageParams.get("page"))
   };
+}
+
+// The transaction list accepts the insights' intervals in its period; other views read only a month from it and fall back to the current month.
+function listRange(value: string, period: Period) {
+  if (period.kind === "all") {
+    return null;
+  }
+
+  return parseRange(value) ?? rangeContaining("month", period.month.toPlainDate({
+    day: 1
+  }));
 }
 
 // The account an account's details or one of its holdings shows; null on views without one.
@@ -200,6 +217,7 @@ export function recentTransactionsQuery(query: ViewQuery): ViewQuery {
   return {
     ...query,
     period: allMonthsPeriod,
+    range: null,
     page: 1
   };
 }
@@ -255,15 +273,10 @@ export function categoryTransactionsHref(currency: string, category: string) {
   });
 }
 
-/** The transaction list behind a range, narrowed to a category and type when given; the list filters by month, so a longer range opens all months. */
+/** The transaction list behind a range, narrowed to a category and type when given. */
 export function rangeTransactionsHref(range: PeriodRange, currency: string, category: string, type: string) {
-  const period: Period = range.interval === "month" ? {
-    kind: "month",
-    month: range.start.toPlainYearMonth()
-  } : allMonthsPeriod;
-
   return withQueryChanges(viewPaths.transactions, "", {
-    period,
+    period: range,
     currency,
     category,
     type,
@@ -304,7 +317,7 @@ export function withQueryChanges(pathname: string, search: string, changes: View
   const values: Record<string, string> = {};
 
   if (changes.period) {
-    values.period = isCurrentMonth(changes.period) ? "" : serializePeriod(changes.period);
+    values.period = periodValue(changes.period);
   }
 
   if (changes.currency !== undefined) {
@@ -352,6 +365,17 @@ export function withArchivedAccountsOpen(href: string) {
   return withQueryChanges(pathname, search, {
     archived: true
   });
+}
+
+// The current month is the default period and leaves the URL plain; a month range is written as its month, like a month period.
+function periodValue(period: Period | PeriodRange) {
+  if ("interval" in period) {
+    const value = serializeRange(period);
+
+    return value === currentMonth().toString() ? "" : value;
+  }
+
+  return isCurrentMonth(period) ? "" : serializePeriod(period);
 }
 
 function isCurrentMonth(period: Period) {

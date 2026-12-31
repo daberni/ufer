@@ -6,6 +6,10 @@ import { useTranslations } from "next-intl";
 import { bankConnectionsSectionId } from "@/features/banking/connections-location";
 import { OverviewView } from "@/features/dashboard/components/overview-view";
 import { PeriodControls } from "@/features/dashboard/components/period-controls";
+import { PeriodBar } from "@/components/ui/period-bar";
+import { allMonthsPeriod } from "@/lib/period";
+import { rangeContaining } from "@/lib/period-range";
+import { today } from "@/lib/time";
 import { TransactionsPanel } from "@/features/transactions/components/transactions-panel";
 import { SyncRunEmpty, SyncRunScope } from "@/features/transactions/components/sync-run-scope";
 import { AccountsView } from "@/features/accounts/components/accounts-view";
@@ -19,7 +23,7 @@ import { BrokerageOverview } from "@/features/securities/components/brokerage-ov
 import { HoldingDetail, HoldingDetailSkeleton } from "@/features/securities/components/holding-detail";
 import { AreaPlaceholder } from "@/components/ui/area-placeholder";
 import { withArchivedAccountsOpen } from "@/client/app-location";
-import { replacePage, setSyncRun, useAccountHref, useAccountTransactionsHref, useViewHref, useViewQuery } from "@/client/use-app-url";
+import { replacePage, selectPeriod, setSyncRun, useAccountHref, useAccountTransactionsHref, useViewHref, useViewQuery } from "@/client/use-app-url";
 import { useAppStore } from "@/client/app-store";
 import { mapArea, useAreaResult, type Area } from "@/components/ui/use-area-result";
 import { Empty } from "@/components/ui/empty-state";
@@ -92,7 +96,15 @@ export function TransactionsPage() {
       filterAccounts={query.syncRun ? mapArea(accounts, activeAccounts) : mapArea(groups, data => data.currencyAccounts)}
       list={list}
       page={list.page}
-      periodControls={query.syncRun ? null : <PeriodControls currencies={mapArea(groups, data => data.currencies)} view="transactions" />}
+      periodControls={query.syncRun ? null : (
+        <PeriodBar
+          range={query.range}
+          defaultRange={rangeContaining("month", today())}
+          onSelect={next => selectPeriod(next ?? allMonthsPeriod)}
+          offersAllMonths
+          currencies={mapArea(groups, data => data.currencies)}
+        />
+      )}
       scope={query.syncRun && (
         <SyncRunScope
           clear={() => setSyncRun("")}
@@ -323,7 +335,7 @@ function AccountActivity({
 
   return (
     <>
-      <PeriodControls transactionCount={transactionCount} view="account" />
+      <PeriodControls transactionCount={transactionCount} />
       <AccountCashFlowSummary cashFlow={cashFlow} currency={account?.currency ?? "EUR"} />
       <TransactionsPanel
         categories={categories}

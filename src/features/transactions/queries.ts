@@ -4,13 +4,14 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { apiGet, apiQuery } from "@/client/api";
 import { queryKeys, type TransactionListFilters } from "@/client/query-keys";
 import { serializePeriod } from "@/lib/period";
+import { serializeRange } from "@/lib/period-range";
 import type { ViewQuery } from "@/client/app-location";
 import type { PayeeSuggestions, TransactionPage, TransferOptions } from "@/features/transactions/types";
 
 export function transactionListFilters(query: ViewQuery): TransactionListFilters {
   return {
     period: serializePeriod(query.period),
-    range: "",
+    range: query.range ? serializeRange(query.range) : "",
     currency: query.currency,
     search: query.search,
     account: query.account,

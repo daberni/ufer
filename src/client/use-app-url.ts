@@ -6,6 +6,7 @@ import { useAppStore, useAppStoreApi } from "./app-store";
 import { accountHref, allTransactionsHref, holdingFromPathname, holdingHref, archivedAccountsOpen, viewQuery, isPeriodAware, periodScope, viewFromPathname, viewHref, viewPaths, withQueryChanges, type Section, type ViewQuery, type ViewQueryChanges, type View } from "./app-location";
 import { monthPeriod, type Period } from "@/lib/period";
 import { Temporal } from "temporal-polyfill";
+import type { PeriodRange } from "@/lib/period-range";
 
 /*
  * Typed access to the dashboard URL. Hooks read single parameters for rendering; setters are plain functions that read window.location when called, so components that only change the URL do not subscribe to it. Next.js integrates pushState and replaceState into its router, so the hooks follow these writes as well as links and Back/Forward.
@@ -45,6 +46,11 @@ function useViewParameter<K extends keyof ViewQuery>(key: K): ViewQuery[K] {
 
 export function usePeriod() {
   return useViewParameter("period");
+}
+
+/** The transaction list's range; null for all months and outside the transactions view. */
+export function useListRange() {
+  return useViewParameter("range");
 }
 
 export function useCurrency() {
@@ -164,7 +170,8 @@ function updateQuery(changes: ViewQueryChanges, entry: "push" | "replace") {
   }
 }
 
-export function selectPeriod(period: Period) {
+/** Selects a month or all months, or on the transaction list a range of any interval. */
+export function selectPeriod(period: Period | PeriodRange) {
   updateQuery({
     period,
     page: 1

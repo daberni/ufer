@@ -62,19 +62,11 @@
   .period-controls {
     position: relative;
     display: grid;
-    grid-template-columns: auto 44px minmax(0, 1fr) 44px 44px;
+    grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
     padding: var(--space-1);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     background: var(--surface);
-  }
-  .period-controls.without-currency {
-    grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
-  }
-  .period-controls > select {
-    min-height: 44px;
-    font-size: var(--text-md);
-    max-width: 90px;
   }
   .all-months {
     grid-column: 1 / -1;
