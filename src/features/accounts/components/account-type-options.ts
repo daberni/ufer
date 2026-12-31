@@ -1,3 +1,4 @@
+import { localizedAmount } from "@/lib/money";
 import type { StoredAccountKind } from "../account-kinds";
 
 // Titles, descriptions, placeholders and hints are in the accounts catalog under typeGroups and types.
@@ -18,6 +19,8 @@ export const accountTypeGroups: AccountTypeGroup[] = [{
 }];
 
 /** Debts are entered as negative balances, which the placeholder shows. */
-export function balancePlaceholder(kind: StoredAccountKind) {
-  return kind === "credit_card" || kind === "loan" ? "-0.00" : "0.00";
+export function balancePlaceholder(kind: StoredAccountKind, currency: string, locale: string) {
+  const zero = localizedAmount(0, currency, locale);
+
+  return kind === "credit_card" || kind === "loan" ? `-${zero}` : zero;
 }

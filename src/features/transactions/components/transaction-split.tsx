@@ -8,7 +8,7 @@ import { CircleAlert, Plus, Split, X } from "lucide-react";
 import styles from "./transaction-split.module.css";
 import { CategoryPicker } from "@/features/categorization/components/category-picker";
 import type { Category } from "@/features/categorization/types";
-import { money } from "@/lib/money";
+import { localizedAmount, money } from "@/lib/money";
 import type { Transaction, TransactionSplit } from "@/features/transactions/types";
 import { nextPartAmount, type DraftPart, type DraftState, type SplitDraft } from "@/features/transactions/split-draft";
 import { useLocale } from "@/client/locale-provider";
@@ -173,6 +173,7 @@ export function SplitEditor({
         {draft.parts.map((part, index) => (
           <SplitPartFields
             key={part.key}
+            currency={transaction.currency}
             position={index + 1}
             part={part}
             invalid={state.amounts[index] === null}
@@ -198,7 +199,7 @@ export function SplitEditor({
             ...draft,
             parts: [...draft.parts, {
               key: draft.nextKey,
-              amount: nextPartAmount(state, transaction.currency),
+              amount: nextPartAmount(state, transaction.currency, locale),
               categoryId: null,
               note: ""
             }],
@@ -214,6 +215,7 @@ export function SplitEditor({
 }
 
 function SplitPartFields({
+  currency,
   position,
   part,
   invalid,
@@ -224,6 +226,7 @@ function SplitPartFields({
   onChange,
   onRemove
 }: {
+  currency: string;
   position: number;
   part: DraftPart;
   invalid: boolean;
@@ -255,7 +258,7 @@ function SplitPartFields({
         })}
         autoFocus={focusAmount}
         inputMode="decimal"
-        placeholder="0.00"
+        placeholder={localizedAmount(0, currency, locale)}
         value={part.amount}
         aria-invalid={invalid || undefined}
         aria-describedby={statusId}

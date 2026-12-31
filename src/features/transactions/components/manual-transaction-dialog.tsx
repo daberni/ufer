@@ -11,10 +11,12 @@ import { Select } from "@/components/ui/select";
 import { useDialogSubmit } from "@/components/ui/use-dialog-submit";
 import { automaticCategory, CategoryPicker, type CategoryAssignmentValue } from "@/features/categorization/components/category-picker";
 import { useCategories } from "@/features/categorization/queries";
-import { entryTransactionTypes, isTransactionType, type TransactionType } from "@/lib/transaction-types";
 import { useEnterTransaction, type NewEntry } from "@/features/transactions/mutations";
 import type { Account } from "@/features/accounts/types";
-import { EntryFields, suggestedType } from "./entry-fields";
+import { useLocale } from "@/client/locale-provider";
+import { canonicalAmount } from "@/lib/money";
+import { EntryFields } from "./entry-fields";
+import { EntryTypeChoice, type NewEntryType } from "./entry-type-choice";
 import { useTranslations } from "next-intl";
 
 type Props = {
@@ -40,19 +42,41 @@ export function ManualTransactionDialog({
   );
 }
 
+// Remembered per browser, so the next entry starts on the account used last.
+const lastAccountKey = "ufer.entry.lastAccount";
+
+function lastUsedAccount(accounts: Account[]) {
+  const stored = typeof window === "undefined" ? null : window.localStorage.getItem(lastAccountKey);
+
+  return accounts.find(item => item.id === stored)?.id ?? accounts[0]?.id ?? "";
+}
+
+/** The signed canonical amount: an expense and an outgoing transfer leave the account. The field already blocks unreadable text; the API explains anything it still rejects. */
+function signedAmount(text: string, outgoing: boolean, locale: string) {
+  const canonical = canonicalAmount(text, locale);
+
+  if (canonical === null) {
+    return text;
+  }
+
+  const unsigned = canonical.replace(/^-/, "");
+
+  return outgoing && /[1-9]/.test(unsigned) ? `-${unsigned}` : unsigned;
+}
+
 function ManualTransactionForm({
   accounts,
   accountId,
   close
 }: Props) {
   const t = useTranslations("transactions");
-  const [chosenAccountId, setAccountId] = useState(accountId ?? accounts[0]?.id ?? "");
-  const [type, setType] = useState<TransactionType>("expense");
-  const [typeChosen, setTypeChosen] = useState(false);
+  const locale = useLocale();
+  const [chosenAccountId, setAccountId] = useState(() => accountId ?? lastUsedAccount(accounts));
+  const [type, setType] = useState<NewEntryType>("expense");
+  const [incoming, setIncoming] = useState(false);
   const [targetId, setTargetId] = useState("");
   const [category, setCategory] = useState<CategoryAssignmentValue>(automaticCategory);
   const categories = useCategories();
-  const typeId = useId();
   const categoryFieldId = useId();
   const {
     error,
@@ -63,11 +87,12 @@ function ManualTransactionForm({
   const targets = accounts.filter(item => item.id !== chosenAccountId && item.currency === account?.currency);
   const transfer = type === "transfer";
   const target = transfer ? targets.find(item => item.id === targetId) : undefined;
+  const outgoing = type === "expense" || (transfer && !incoming);
 
   function entry(data: FormData): NewEntry {
     const fields = {
       date: String(data.get("date")),
-      amount: String(data.get("amount")),
+      amount: signedAmount(String(data.get("amount")), outgoing, locale),
       counterparty: String(data.get("counterparty") ?? ""),
       description: String(data.get("description") ?? ""),
       category_id: category === automaticCategory ? undefined : category,
@@ -89,11 +114,16 @@ function ManualTransactionForm({
   return (
     <form
       className={ui["form"]}
-      onSubmit={event => submit(event, data => ({
-        accountId: chosenAccountId,
-        entry: entry(data)
-      }))}
+      onSubmit={event => submit(event, data => {
+        window.localStorage.setItem(lastAccountKey, chosenAccountId);
+
+        return {
+          accountId: chosenAccountId,
+          entry: entry(data)
+        };
+      })}
     >
+      <EntryTypeChoice value={type} onChange={setType} />
       {accountId && account ? (
         <p className={ui["form-description"]}>{account.name} · {account.currency}</p>
       ) : (
@@ -104,15 +134,33 @@ function ManualTransactionForm({
           </Select>
         </label>
       )}
+      {transfer && (
+        <>
+          <div className={ui["form-grid"]}>
+            <label>
+              {t("manual.direction")}
+              <Select value={incoming ? "in" : "out"} onChange={event => setIncoming(event.target.value === "in")}>
+                <option value="out">{t("manual.outgoing")}</option>
+                <option value="in">{t("manual.incoming")}</option>
+              </Select>
+            </label>
+            <label>
+              {t("manual.otherAccount")}
+              <Select value={target?.id ?? ""} onChange={event => setTargetId(event.target.value)}>
+                <option value="">{t("manual.noOtherAccount")}</option>
+                {targets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </Select>
+            </label>
+          </div>
+          <p className={ui["form-hint"]} role="status">{target ? t("manual.linkedHint", {
+            account: target.name
+          }) : t("manual.untrackedHint")}</p>
+        </>
+      )}
       <EntryFields
+        currency={account?.currency ?? "EUR"}
+        signed={false}
         payee={!target}
-        onAmount={amount => {
-          const suggested = suggestedType(amount);
-
-          if (!typeChosen && suggested) {
-            setType(suggested);
-          }
-        }}
       />
       <div className={ui["field"]}>
         <label htmlFor={categoryFieldId}>{t("manual.category")}</label>
@@ -126,37 +174,6 @@ function ManualTransactionForm({
         />
       </div>
       <p className={ui["form-hint"]}>{t("manual.automaticHint")}</p>
-      <label htmlFor={typeId}>
-        {t("manual.type")}
-        <Select
-          id={typeId}
-          value={type}
-          onChange={event => {
-            const value = event.target.value;
-
-            if (isTransactionType(value)) {
-              setType(value);
-              setTypeChosen(true);
-            }
-          }}
-        >
-          {entryTransactionTypes.map(option => <option key={option} value={option}>{t(`types.${option}`)}</option>)}
-        </Select>
-      </label>
-      {transfer && (
-        <>
-          <label>
-            {t("manual.otherAccount")}
-            <Select value={target?.id ?? ""} onChange={event => setTargetId(event.target.value)}>
-              <option value="">{t("manual.noOtherAccount")}</option>
-              {targets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </Select>
-          </label>
-          <p className={ui["form-hint"]} role="status">{target ? t("manual.linkedHint", {
-            account: target.name
-          }) : t("manual.untrackedHint")}</p>
-        </>
-      )}
       <FormError failure={error} />
       <button className={clsx(ui["button"], ui["primary"], ui["full-width"])} disabled={pending || !account}>
         {t("manual.title")} <Plus size={16} />

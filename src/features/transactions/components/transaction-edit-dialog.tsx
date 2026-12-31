@@ -16,13 +16,14 @@ import { Select } from "@/components/ui/select";
 import { CategoryPicker } from "@/features/categorization/components/category-picker";
 import { useCategories } from "@/features/categorization/queries";
 import { describeDate } from "@/lib/date-format";
-import { decimalAmount, minorUnits, money, signedMoney } from "@/lib/money";
+import { canonicalAmount, localizedAmount, money, readAmount, signedMoney } from "@/lib/money";
 import { derivedTransactionType, entryTransactionTypes, isTransactionType, manualAccountTypes, type TransactionType } from "@/lib/transaction-types";
 import { useDeleteTransaction, useHideTransaction, useSaveTransaction, type EntryEdit, type TransactionEdit } from "@/features/transactions/mutations";
 import { useTransferOptions } from "@/features/transactions/queries";
 import { useTransactionCategory } from "@/features/transactions/use-transaction-category";
 import { bookkeepingFrozen, type Transaction, type TransferBooking, type TransferOptions } from "@/features/transactions/types";
-import { EntryFields, suggestedType } from "./entry-fields";
+import { EntryFields } from "./entry-fields";
+import { suggestedType } from "@/features/transactions/suggested-type";
 import { draftEdits, draftState, initialDraft } from "@/features/transactions/split-draft";
 import { SplitEditor } from "./transaction-split";
 import { TransferDirection } from "./transaction-type";
@@ -447,20 +448,16 @@ function DeleteConfirmation({
 }
 
 /** An entered amount in signed minor units, or null while it is empty, zero or not a valid amount. */
-function parsedAmount(amount: string, currency: string) {
-  try {
-    const value = minorUnits(amount, currency);
+function parsedAmount(amount: string, currency: string, locale: string) {
+  const value = readAmount(amount, currency, locale).minor;
 
-    return value === 0 ? null : value;
-  } catch {
-    return null;
-  }
+  return value ? value : null;
 }
 
-function entryDefaults(transaction: Transaction) {
+function entryDefaults(transaction: Transaction, locale: string) {
   return {
     date: transaction.date,
-    amount: decimalAmount(transaction.amount_minor, transaction.currency),
+    amount: localizedAmount(transaction.amount_minor, transaction.currency, locale),
     counterparty: transaction.counterparty,
     description: transaction.description
   };
@@ -479,6 +476,7 @@ function TransactionEditForm({
   onTrade?: () => void;
 }) {
   const t = useTranslations("transactions");
+  const locale = useLocale();
   const save = useSaveTransaction(transaction.id);
   const categories = useCategories();
   const categoryFieldId = useId();
@@ -500,8 +498,8 @@ function TransactionEditForm({
     ...transaction,
     amount_minor: liveAmount
   };
-  const [draft, setDraft] = useState(() => initialDraft(transaction, initialCategory));
-  const split = draftState(draft, splitBasis);
+  const [draft, setDraft] = useState(() => initialDraft(transaction, initialCategory, locale));
+  const split = draftState(draft, splitBasis, locale);
   const splitBlocked = splitOpen && (split.status === "invalid" || split.status === "under" || split.status === "over");
   const [type, setType] = useState<TransactionType>(transaction.type);
   const [typeChosen, setTypeChosen] = useState(false);
@@ -541,7 +539,7 @@ function TransactionEditForm({
     if (keepsSplit) {
       splitEdit = {
         split: {
-          parts: draftEdits(draft, splitBasis)
+          parts: draftEdits(draft, splitBasis, locale)
         }
       };
     } else if (removesSplit) {
@@ -599,7 +597,7 @@ function TransactionEditForm({
         } : {
           type
         };
-        const details = detailsEdit(edit, new FormData(event.currentTarget), transaction, imported, editsEntry);
+        const details = detailsEdit(edit, new FormData(event.currentTarget), transaction, imported, editsEntry, locale);
 
         if (splitBlocked || pending) {
           return;
@@ -638,17 +636,19 @@ function TransactionEditForm({
           {imported && <ImportedTextFields transaction={transaction} />}
           {editsEntry && (
             <EntryFields
-              defaults={entryDefaults(transaction)}
+              defaults={entryDefaults(transaction, locale)}
+              currency={transaction.currency}
+              signed
               payee={!(transfer && (target.kind === "account" || targetUnknown))}
               followedAccount={transaction.follows_import ? transaction.counterpart?.account_name : undefined}
               onAmount={amount => {
-                const parsed = parsedAmount(amount, transaction.currency);
+                const parsed = parsedAmount(amount, transaction.currency, locale);
 
                 if (parsed !== null) {
                   setLiveAmount(parsed);
                 }
 
-                const suggested = suggestedType(amount);
+                const suggested = suggestedType(amount, locale);
 
                 if (!typeChosen && suggested && (type === "income" || type === "expense")) {
                   setType(suggested);
@@ -688,7 +688,7 @@ function TransactionEditForm({
                   className={ui["text-button"]}
                   disabled={pending}
                   onClick={() => {
-                    setDraft(initialDraft(splitBasis, category));
+                    setDraft(initialDraft(splitBasis, category, locale));
                     setSplitOpen(true);
                     setSplitFocus("editor");
                   }}
@@ -787,9 +787,9 @@ function frozenHint(transaction: Transaction, t: Translator) {
   });
 }
 
-function detailsEdit(edit: TransactionEdit, data: FormData, transaction: Transaction, imported: boolean, editsEntry: boolean): TransactionEdit | EntryEdit {
+function detailsEdit(edit: TransactionEdit, data: FormData, transaction: Transaction, imported: boolean, editsEntry: boolean, locale: string): TransactionEdit | EntryEdit {
   if (editsEntry) {
-    return entryEdit(edit, data);
+    return entryEdit(edit, data, locale);
   }
 
   return imported ? textEdit(edit, data, transaction) : edit;
@@ -905,11 +905,14 @@ function OverridableText({
   );
 }
 
-function entryEdit(edit: TransactionEdit, data: FormData): EntryEdit {
+// The amount field already blocks unreadable text; the API then explains any amount it still rejects.
+function entryEdit(edit: TransactionEdit, data: FormData, locale: string): EntryEdit {
+  const amount = String(data.get("amount"));
+
   return {
     ...edit,
     date: String(data.get("date")),
-    amount: String(data.get("amount")),
+    amount: canonicalAmount(amount, locale) ?? amount,
     counterparty: String(data.get("counterparty") ?? ""),
     description: String(data.get("description") ?? "")
   };
