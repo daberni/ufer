@@ -144,6 +144,7 @@ function RuleFromAssignmentForm({
         <label htmlFor={categoryFieldId}>{t("category")}</label>
         <CategoryPicker
           id={categoryFieldId}
+          name="category_id"
           categories={categories.data ?? []}
           value={categoryId}
           onChange={next => setCategoryId(next ?? assignedCategoryId)}

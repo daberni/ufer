@@ -249,6 +249,7 @@ function SplitPartFields({
   return (
     <li className={styles["part"]}>
       <input
+        name="split_amount"
         className={styles["amount"]}
         aria-label={t("partAmount", {
           position: shownPosition
@@ -269,6 +270,7 @@ function SplitPartFields({
         })}</label>
         <CategoryPicker
           id={categoryId}
+          name="split_category_id"
           categories={categories}
           value={part.categoryId}
           includeUncategorized
@@ -278,6 +280,7 @@ function SplitPartFields({
         />
       </div>
       <input
+        name="split_note"
         className={styles["note"]}
         aria-label={t("partNote", {
           position: shownPosition

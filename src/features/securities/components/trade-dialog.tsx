@@ -140,6 +140,7 @@ export function TradeForm({
         <label>
           {t("brokerageAccount")}
           <Select
+            name="account_id"
             value={chosenAccountId}
             onChange={event => setAccountId(event.target.value)}
             required
@@ -170,7 +171,7 @@ export function TradeForm({
         </label>
         <label>
           {t("trade")}
-          <Select value={side} onChange={event => setSide(event.target.value as TradeSide)}>
+          <Select name="side" value={side} onChange={event => setSide(event.target.value as TradeSide)}>
             <option value="buy">{t("buy")}</option>
             <option value="sell">{t("sell")}</option>
           </Select>
