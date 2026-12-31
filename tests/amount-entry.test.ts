@@ -88,3 +88,11 @@ test("prefills stay readable in locales whose decimal separator the parser does 
     });
   }
 });
+
+test("three-decimal prefills read back in locales that fall back to the decimal point", () => {
+  for (const locale of ["ar-EG", "fa-IR", "en"]) {
+    assert.deepEqual(readAmount(localizedAmount(-1250, "KWD", locale), "KWD", locale), {
+      minor: -1250
+    });
+  }
+});

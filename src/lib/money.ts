@@ -126,6 +126,11 @@ export function decimalSeparator(locale: string) {
   return parts.find(part => part.type === "decimal")?.value ?? ".";
 }
 
+/** The decimal mark an amount field shows and treats as decimal when alone: the comma where the locale uses one, otherwise the point the parser also reads. */
+function fieldDecimalSeparator(locale: string) {
+  return decimalSeparator(locale) === "," ? "," : ".";
+}
+
 /** Ignored inside an entered amount: spaces, including no-break and narrow no-break spaces, and apostrophes used as group separators. */
 const groupingMarks = /[\s\u00a0\u202f'\u2019]/g;
 
@@ -160,7 +165,7 @@ function canonicalDigits(digits: string, locale: string) {
   const last = separators[separators.length - 1];
   const mixed = separators.some(character => character !== last);
   const single = separators.length === 1;
-  const groupsThousands = !mixed && (!single || (last !== decimalSeparator(locale) && /^\d+[.,]\d{3}$/.test(digits)));
+  const groupsThousands = !mixed && (!single || (last !== fieldDecimalSeparator(locale) && /^\d+[.,]\d{3}$/.test(digits)));
   const decimalMark = groupsThousands ? null : last;
   const [whole, fraction, extra] = decimalMark ? digits.split(decimalMark) : [digits];
 
@@ -232,6 +237,6 @@ export function decimalAmount(value: number, currency = "EUR") {
 export function localizedAmount(value: number, currency: string, locale: string) {
   const amount = decimalAmount(value, currency);
 
-  // Other separators, such as the Arabic "٫", fall back to the point so the parser can read the value back.
-  return decimalSeparator(locale) === "," ? amount.replace(".", ",") : amount;
+  // Other separators, such as the Arabic "٫", fall back to the point, which the parser then reads as decimal too.
+  return fieldDecimalSeparator(locale) === "," ? amount.replace(".", ",") : amount;
 }
