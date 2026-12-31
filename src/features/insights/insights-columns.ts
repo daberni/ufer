@@ -1,6 +1,5 @@
 import { trendLength } from "@/lib/period";
 import { parseRange, precedingRanges, type PeriodRange } from "@/lib/period-range";
-import { compareCategories } from "@/features/insights/category-comparison";
 import type { Insights, SpanFlows } from "@/features/insights/types";
 import type { BreakdownGrouping, CategoryAmount } from "@/features/reports/types";
 
@@ -54,24 +53,5 @@ export function breakdownOf(flows: SpanFlows, grouping: BreakdownGrouping): {
   return {
     income: flows.incomeBreakdown,
     expenses: flows.expenseBreakdown
-  };
-}
-
-/** Rows each breakdown column reserves: the most any column's comparison lists, so the panel keeps its height between columns. */
-export function reservedComparisonRows(data: Insights, columns: InsightsColumn[], grouping: BreakdownGrouping) {
-  const counts = columns.map((column, index) => {
-    const current = breakdownOf(column, grouping);
-    const previousFlow = previousFlows(data, columns, index);
-    const previous = previousFlow ? breakdownOf(previousFlow, grouping) : null;
-
-    return {
-      income: compareCategories(current.income, previous?.income ?? null).groups.length,
-      expenses: compareCategories(current.expenses, previous?.expenses ?? null).groups.length
-    };
-  });
-
-  return {
-    income: Math.max(1, ...counts.map(count => count.income)),
-    expenses: Math.max(1, ...counts.map(count => count.expenses))
   };
 }
