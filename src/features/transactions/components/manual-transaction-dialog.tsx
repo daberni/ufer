@@ -5,7 +5,7 @@ import ui from "../../../components/ui/primitives.module.css";
 import { useId, useState } from "react";
 import { clsx } from "clsx";
 import { Plus } from "lucide-react";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, useDialogChanges } from "@/components/ui/dialog";
 import { FormError } from "@/components/ui/form-error";
 import { Select } from "@/components/ui/select";
 import { useDialogSubmit } from "@/components/ui/use-dialog-submit";
@@ -46,6 +46,7 @@ function ManualTransactionForm({
   close
 }: Props) {
   const t = useTranslations("transactions");
+  const markChanged = useDialogChanges();
   const [chosenAccountId, setAccountId] = useState(accountId ?? accounts[0]?.id ?? "");
   const [type, setType] = useState<TransactionType>("expense");
   const [typeChosen, setTypeChosen] = useState(false);
@@ -88,6 +89,7 @@ function ManualTransactionForm({
 
   return (
     <form
+      onInput={markChanged}
       className={ui["form"]}
       onSubmit={event => submit(event, data => ({
         accountId: chosenAccountId,

@@ -15,7 +15,7 @@ import { FormError } from "@/components/ui/form-error";
 import { TraceId } from "@/components/ui/trace-id";
 import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
 import { Select } from "@/components/ui/select";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, useDialogChanges } from "@/components/ui/dialog";
 import { useBankingConfiguration } from "@/features/banking/banking-configuration";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -85,6 +85,7 @@ function BankConnectionForm({
   account
 }: Props) {
   const t = useTranslations("banking.connect");
+  const markChanged = useDialogChanges();
   const common = useTranslations("common");
   const locale = useLocale();
   const { environment } = useBankingConfiguration();
@@ -102,6 +103,7 @@ function BankConnectionForm({
 
   return (
     <form
+      onInput={markChanged}
       onSubmit={event => submit(event, () => ({
         bank: directory.bankName,
         country: directory.country ?? "",

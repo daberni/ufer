@@ -9,7 +9,7 @@ import { Temporal } from "temporal-polyfill";
 import { dateWithYear } from "@/lib/date-format";
 import { clsx } from "clsx";
 import { Check } from "lucide-react";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, useDialogChanges } from "@/components/ui/dialog";
 import { FormError } from "@/components/ui/form-error";
 import { Select } from "@/components/ui/select";
 import { useDialogSubmit } from "@/components/ui/use-dialog-submit";
@@ -72,6 +72,7 @@ export function TradeForm({
 }: TradeFormProps) {
   const locale = useLocale();
   const t = useTranslations("securities.tradeForm");
+  const markChanged = useDialogChanges();
   const [chosenAccountId, setAccountId] = useState(accountId ?? brokerageAccounts.find(account => !booking || account.currency === booking.currency)?.id ?? "");
   const account = brokerageAccounts.find(item => item.id === chosenAccountId);
   const currency = account?.currency ?? booking?.currency ?? "EUR";
@@ -129,7 +130,7 @@ export function TradeForm({
   }
 
   return (
-    <form className={ui["form"]} onSubmit={event => submit(event, request)}>
+    <form onInput={markChanged} className={ui["form"]} onSubmit={event => submit(event, request)}>
       {booking && (
         <p className={ui["form-description"]}>
           {booking.account_name} · {dateWithYear(Temporal.PlainDate.from(booking.date), locale)} · <strong>{signedMoney(booking.amount_minor, booking.currency, locale)}</strong>

@@ -5,6 +5,7 @@ import styles from "./booking-trade.module.css";
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { useDialogChanges } from "@/components/ui/dialog";
 import Link from "next/link";
 import { clsx } from "clsx";
 import { Temporal } from "temporal-polyfill";
@@ -197,6 +198,7 @@ function TradeCorrectionForm({
   cancel: () => void;
 }) {
   const t = useTranslations("securities.bookingTrade");
+  const markChanged = useDialogChanges();
   const locale = useLocale();
   const currency = transaction.currency;
   const [quantity, setQuantity] = useState(microsText(trade.quantity_micros));
@@ -221,6 +223,7 @@ function TradeCorrectionForm({
 
   return (
     <form
+      onInput={markChanged}
       className={ui["form"]}
       onSubmit={event => submit(event, data => ({
         tradeId: trade.id,

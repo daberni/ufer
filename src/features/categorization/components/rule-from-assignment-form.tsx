@@ -7,7 +7,7 @@ import styles from "./rule-from-assignment-form.module.css";
 import { useId, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { toFailure } from "@/client/api";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, useDialogChanges } from "@/components/ui/dialog";
 import { FormError } from "@/components/ui/form-error";
 import { useDialogSubmit } from "@/components/ui/use-dialog-submit";
 import { useCreateRuleFromAssignment } from "@/features/categorization/mutations";
@@ -48,6 +48,7 @@ function RuleFromAssignmentForm({
   onCreated
 }: Props) {
   const t = useTranslations("categorization.fromAssignment");
+  const markChanged = useDialogChanges();
   const categories = useCategories();
   const {
     error,
@@ -98,6 +99,7 @@ function RuleFromAssignmentForm({
 
   return (
     <form
+      onInput={markChanged}
       onSubmit={event => {
         const previewId = preview.data?.id;
 

@@ -43,6 +43,7 @@ export function TransferDialog({
   close: () => void;
 }) {
   const t = useTranslations("securities");
+  const [changed, setChanged] = useState(false);
   const locale = useLocale();
   const receivers = brokerageAccounts.filter(item => item.id !== account.id && item.currency === account.currency && item.archived_at === null);
   const {
@@ -57,10 +58,12 @@ export function TransferDialog({
       title={t("transfer.title", {
         security: holding.security_name
       })}
+      dirty={changed}
       onClose={close}
     >
       {receivers.length ? (
         <form
+          onInput={() => setChanged(true)}
           className={ui["form"]}
           onSubmit={event => submit(event, data => ({
             accountId: account.id,
@@ -143,6 +146,7 @@ export function TransferEditDialog({
   close: () => void;
 }) {
   const t = useTranslations("securities.transfer");
+  const [changed, setChanged] = useState(false);
   const locale = useLocale();
   const [removing, setRemoving] = useState(false);
   const remove = useDeleteTransfer();
@@ -160,6 +164,7 @@ export function TransferEditDialog({
       title={t("editTitle", {
         security: trade.security_name
       })}
+      dirty={changed}
       onClose={close}
     >
       <p className={ui["form-description"]}>
@@ -194,6 +199,7 @@ export function TransferEditDialog({
         </div>
       ) : (
         <form
+          onInput={() => setChanged(true)}
           className={ui["form"]}
           onSubmit={event => submit(event, data => ({
             transferId: trade.id,

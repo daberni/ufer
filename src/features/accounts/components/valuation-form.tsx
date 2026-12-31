@@ -10,7 +10,7 @@ import { useDialogSubmit, type DialogFormProps } from "@/components/ui/use-dialo
 import { useSaveValuation } from "@/features/accounts/mutations";
 import { FormError } from "@/components/ui/form-error";
 import { today } from "@/lib/time";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, useDialogChanges } from "@/components/ui/dialog";
 
 type Props = DialogFormProps & {
   selectedAccount: Account;
@@ -34,6 +34,7 @@ function ValuationForm({
   selectedAccount
 }: Props) {
   const t = useTranslations("accounts.valuation");
+  const markChanged = useDialogChanges();
   const {
     error,
     pending,
@@ -43,6 +44,7 @@ function ValuationForm({
 
   return (
     <form
+      onInput={markChanged}
       onSubmit={event => submit(event, data => Object.fromEntries(data))}
       className={ui["form"]}
     >

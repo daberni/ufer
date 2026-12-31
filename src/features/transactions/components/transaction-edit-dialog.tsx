@@ -10,7 +10,7 @@ import { ChartNoAxesCombined, Check, Sigma, Split, Trash2 } from "lucide-react";
 import { SigmaOff } from "./sigma-off-icon";
 import styles from "./transaction-type.module.css";
 import { toFailure, type Failure } from "@/client/api";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, useDialogChanges } from "@/components/ui/dialog";
 import { FormError } from "@/components/ui/form-error";
 import { Select } from "@/components/ui/select";
 import { CategoryPicker } from "@/features/categorization/components/category-picker";
@@ -479,6 +479,7 @@ function TransactionEditForm({
   onTrade?: () => void;
 }) {
   const t = useTranslations("transactions");
+  const markChanged = useDialogChanges();
   const save = useSaveTransaction(transaction.id);
   const categories = useCategories();
   const categoryFieldId = useId();
@@ -587,6 +588,7 @@ function TransactionEditForm({
 
   return (
     <form
+      onInput={markChanged}
       className={ui["form"]}
       onSubmit={event => {
         event.preventDefault();

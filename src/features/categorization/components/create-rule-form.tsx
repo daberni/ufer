@@ -18,7 +18,7 @@ import { FormError } from "@/components/ui/form-error";
 import { Select } from "@/components/ui/select";
 import { CategoryPicker } from "./category-picker";
 import { CategoryDialog } from "./category-form";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, useDialogChanges } from "@/components/ui/dialog";
 import type { Rule, RulePreviewDraft } from "@/features/categorization/types";
 import { DeleteButton, RuleDeleteConfirmation } from "./deletion-forms";
 import { ManualAdoptionOption, useManualAdoption, type ManualMatches } from "./manual-adoption-option";
@@ -142,6 +142,7 @@ function RuleForm({
   onDelete: () => void;
 }) {
   const t = useTranslations("categorization.ruleForm");
+  const markChanged = useDialogChanges();
   const categories = useCategories();
   const {
     error,
@@ -170,6 +171,7 @@ function RuleForm({
 
   return (
     <form
+      onInput={markChanged}
       onSubmit={event => {
         const previewId = impact.previewId;
 
