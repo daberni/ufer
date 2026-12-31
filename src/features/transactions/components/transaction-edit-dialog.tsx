@@ -6,7 +6,8 @@ import { useId, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { clsx } from "clsx";
 import { Temporal } from "temporal-polyfill";
-import { ChartNoAxesCombined, Check, Eye, EyeOff, Split, Trash2 } from "lucide-react";
+import { ChartNoAxesCombined, Check, Sigma, Split, Trash2 } from "lucide-react";
+import { SigmaOff } from "./sigma-off-icon";
 import styles from "./transaction-type.module.css";
 import { toFailure, type Failure } from "@/client/api";
 import { Dialog } from "@/components/ui/dialog";
@@ -346,7 +347,7 @@ function HideConfirmation({
           {t("cancel")}
         </button>
         <button className={clsx(ui["button"], ui["primary"])} disabled={hide.isPending}>
-          <EyeOff size={15} />
+          <SigmaOff size={15} />
           {t("hide")}
         </button>
       </div>
@@ -377,7 +378,7 @@ function ShowAgain({
           onSuccess: close
         })}
       >
-        <Eye size={15} />
+        <Sigma size={15} />
         {t("show")}
       </button>
     </div>
@@ -737,7 +738,7 @@ function TransactionEditForm({
               disabled={pending}
               onClick={onHide}
             >
-              <EyeOff size={15} />
+              <SigmaOff size={15} />
               {t("edit.steps.hide")}
             </button>
           )}

@@ -401,7 +401,7 @@ test("a counterpart Ufer created on a manual account offers neither text overrid
     name: "Payee"
   }), null);
   assert.equal(screen.queryByRole("button", {
-    name: "Hide transaction"
+    name: "Exclude transaction"
   }), null);
   act(() => {
     fireEvent.click(save());
@@ -763,7 +763,7 @@ test("an imported booking on an archived manual account edits its payee, offers 
 
   assert.ok(screen.getByText(/Synthetic checking is archived/));
   assert.equal(screen.queryByRole("button", {
-    name: "Hide transaction"
+    name: "Exclude transaction"
   }), null);
 
   act(() => {
@@ -812,7 +812,7 @@ test("an unlinked booking on an archived bank account cannot be hidden, since it
   });
 
   assert.equal(bank.screen.queryByRole("button", {
-    name: "Hide transaction"
+    name: "Exclude transaction"
   }), null);
 });
 
