@@ -67,6 +67,7 @@ function seed(queryClient: QueryClient) {
     },
     page: 1,
     syncRun: null,
+    hasTransactions: true,
     transactionCount: 1,
     transactions: [transaction]
   });

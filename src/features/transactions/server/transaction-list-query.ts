@@ -63,8 +63,8 @@ function automaticAssignment(row: Record<string, unknown>, rules: PreparedRule[]
   };
 }
 
-/** Matches what reports count as uncategorized: an unsplit booking without a category, a split with an uncategorized part, or a split whose parts no longer add up to the booking. */
-const uncategorizedCondition = sql.raw(`t.category_id IS NULL AND (
+/** Matches what reports count as uncategorized: an income or expense that is unsplit without a category, has an uncategorized part or parts that no longer add up to the booking. Other types never count, so they need no category. */
+const uncategorizedCondition = sql.raw(`t.type IN ('income','expense') AND t.category_id IS NULL AND (
   NOT EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id=t.id)
   OR EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id=t.id AND s.category_id IS NULL)
   OR (SELECT SUM(s.amount_minor) FROM transaction_splits s WHERE s.transaction_id=t.id)<>t.amount_minor
@@ -112,17 +112,20 @@ function listScope(db: Database, filters: DashboardFilters, syncRun: ListedSyncR
  * The caller resolves `filters.syncRunId`; a requested run that it could not find yields an empty page.
  */
 export async function readTransactionPage<Run extends ListedSyncRun>(filters: DashboardFilters, syncRun: Run | null) {
+  const db = await database();
+  const hasTransactions = await anyTransactions(db);
+
   if (filters.syncRunId && !syncRun) {
     return {
       period: periodToJson(filters.period),
       page: filters.page,
       syncRun: null,
+      hasTransactions,
       transactionCount: 0,
       transactions: []
     };
   }
 
-  const db = await database();
   const where = listScope(db, filters, syncRun);
 
   if (filters.search) {
@@ -157,9 +160,17 @@ export async function readTransactionPage<Run extends ListedSyncRun>(filters: Da
     period: periodToJson(filters.period),
     page: filters.page,
     syncRun,
+    hasTransactions,
     transactionCount: Number(count[0].n),
     transactions: await toTransactions(transactions)
   };
+}
+
+/** Whether any booking exists at all, so an empty list can tell a first start from a selection without matches. */
+async function anyTransactions(db: Database) {
+  const rows = await db.all<Record<string, unknown>>(sql`SELECT EXISTS (SELECT 1 FROM transactions) AS found`);
+
+  return Boolean(rows[0].found);
 }
 
 // Banks report dates without a time, so bookings within a day are ordered by payee and description; empty payees come last.

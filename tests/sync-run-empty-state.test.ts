@@ -30,6 +30,7 @@ for (const filtered of [true, false]) {
     queryClient.setQueryData(queryKeys.transactions.list(transactionListFilters(query)), {
       period: periodToJson(query.period),
       page: 1,
+      hasTransactions: true,
       transactionCount: 0,
       transactions: [],
       syncRun: {

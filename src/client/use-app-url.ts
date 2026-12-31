@@ -213,6 +213,17 @@ export function setTypeFilter(type: string) {
   }, "push");
 }
 
+/** Clears the list's search and filters, keeping its period. */
+export function resetListFilters() {
+  updateQuery({
+    search: "",
+    account: "",
+    category: "",
+    type: "",
+    page: 1
+  }, "push");
+}
+
 export function setSyncRun(syncRun: string) {
   updateQuery({
     syncRun,

@@ -180,3 +180,69 @@ test("a category row opens the insights narrowed to it, over the years up to thi
   }), "/insights?range=2026-07&category=uncategorized");
   assert.equal(categoryRangeHref(range("2026-Q2"), "EUR", "synthetic-food"), "/insights?range=2026-Q2&category=synthetic-food");
 });
+
+test("the uncategorized filter lists only income and expenses, which reports count", async context => {
+  await seed(context);
+
+  const db = await (globalThis as unknown as {
+    budgetDb: Promise<Database>
+  }).budgetDb;
+  const uncounted = (id: string, type: "transfer" | "adjustment" | "opening_balance" | "buy" | "sell"): typeof schema.transactions.$inferInsert => ({
+    id,
+    account_id: "checking",
+    provider_reference: `manual:${id}`,
+    date: "2026-11-03",
+    amount_minor: -5000,
+    currency: "EUR",
+    counterparty: id,
+    type,
+    category_id: null
+  });
+
+  await db.insert(schema.transactions).values([
+    uncounted("synthetic-transfer", "transfer"),
+    uncounted("synthetic-adjustment", "adjustment"),
+    uncounted("synthetic-opening", "opening_balance"),
+    uncounted("synthetic-buy", "buy"),
+    uncounted("synthetic-sell", "sell")
+  ]);
+
+  const page = await readTransactionPage(transactionListRequest({
+    period: "all",
+    currency: "EUR",
+    category: "uncategorized",
+    page: 1
+  }), null);
+
+  assert.deepEqual(page.transactions.map(transaction => transaction.id), ["booking-7"]);
+  assert.equal(page.transactionCount, 1);
+});
+
+test("an empty selection tells existing transactions from a first start", async context => {
+  await seed(context);
+
+  const noMatches = await readTransactionPage(transactionListRequest({
+    period: "2026-11",
+    currency: "EUR",
+    search: "nothing like this",
+    page: 1
+  }), null);
+
+  assert.equal(noMatches.transactionCount, 0);
+  assert.equal(noMatches.hasTransactions, true);
+
+  const db = await (globalThis as unknown as {
+    budgetDb: Promise<Database>
+  }).budgetDb;
+
+  await db.delete(schema.transactionSplits);
+  await db.delete(schema.transactions);
+
+  const firstStart = await readTransactionPage(transactionListRequest({
+    period: "2026-11",
+    currency: "EUR",
+    page: 1
+  }), null);
+
+  assert.equal(firstStart.hasTransactions, false);
+});

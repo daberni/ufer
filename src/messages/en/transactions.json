@@ -163,6 +163,15 @@
     "loadFailed": "Your transactions could not be loaded",
     "emptyTitle": "Your financial history starts here.",
     "empty": "Connect a bank account and sync, or import your existing transactions from a file.",
+    "noMatches": {
+      "title": "No matching transactions",
+      "periodTitle": "No transactions in this period",
+      "filtered": "No transactions match the search and filters.",
+      "filteredInPeriod": "No transactions in this period match the search and filters.",
+      "period": "Other periods may have transactions.",
+      "resetFilters": "Reset filters",
+      "allPeriods": "Search all periods"
+    },
     "range": "{first, number}–{last, number} of {total, number}",
     "previous": "Previous",
     "next": "Next"

@@ -133,6 +133,8 @@ export type TransactionPage = {
   page: number;
   /** The run selected by the sync run filter; null without that filter and for unknown runs. */
   syncRun: Pick<SyncRun, "id" | "started_at" | "status" | "inserted_count"> | null;
+  /** Whether any booking exists, regardless of period, search and filters. */
+  hasTransactions: boolean;
   /** Matches across all pages. */
   transactionCount: number;
   transactions: Transaction[];
