@@ -33,6 +33,7 @@
   },
   "traceId": "Trace-ID",
   "closeDialog": "Dialog schließen",
+  "discardChanges": "Deine Änderungen sind nicht gespeichert. Verwerfen?",
   "periodPicker": {
     "trigger": "Zeitraum auswählen, {label}",
     "dialog": "{unit, select, month {Monat wählen} quarter {Quartal wählen} other {Jahr wählen}}",

@@ -148,7 +148,7 @@ function ManualTransactionForm({
       ) : (
         <label>
           {t("manual.account")}
-          <Select value={chosenAccountId} onChange={event => setAccountId(event.target.value)}>
+          <Select name="account_id" value={chosenAccountId} onChange={event => setAccountId(event.target.value)}>
             {accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </Select>
         </label>
@@ -158,14 +158,14 @@ function ManualTransactionForm({
           <div className={ui["form-grid"]}>
             <label>
               {t("manual.direction")}
-              <Select value={incoming ? "in" : "out"} onChange={event => setIncoming(event.target.value === "in")}>
+              <Select name="direction" value={incoming ? "in" : "out"} onChange={event => setIncoming(event.target.value === "in")}>
                 <option value="out">{t("manual.outgoing")}</option>
                 <option value="in">{t("manual.incoming")}</option>
               </Select>
             </label>
             <label>
               {t("manual.otherAccount")}
-              <Select value={target?.id ?? ""} onChange={event => setTargetId(event.target.value)}>
+              <Select name="target_account_id" value={target?.id ?? ""} onChange={event => setTargetId(event.target.value)}>
                 <option value="">{t("manual.noOtherAccount")}</option>
                 {targets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </Select>
@@ -185,6 +185,7 @@ function ManualTransactionForm({
         <label htmlFor={categoryFieldId}>{t("manual.category")}</label>
         <CategoryPicker
           id={categoryFieldId}
+          name="category"
           categories={categories.data ?? []}
           value={category}
           includeAutomatic

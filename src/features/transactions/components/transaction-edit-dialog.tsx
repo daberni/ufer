@@ -671,6 +671,7 @@ function TransactionEditForm({
               <label htmlFor={categoryFieldId}>{t("edit.category")}</label>
               <CategoryPicker
                 id={categoryFieldId}
+                name="category_id"
                 categories={categories.data ?? []}
                 value={category}
                 includeUncategorized

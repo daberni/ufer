@@ -44,7 +44,7 @@ export function EntryTypeChoice({
         <input
           className={styles["input"]}
           type="radio"
-          name="entry-type"
+          name="type"
           value={type}
           checked={value === type}
           onChange={() => onChange(type)}
