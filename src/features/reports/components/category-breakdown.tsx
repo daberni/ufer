@@ -162,8 +162,7 @@ export function FlowColumn({
   currency,
   rowLink,
   detail,
-  empty,
-  reservedList
+  empty
 }: {
   label: string;
   total: number;
@@ -173,8 +172,6 @@ export function FlowColumn({
   rowLink?: (group: CategoryGroup) => CategoryRowLink | null;
   detail?: (group: CategoryGroup) => ReactNode;
   empty: string;
-  /** An invisible list sharing the rows' cell, such as the full list behind a narrowed one, so narrowing keeps the column's height in every layout. */
-  reservedList?: ReactNode;
 }) {
   const locale = useLocale();
 
@@ -189,11 +186,6 @@ export function FlowColumn({
         <div className={styles["reserved-rows"]} aria-hidden="true">
           <CategoryRowsSkeleton rows={reservedRows} />
         </div>
-        {reservedList && (
-          <div className={styles["reserved-list"]} aria-hidden="true" inert>
-            {reservedList}
-          </div>
-        )}
         <div className={styles["shown-rows"]}>
           {groups.length ? (
             <CategoryRows

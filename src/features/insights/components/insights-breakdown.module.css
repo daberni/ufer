@@ -1,3 +1,7 @@
+/* Like the chart beside it, the panel takes its content's height instead of stretching to the taller panel in its row. */
+.panel {
+  align-self: start;
+}
 /* The grouping choice shares the heading row with the title and wraps below it in narrow panels. */
 .heading {
   flex-wrap: wrap;

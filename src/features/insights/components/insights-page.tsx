@@ -48,7 +48,6 @@ export function InsightsPage() {
         key={scope}
         range={range}
         insights={flows}
-        allCategories={insights}
         category={category}
         selection={selection}
         onSelect={select}
@@ -67,7 +66,6 @@ export function InsightsPage() {
 function InsightsPanels({
   range,
   insights,
-  allCategories,
   category,
   selection,
   onSelect,
@@ -75,8 +73,6 @@ function InsightsPanels({
 }: {
   range: PeriodRange;
   insights: Area<Insights>;
-  /** The insights before narrowing to a category, which size the breakdown so selecting a category keeps its height. */
-  allCategories: Area<Insights>;
   category: string | null;
   selection: ColumnSelection | null;
   onSelect: (selection: ColumnSelection) => void;
@@ -105,7 +101,6 @@ function InsightsPanels({
       />
       <InsightsBreakdown
         insights={insights}
-        allCategories={allCategories}
         activeKey={activeKey ?? selection?.key ?? null}
         id={detailsId}
         category={category}
