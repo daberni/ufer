@@ -3,7 +3,7 @@
 import ui from "../../../components/ui/primitives.module.css";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { clsx } from "clsx";
 import { Temporal } from "temporal-polyfill";
 import styles from "./cash-flow-chart.module.css";
@@ -15,12 +15,11 @@ import { money } from "@/lib/money";
 import { describeCategoryGroups } from "@/features/reports/components/category-rows";
 import { areaProps, valueMask } from "@/components/ui/result-presentation";
 import { AreaPlaceholder } from "@/components/ui/area-placeholder";
-import { currentMonth, trendLength, trendMonths } from "@/lib/period";
+import { currentMonth, trendMonths } from "@/lib/period";
 import { chartMonthCount, minimumChartMonths, skeletonMonthBreakpoints } from "@/features/reports/chart-months";
 import { useMonthTransactionsHref, usePeriod, useViewHref } from "@/client/use-app-url";
 import type { Area, AreaResult, PendingArea } from "@/components/ui/use-area-result";
 import type { CashFlow } from "@/features/reports/types";
-import type { EarlierMonths } from "@/features/reports/use-earlier-months";
 import { barSpan, cashFlowScale, scaleOffset, type CashFlowScale } from "@/features/reports/cash-flow-scale";
 import { edgeNet, hasCashFlowToDraw, formatSavingsRate, isNegativeRate, netFlow, trendCashFlow, type CashFlowSelection } from "@/features/reports/cash-flow-selection";
 import { useLocale } from "@/client/locale-provider";
@@ -34,11 +33,10 @@ type Props = {
   selection: CashFlowSelection | null;
   targetProps: ReturnType<typeof useChartDetails>["targetProps"];
   detailsId: string;
-  /** Called when the selected month is no longer among the loaded months, so the panel does not describe a missing month. */
-  onSelectionHidden: () => void;
-  /** Months before the trend the chart scrolls to; without it the chart scrolls through the trend alone. */
-  earlier?: EarlierMonths;
 };
+
+/** The overview stays compact with the latest six months; the insights page covers longer periods. */
+const overviewMonthCount = 6;
 
 type Flow = "income" | "expenses";
 
@@ -58,27 +56,18 @@ export function CashFlowChart({
   cashFlow,
   selection,
   targetProps,
-  detailsId,
-  onSelectionHidden,
-  earlier
+  detailsId
 }: Props) {
   const locale = useLocale();
   const period = usePeriod();
   const viewHref = useViewHref();
-  const plotRef = useRef<HTMLDivElement>(null);
-  const plot = usePlotColumns(plotRef);
-  // Whole months scrolled out of view to the right; the chart opens at the trend's latest month.
-  const [hiddenAfter, setHiddenAfter] = useState(0);
   // The trend's months follow from the selected period, so the heading and month labels are known before the figures.
   const trend = cashFlow.status === "pending" ? trendMonths(period, currentMonth()) : cashFlow.data.trend.map(item => Temporal.PlainYearMonth.from(item.month));
-  // While earlier months load, placeholder columns in view describe nothing yet; the heading and rate keep the oldest loaded view.
-  const visibleEnd = Math.max(Math.min(plot.count, trend.length), trend.length - hiddenAfter);
-  const visibleStart = Math.max(0, visibleEnd - plot.count);
-  const months = trend.slice(visibleStart, visibleEnd);
+  const months = trend.slice(-overviewMonthCount);
   const rangeMask = cashFlow.status === "pending" ? "" : valueMask(cashFlow.status);
   const rateMask = cashFlow.status === "pending" ? ui["skeleton"] : rangeMask;
   // The rate covers exactly the months the chart shows.
-  const visibleRate = cashFlow.status === "pending" ? null : trendCashFlow(cashFlow.data.trend.slice(visibleStart, visibleEnd)).savingsRate;
+  const visibleRate = cashFlow.status === "pending" ? null : trendCashFlow(cashFlow.data.trend.slice(-months.length)).savingsRate;
 
   return (
     <section className={clsx(ui["panel"], styles["chart-panel"])}>
@@ -89,17 +78,14 @@ export function CashFlowChart({
         rateMask={rateMask}
         href={viewHref("insights")}
       />
-      <div className={styles["plot"]} ref={plotRef}>
-        {cashFlow.status === "pending" ? <ChartSkeleton area={cashFlow} columns={trend.map(month => skeletonColumn(month, locale))} /> : (
+      <div className={styles["plot"]}>
+        {cashFlow.status === "pending" ? <ChartSkeleton area={cashFlow} columns={months.map(month => skeletonColumn(month, locale))} fixed /> : (
           <ChartPlot
             cashFlow={cashFlow}
+            months={months}
             selection={selection}
             targetProps={targetProps}
             detailsId={detailsId}
-            onSelectionHidden={onSelectionHidden}
-            earlier={earlier}
-            columns={plot}
-            onScrolled={setHiddenAfter}
           />
         )}
       </div>
@@ -200,82 +186,6 @@ export function usePlotColumns(plotRef: RefObject<HTMLDivElement | null>) {
   }, [plotRef]);
 
   return columns;
-}
-
-/** The month column a key moves focus to, from the focused one among `count` columns; null for keys the chart leaves alone. */
-function keyTarget(key: string, index: number, count: number, page: number) {
-  const targets: Record<string, number> = {
-    ArrowLeft: index - 1,
-    ArrowRight: index + 1,
-    PageUp: index - page,
-    PageDown: index + page,
-    Home: 0,
-    End: count - 1
-  };
-
-  if (!(key in targets)) {
-    return null;
-  }
-
-  return Math.min(count - 1, Math.max(0, targets[key]));
-}
-
-/**
- * Keeps the plot scrolled to the same months while columns are added before them or resized: the months hidden to the right stay hidden, so the latest month is the initial position and a loaded batch of earlier months never moves the visible ones. Near the start, it asks for earlier months.
- */
-function useMonthScroller({
-  columnCount,
-  placeholderCount,
-  width,
-  visibleCount,
-  earlier,
-  onScrolled
-}: {
-  columnCount: number;
-  placeholderCount: number;
-  width: number;
-  visibleCount: number;
-  earlier: EarlierMonths | undefined;
-  onScrolled: (hiddenAfter: number) => void;
-}) {
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const hiddenAfter = useRef(0);
-
-  // Earlier months load once the loaded months' start is less than a view away, before their placeholders come into view; half a column of slack absorbs fractional scroll positions at the initial position.
-  function loadIfNearStart(viewport: HTMLDivElement) {
-    if (earlier?.hasEarlier && viewport.scrollLeft < (placeholderCount + visibleCount - 0.5) * width) {
-      earlier.load();
-    }
-  }
-
-  useLayoutEffect(() => {
-    const viewport = viewportRef.current;
-
-    if (!viewport || width === 0) {
-      return;
-    }
-
-    viewport.scrollLeft = viewport.scrollWidth - viewport.clientWidth - hiddenAfter.current * width;
-  }, [columnCount, width]);
-
-  function onScroll() {
-    const viewport = viewportRef.current;
-
-    if (!viewport || width === 0) {
-      return;
-    }
-
-    const hidden = Math.max(0, Math.round((viewport.scrollWidth - viewport.clientWidth - viewport.scrollLeft) / width));
-
-    hiddenAfter.current = hidden;
-    onScrolled(hidden);
-    loadIfNearStart(viewport);
-  }
-
-  return {
-    viewportRef,
-    onScroll
-  };
 }
 
 /** A flow's bar from the zero line: income upward and expenses downward, each reversed when its amount is negative. */
@@ -419,10 +329,13 @@ function skeletonColumn(month: Temporal.PlainYearMonth, locale: string): Skeleto
 
 export function ChartSkeleton({
   area,
-  columns
+  columns,
+  fixed = false
 }: {
   area: PendingArea;
   columns: SkeletonColumn[];
+  /** Shows every column at any width instead of only the ones that fit, for a chart with a fixed number of columns. */
+  fixed?: boolean;
 }) {
   const t = useTranslations("reports.chart");
   const scale = {
@@ -432,9 +345,9 @@ export function ChartSkeleton({
 
   return (
     <AreaPlaceholder area={area} failureTitle={t("failure")}>
-      {/* The skeleton lays out every trend month and its stylesheet shows the ones that fit, so it matches the loaded chart before the page's script measures the width. */}
-      <div className={styles["bar-chart"]} data-skeleton-months>
-        <style>{skeletonMonthStyles}</style>
+      {/* Unless fixed, the skeleton lays out every trend month and its stylesheet shows the ones that fit, so it matches the loaded chart before the page's script measures the width. */}
+      <div className={styles["bar-chart"]} data-skeleton-months={fixed ? undefined : ""}>
+        {!fixed && <style>{skeletonMonthStyles}</style>}
         <ZeroLine scale={scale} />
         {columns.map((column, index) => (
           <div className={styles["month"]} key={column.key} data-current={column.current ? "" : undefined}>
@@ -447,42 +360,15 @@ export function ChartSkeleton({
   );
 }
 
-/** Columns that hold the place of a batch of earlier months while it loads, as wide as the months they become. */
-function EarlierPlaceholders({
-  count,
-  scale
-}: {
-  count: number;
-  scale: CashFlowScale;
-}) {
-  return (
-    <div className={styles["earlier"]} aria-hidden="true">
-      <ZeroLine scale={scale} />
-      {Array.from({
-        length: count
-      }, (_, index) => (
-        <div className={styles["month"]} key={index}>
-          <SkeletonBars index={index} scale={scale} />
-          <span className={styles["month-label"]} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function ChartPlot({
   cashFlow,
+  months,
   selection,
   targetProps,
-  detailsId,
-  onSelectionHidden,
-  earlier,
-  columns,
-  onScrolled
+  detailsId
 }: Omit<Props, "cashFlow"> & {
   cashFlow: AreaResult<CashFlow>;
-  columns: PlotColumns;
-  onScrolled: (hiddenAfter: number) => void;
+  months: Temporal.PlainYearMonth[];
 }) {
   const t = useTranslations("reports.chart");
   const tCategories = useTranslations("reports.categories");
@@ -500,21 +386,7 @@ function ChartPlot({
   const {
     currency
   } = cashFlow.data;
-  const trend = cashFlow.data.trend;
-  const months = trend.map(item => Temporal.PlainYearMonth.from(item.month));
-  // A batch of placeholder columns before the loaded months keeps their size while earlier months load.
-  const placeholderCount = earlier?.hasEarlier ? trendLength : 0;
-  const {
-    viewportRef,
-    onScroll
-  } = useMonthScroller({
-    columnCount: placeholderCount + trend.length,
-    placeholderCount,
-    width: columns.width,
-    visibleCount: columns.count,
-    earlier,
-    onScrolled
-  });
+  const trend = cashFlow.data.trend.slice(-months.length);
   const leftEdgeNet = edgeNet(cashFlow.data, trend.length);
   const scale = cashFlowScale(trend, leftEdgeNet === null ? [] : [leftEdgeNet]);
   const chartMonths: ChartMonth[] = trend.map((item, index) => {
@@ -533,112 +405,73 @@ function ChartPlot({
   });
   const activeMonth = chartMonths.find(item => item.month === selection?.month);
   const thisMonth = currentMonth().toString();
-  const selectionHidden = selection !== null && activeMonth === undefined;
-
-  useEffect(() => {
-    if (selectionHidden) {
-      onSelectionHidden();
-    }
-  }, [selectionHidden, onSelectionHidden]);
   const hasHistory = hasCashFlowToDraw(trend, leftEdgeNet);
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button[data-month]")];
-    const index = buttons.indexOf(event.target as HTMLButtonElement);
-    const target = index === -1 ? null : keyTarget(event.key, index, buttons.length, columns.count);
-
-    if (target === null) {
-      return;
-    }
-
-    event.preventDefault();
-    buttons[target].focus({
-      preventScroll: true
-    });
-    buttons[target].scrollIntoView({
-      block: "nearest",
-      inline: "nearest"
-    });
-  }
 
   return (
     <>
       <div
-        className={styles["viewport"]}
-        ref={viewportRef}
-        onScroll={onScroll}
-        onKeyDown={onKeyDown}
-        style={{
-          "--month-width": `${columns.width}px`
-        } as CSSProperties}
+        {...areaProps(cashFlow.status, styles["bar-chart"])}
+        ref={chartRef}
+        role="group"
+        aria-label={t("plotLabel", {
+          range: monthRangeLabel(months, locale)
+        })}
+        data-active={activeMonth ? "" : undefined}
       >
-        <div className={styles["strip"]}>
-          {placeholderCount > 0 && <EarlierPlaceholders count={placeholderCount} scale={scale} />}
-          <div
-            {...areaProps(cashFlow.status, styles["bar-chart"])}
-            ref={chartRef}
-            role="group"
-            aria-label={t("plotLabel", {
-              range: monthRangeLabel(months, locale)
-            })}
-            data-active={activeMonth ? "" : undefined}
-          >
-            {/* The selected month's column is highlighted behind the net area, so the area stays continuous across all months. */}
-            {activeMonth && (
-              <span
-                className={styles["column-highlight"]}
-                aria-hidden="true"
-                style={{
-                  left: cssPercent(chartMonths.indexOf(activeMonth) / chartMonths.length),
-                  width: cssPercent(1 / chartMonths.length)
-                }}
-              />
-            )}
-            {hasHistory && <NetArea nets={chartMonths.map(item => item.net)} leftEdgeNet={leftEdgeNet} scale={scale} />}
-            {/* Drawn after the highlight and the net area, so the zero line runs uninterrupted beneath the bars. */}
-            <ZeroLine scale={scale} />
-            {chartMonths.map(item => {
-              const active = item === activeMonth;
-              const descriptionId = `${descriptionPrefix}-${item.month}`;
-              const description = t("monthDescription", {
-                income: describeCategoryGroups(item.incomeGroups, currency, locale, groupWords),
-                expenses: describeCategoryGroups(item.expenseGroups, currency, locale, groupWords)
-              });
-              const monthFigures = {
-                month: item.title,
-                income: money(item.income, currency, locale),
-                expenses: money(item.expenses, currency, locale),
-                net: money(item.net, currency, locale),
-                rate: formatSavingsRate(item.savingsRate, locale)
-              };
+        {/* The selected month's column is highlighted behind the net area, so the area stays continuous across all months. */}
+        {activeMonth && (
+          <span
+            className={styles["column-highlight"]}
+            aria-hidden="true"
+            style={{
+              left: cssPercent(chartMonths.indexOf(activeMonth) / chartMonths.length),
+              width: cssPercent(1 / chartMonths.length)
+            }}
+          />
+        )}
+        {hasHistory && <NetArea nets={chartMonths.map(item => item.net)} leftEdgeNet={leftEdgeNet} scale={scale} />}
+        {/* Drawn after the highlight and the net area, so the zero line runs uninterrupted beneath the bars. */}
+        <ZeroLine scale={scale} />
+        {chartMonths.map(item => {
+          const active = item === activeMonth;
+          const descriptionId = `${descriptionPrefix}-${item.month}`;
+          const description = t("monthDescription", {
+            income: describeCategoryGroups(item.incomeGroups, currency, locale, groupWords),
+            expenses: describeCategoryGroups(item.expenseGroups, currency, locale, groupWords)
+          });
+          const monthFigures = {
+            month: item.title,
+            income: money(item.income, currency, locale),
+            expenses: money(item.expenses, currency, locale),
+            net: money(item.net, currency, locale),
+            rate: formatSavingsRate(item.savingsRate, locale)
+          };
 
-              return (
-                <button
-                  type="button"
-                  className={styles["month"]}
-                  key={item.month}
-                  data-month={item.month}
-                  aria-label={item.month === thisMonth ? t("currentMonthLabel", monthFigures) : t("monthLabel", monthFigures)}
-                  aria-describedby={descriptionId}
-                  aria-controls={detailsId}
-                  data-active={active ? "" : undefined}
-                  data-current={item.month === thisMonth ? "" : undefined}
-                  {...targetProps(item.month, () => router.push(monthTransactionsHref(item.month)))}
-                >
-                  <ColumnBars
-                    column={item}
-                    incomeGroups={item.incomeGroups}
-                    expenseGroups={item.expenseGroups}
-                    active={active}
-                    scale={scale}
-                  />
-                  <span className={styles["month-label"]}>{item.label}</span>
-                  <span id={descriptionId} hidden>{description}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          return (
+            <button
+              type="button"
+              className={styles["month"]}
+              key={item.month}
+              data-month={item.month}
+              aria-label={item.month === thisMonth ? t("currentMonthLabel", monthFigures) : t("monthLabel", monthFigures)}
+              aria-describedby={descriptionId}
+              aria-controls={detailsId}
+              data-active={active ? "" : undefined}
+              data-current={item.month === thisMonth ? "" : undefined}
+              {...targetProps(item.month, () => router.push(monthTransactionsHref(item.month)))}
+            >
+              <ColumnBars
+                column={item}
+                incomeGroups={item.incomeGroups}
+                expenseGroups={item.expenseGroups}
+                active={active}
+                scale={scale}
+              />
+              <span className={styles["month-label"]}>{item.label}</span>
+              <span id={descriptionId} hidden>{description}</span>
+            </button>
+          );
+        })}
       </div>
       {!hasHistory && <p className={clsx(styles["chart-empty-note"], valueMask(cashFlow.status))}>{t("empty")}</p>}
     </>
