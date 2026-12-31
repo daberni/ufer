@@ -83,6 +83,8 @@
     "regex": "Regulärer Ausdruck (RE2)",
     "then": "Dann",
     "category": "Kategorie",
+    "chooseCategory": "Kategorie wählen",
+    "categoryRequired": "Wähle eine Kategorie für die Regel.",
     "noCategories": "Eine Regel braucht eine Kategorie, und es gibt noch keine.",
     "addCategory": "Kategorie hinzufügen",
     "save": "Änderungen speichern",

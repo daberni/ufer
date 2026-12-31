@@ -83,6 +83,8 @@
     "regex": "Regular expression (RE2)",
     "then": "Then",
     "category": "Category",
+    "chooseCategory": "Choose a category",
+    "categoryRequired": "Choose a category for the rule.",
     "noCategories": "A rule needs a category, and none exist yet.",
     "addCategory": "Add a category",
     "save": "Save changes",

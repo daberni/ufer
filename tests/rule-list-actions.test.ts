@@ -1,7 +1,7 @@
 import "./fixtures/dom-environment";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act, fireEvent, renderHook } from "@testing-library/react";
+import { act, fireEvent, renderHook, type RenderResult } from "@testing-library/react";
 import { render, withIntl } from "./fixtures/intl";
 import { createElement } from "react";
 import { queryKeys } from "../src/client/query-keys";
@@ -12,6 +12,21 @@ import { stubCssModules } from "./fixtures/css-modules";
 stubCssModules();
 
 const previewId = "22222222-2222-4222-8222-222222222222";
+
+function chooseCategory(screen: RenderResult, name: string) {
+  act(() => {
+    fireEvent.click(screen.getByRole("combobox", {
+      name: "Category"
+    }));
+  });
+  // jsdom has no Popover API, so the opened list may count as hidden there.
+  act(() => {
+    fireEvent.click(screen.getByRole("option", {
+      name,
+      hidden: true
+    }));
+  });
+}
 
 function rule(id: string, priority: number): Rule {
   return {
@@ -139,13 +154,13 @@ test("a rule cannot be created without a category, and the form offers to add on
   assert.equal(screen.getByText("Example Market").closest("details")?.querySelector("summary")?.textContent, "Matches 2 transactions, 2 would change");
   assert.ok(screen.getByText("Example Market"));
 
-  assert.equal(create().disabled, true);
   assert.ok(screen.getByRole("button", {
     name: "Add a category"
   }));
   act(() => fireEvent.submit(create().closest("form")!));
   await wait(0);
   assert.equal(requests("rules").filter(request => request.method === "POST").length, 0);
+  assert.ok(screen.getByText("Choose a category for the rule."));
 });
 
 test("the match list shows manual assignments as unchanged until the rule may decide them, then as overridden", async context => {
@@ -173,6 +188,10 @@ test("the match list shows manual assignments as unchanged until the rule may de
     close: () => {}
   })));
 
+  assert.equal((screen.getByRole("combobox", {
+    name: "Category"
+  }) as HTMLInputElement).placeholder, "Choose a category");
+  chooseCategory(screen, "Groceries");
   act(() => fireEvent.change(screen.getByRole("textbox", {
     name: "Matching pattern"
   }), {
@@ -405,6 +424,24 @@ test("a rule can set the transfer type and its account, which the form sends wit
 
   act(() => fireEvent.submit(create.closest("form")!));
   await wait(0);
+  assert.equal(requests("rules").filter(request => request.method === "POST").length, 0);
+  assert.ok(screen.getByText("Choose a category for the rule."));
+  chooseCategory(screen, "Savings");
+  assert.equal(screen.queryByText("Choose a category for the rule."), null);
+  // The chosen category changes what the preview counts as changing, so it is fetched again.
+  await wait(350);
+  await respond(requests("rules/preview").at(-1), Response.json({
+    id: previewId,
+    enabled: true,
+    matched: 1,
+    uncategorized: 1,
+    matched_same_category: 0,
+    manual: 0,
+    manual_same_category: 0,
+    transactions: []
+  }));
+  act(() => fireEvent.submit(create.closest("form")!));
+  await wait(0);
 
   const saved = requests("rules").filter(request => request.method === "POST");
 
@@ -492,6 +529,7 @@ test("a rule can be limited to an active account, which the preview counts and t
   assert.equal(screen.queryByRole("option", {
     name: "Synthetic closed"
   }), null);
+  chooseCategory(screen, "Fees");
   act(() => fireEvent.change(screen.getByRole("textbox", {
     name: "Rule name"
   }), {
