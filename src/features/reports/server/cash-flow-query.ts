@@ -1,10 +1,10 @@
 import { sql, type SQL } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import { database, type Database } from "@/server/database/connection";
-import { currentMonth, monthPeriod, periodToJson, trendMonths, type Period } from "@/lib/period";
+import { currentMonth, periodToJson, trendMonths, type Period } from "@/lib/period";
 import { HttpError } from "@/lib/errors";
-import type { AccountCashFlow, BreakdownGrouping, CashFlowHistory, CategoryAmount } from "@/features/reports/types";
-import { beforeMonthCondition, dateRangeCondition, periodCondition } from "@/features/transactions/server/period-condition";
+import type { AccountCashFlow, BreakdownGrouping, CategoryAmount } from "@/features/reports/types";
+import { dateRangeCondition, periodCondition } from "@/features/transactions/server/period-condition";
 
 type Row = Record<string, unknown>;
 
@@ -254,46 +254,6 @@ export async function readCashFlow(period: Period, currency: string) {
     expenseBreakdown: expenseBreakdown.map(categoryAmount),
     leadIn: trend.leadIn,
     trend: trend.months
-  };
-}
-
-/** Whether any counted transaction in the currency lies before the given month. */
-async function hasCountedBefore(db: Database, currency: string, month: Temporal.PlainYearMonth) {
-  const rows = await db.all<Row>(sql`SELECT 1 AS found ${countedTransactions(currency, beforeMonthCondition(month))} LIMIT 1`);
-
-  return rows.length > 0;
-}
-
-/**
- * A batch of trend months before the given month, oldest first, and whether counted transactions lie before the batch, so the chart keeps loading earlier months until there are none. Without any counted transaction before the given month the batch is empty.
- */
-export async function readCashFlowHistory(currency: string, before: Temporal.PlainYearMonth): Promise<CashFlowHistory> {
-  const db = await database();
-  const lastMonth = before.subtract({
-    months: 1
-  });
-
-  if (!await hasCountedBefore(db, currency, before)) {
-    return {
-      currency,
-      leadIn: {
-        month: lastMonth.toString(),
-        income: 0,
-        expenses: 0
-      },
-      trend: [],
-      hasEarlier: false
-    };
-  }
-
-  const months = trendMonths(monthPeriod(lastMonth), currentMonth());
-  const [flows, hasEarlier] = await Promise.all([readMonthFlows(db, currency, months), hasCountedBefore(db, currency, months[0])]);
-
-  return {
-    currency,
-    leadIn: flows.leadIn,
-    trend: flows.months,
-    hasEarlier
   };
 }
 
