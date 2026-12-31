@@ -27,7 +27,7 @@
     "node": "26.x"
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "1.7.30",
+    "@better-auth/drizzle-adapter": "1.7.32",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
@@ -35,7 +35,7 @@
     "@next/env": "^16.5.1",
     "@opentelemetry/api": "^1.10.0",
     "@tanstack/react-query": "^5.108.7",
-    "better-auth": "1.7.30",
+    "better-auth": "1.7.32",
     "clsx": "^2.1.1",
     "csv-parse": "^7.0.3",
     "drizzle-orm": "^0.45.4",
@@ -44,7 +44,7 @@
     "lucide-react": "^1.91.0",
     "negotiator": "^1.1.0",
     "next": "^16.5.1",
-    "next-intl": "4.17.3",
+    "next-intl": "4.17.5",
     "re2js": "^2.11.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
