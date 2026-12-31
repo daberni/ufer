@@ -80,3 +80,11 @@ test("an entered amount suggests the type in either number format", () => {
   assert.equal(suggestedType("0,00", "de"), null);
   assert.equal(suggestedType("abc", "de"), null);
 });
+
+test("prefills stay readable in locales whose decimal separator the parser does not accept", () => {
+  for (const locale of ["ar-EG", "fa-IR"]) {
+    assert.deepEqual(readAmount(localizedAmount(-1250, "EUR", locale), "EUR", locale), {
+      minor: -1250
+    });
+  }
+});

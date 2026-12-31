@@ -45,8 +45,25 @@ export function ManualTransactionDialog({
 // Remembered per browser, so the next entry starts on the account used last.
 const lastAccountKey = "ufer.entry.lastAccount";
 
+// Remembering is a convenience: denied or full storage must never block opening the form or saving an entry.
+function storedAccount() {
+  try {
+    return window.localStorage.getItem(lastAccountKey);
+  } catch {
+    return null;
+  }
+}
+
+function rememberAccount(id: string) {
+  try {
+    window.localStorage.setItem(lastAccountKey, id);
+  } catch {
+    // The next entry starts on the first account instead.
+  }
+}
+
 function lastUsedAccount(accounts: Account[]) {
-  const stored = typeof window === "undefined" ? null : window.localStorage.getItem(lastAccountKey);
+  const stored = typeof window === "undefined" ? null : storedAccount();
 
   return accounts.find(item => item.id === stored)?.id ?? accounts[0]?.id ?? "";
 }
@@ -117,7 +134,7 @@ function ManualTransactionForm({
     <form
       className={ui["form"]}
       onSubmit={event => submit(event, data => {
-        window.localStorage.setItem(lastAccountKey, chosenAccountId);
+        rememberAccount(chosenAccountId);
 
         return {
           accountId: chosenAccountId,

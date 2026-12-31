@@ -228,9 +228,10 @@ export function decimalAmount(value: number, currency = "EUR") {
   return exponent ? `${sign}${whole}.${fraction}` : `${sign}${whole}`;
 }
 
-/** Minor units as an amount field shows them in the locale's number format, without grouping, for example -1250 EUR as "-12,50" in German. */
+/** Minor units as an amount field shows them, without grouping and with a decimal comma where the locale uses one, for example -1250 EUR as "-12,50" in German. */
 export function localizedAmount(value: number, currency: string, locale: string) {
-  const separator = decimalSeparator(locale);
+  const amount = decimalAmount(value, currency);
 
-  return separator === "." ? decimalAmount(value, currency) : decimalAmount(value, currency).replace(".", separator);
+  // Other separators, such as the Arabic "٫", fall back to the point so the parser can read the value back.
+  return decimalSeparator(locale) === "," ? amount.replace(".", ",") : amount;
 }
