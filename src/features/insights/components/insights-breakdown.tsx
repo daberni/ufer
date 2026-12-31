@@ -9,11 +9,11 @@ import { useTranslations } from "next-intl";
 import styles from "../../reports/components/category-breakdown.module.css";
 import choiceStyles from "./insights-breakdown.module.css";
 import { breakdownRowLink, FlowColumn, FlowColumnSkeleton } from "@/features/reports/components/category-breakdown";
-import { CategoryRows, type CategoryRowLink } from "@/features/reports/components/category-rows";
+import type { CategoryRowLink } from "@/features/reports/components/category-rows";
 import type { CategoryGroup } from "@/features/reports/category-groups";
 import { formatSavingsRate, isNegativeRate, netFlow } from "@/features/reports/cash-flow-selection";
 import { compareCategories } from "@/features/insights/category-comparison";
-import { breakdownOf, insightsColumns, previousFlows, reservedComparisonRows, type InsightsColumn } from "@/features/insights/insights-columns";
+import { breakdownOf, insightsColumns, previousFlows, type InsightsColumn } from "@/features/insights/insights-columns";
 import { daySpanLabel, rangeTitle } from "@/features/insights/range-format";
 import { clearCategory } from "@/features/insights/insights-location";
 import { categoryRangeHref } from "@/client/app-location";
@@ -30,8 +30,6 @@ import type { Insights } from "@/features/insights/types";
 
 type Props = {
   insights: Area<Insights>;
-  /** The insights before narrowing to a category; their rows size the panel, so selecting or clearing a category keeps its height. */
-  allCategories: Area<Insights>;
   /** The hovered, focused, tapped or chosen column; without one, the selected range. */
   activeKey: string | null;
   id: string;
@@ -44,7 +42,6 @@ const groupings: BreakdownGrouping[] = ["category", "account"];
 /** Every income and expense category or account of the active column, each with its change against the span that column is compared with. */
 export function InsightsBreakdown({
   insights,
-  allCategories,
   activeKey,
   id,
   category
@@ -62,7 +59,7 @@ export function InsightsBreakdown({
 
   if (insights.status === "pending") {
     return (
-      <section className={clsx(ui["panel"], styles["panel"])} id={id}>
+      <section className={clsx(ui["panel"], styles["panel"], choiceStyles["panel"])} id={id}>
         <div className={clsx(ui["card-heading"], styles["heading"], choiceStyles["heading"])}>
           <div className={styles["title"]}>
             <h2>{title}</h2>
@@ -100,13 +97,6 @@ export function InsightsBreakdown({
   const comparedWith = comparisonName(data, columns, index, locale);
   const context = rangeTitle(column.range, locale);
   const net = netFlow(column.income, column.expenses);
-  const sizing = allCategories.status === "pending" ? data : allCategories.data;
-  const sizingColumns = insightsColumns(sizing);
-  const reserved = reservedComparisonRows(sizing, sizingColumns, grouping);
-  // A narrowed breakdown keeps the full one's rows invisibly behind its own, so selecting or clearing a category keeps its height.
-  const full = category ? breakdownOf(sizingColumns[index], grouping) : null;
-  const fullPreviousFlow = category ? previousFlows(sizing, sizingColumns, index) : null;
-  const fullPrevious = fullPreviousFlow ? breakdownOf(fullPreviousFlow, grouping) : null;
   // The transaction list filters by month, so only month columns link to their transactions; category rows narrow the insights over any interval.
   const month = column.range.interval === "month" ? column.range.start.toPlainYearMonth() : null;
   const rowLink = (type: "income" | "expense", label: (name: string) => string) => {
@@ -123,7 +113,7 @@ export function InsightsBreakdown({
   };
 
   return (
-    <section className={clsx(ui["panel"], styles["panel"])} id={id}>
+    <section className={clsx(ui["panel"], styles["panel"], choiceStyles["panel"])} id={id}>
       <div className={clsx(ui["card-heading"], styles["heading"], choiceStyles["heading"])}>
         {/* While a category is selected, clearing it covers the title, which keeps its size and stays readable to assistive technology, so the heading keeps its height. */}
         <div className={clsx(styles["title"], choiceStyles["title"])}>
@@ -153,17 +143,12 @@ export function InsightsBreakdown({
           previous={previous?.income ?? null}
           rising="better"
           comparedWith={comparedWith}
-          reservedRows={reserved.income}
           currency={currency}
           rowLink={rowLink("income", name => t(grouping === "category" ? "showIncomeIn" : "viewIncomeIn", {
             category: name,
             context
           }))}
           empty={tInsights("noIncome")}
-          full={full && {
-            current: full.income,
-            previous: fullPrevious?.income ?? null
-          }}
         />
         <ComparisonColumn
           label={t("expenses")}
@@ -172,17 +157,12 @@ export function InsightsBreakdown({
           previous={previous?.expenses ?? null}
           rising="worse"
           comparedWith={comparedWith}
-          reservedRows={reserved.expenses}
           currency={currency}
           rowLink={rowLink("expense", name => t(grouping === "category" ? "showExpensesIn" : "viewExpensesIn", {
             category: name,
             context
           }))}
           empty={tInsights("noExpenses")}
-          full={full && {
-            current: full.expenses,
-            previous: fullPrevious?.expenses ?? null
-          }}
         />
       </div>
     </section>
@@ -253,11 +233,9 @@ function ComparisonColumn({
   previous,
   rising,
   comparedWith,
-  reservedRows,
   currency,
   rowLink,
-  empty,
-  full
+  empty
 }: {
   label: string;
   total: number;
@@ -266,15 +244,9 @@ function ComparisonColumn({
   /** Whether more of this flow than before is good news. */
   rising: "better" | "worse";
   comparedWith: string;
-  reservedRows: number;
   currency: string;
   rowLink?: (group: CategoryGroup) => CategoryRowLink | null;
   empty: string;
-  /** The column's rows before narrowing to a category, which reserve its height. */
-  full: {
-    current: CategoryAmount[];
-    previous: CategoryAmount[] | null;
-  } | null;
 }) {
   const t = useTranslations("insights.breakdown");
   const locale = useLocale();
@@ -282,10 +254,9 @@ function ComparisonColumn({
     groups,
     changes
   } = compareCategories(current, previous);
-  const fullComparison = full && compareCategories(full.current, full.previous);
 
-  function detail(group: CategoryGroup, comparison = changes) {
-    const change = comparison?.get(group.key);
+  function detail(group: CategoryGroup) {
+    const change = changes?.get(group.key);
 
     if (change === undefined) {
       return null;
@@ -309,19 +280,11 @@ function ComparisonColumn({
       label={label}
       total={total}
       groups={groups}
-      reservedRows={reservedRows}
+      reservedRows={0}
       currency={currency}
       rowLink={rowLink}
       detail={changes ? detail : undefined}
       empty={empty}
-      reservedList={fullComparison && (
-        <CategoryRows
-          groups={fullComparison.groups}
-          currency={currency}
-          rowLink={rowLink}
-          detail={fullComparison.changes ? group => detail(group, fullComparison.changes) : undefined}
-        />
-      )}
     />
   );
 }
