@@ -47,7 +47,7 @@ type Props = {
   action?: ReactNode;
 } | {
   view: "transactions";
-  /** The period selection, shown in the section heading's row. */
+  /** The period selection, in its own row below the section heading. */
   periodControls: ReactNode;
   /** A selected sync run, shown between the section heading and the list. */
   scope?: ReactNode;
@@ -101,7 +101,6 @@ export function TransactionsPanel(props: Props) {
     <>
       {props.view === "transactions" && (
         <SectionHeading
-          controls={props.periodControls}
           count={mapArea(list, data => data.transactionCount)}
           headingRef={headingRef}
           title={t("title")}
@@ -128,6 +127,7 @@ export function TransactionsPanel(props: Props) {
           </ActionMenu>
         </SectionHeading>
       )}
+      {props.view === "transactions" && props.periodControls}
       {props.view === "transactions" && props.scope}
       <section className={clsx(ui["panel"], styles["transaction-panel"], props.view === "transactions" && styles["below-heading"], drop.className)} {...drop.handlers} aria-label={props.view === "transactions" ? t("title") : undefined}>
         {props.view !== "transactions" && (

@@ -30,6 +30,7 @@ import { browser, respond, wait, withQueryClient } from "./fixtures/browser";
 function viewQuery(changes: Partial<ViewQuery> = {}): ViewQuery {
   return {
     period: currentMonthPeriod(),
+    range: null,
     currency: "EUR",
     search: "",
     account: "",

@@ -8,48 +8,24 @@ import { CalendarRange, Check } from "lucide-react";
 import { periodLabel } from "@/lib/date-format";
 import { allMonthsPeriod, currentMonthPeriod, monthPeriod, serializePeriod } from "@/lib/period";
 import { selectPeriod, usePeriod } from "@/client/use-app-url";
-import { showsCurrencySelect } from "@/features/accounts/queries";
-import { CurrencyChoice } from "@/features/accounts/components/currency-choice";
 import { PeriodStepper } from "@/components/ui/period-stepper";
 import { shownStatus, valueMask } from "@/components/ui/result-presentation";
 import type { Area } from "@/components/ui/use-area-result";
 import { useLocale } from "@/client/locale-provider";
 import { useTranslations } from "next-intl";
 
-type DisplayCurrencies = {
-  /** The currencies in use and the selected one; until they load, no currency choice is offered. */
-  currencies: Area<string[]>;
-};
-
-type Props = (DisplayCurrencies & {
-  /** The transactions section heading shows the count for the selected filters. */
-  view: "transactions";
-}) | {
-  /** An account's details use the account's own currency, so they offer no display currency. */
-  view: "account";
+/** An account's month selection, in a row with its transaction count; the account's own currency needs no display currency. */
+export function PeriodControls({ transactionCount }: {
   transactionCount: Area<number>;
-};
-
-export function PeriodControls(props: Props) {
-  const currencies = props.view === "account" ? [] : props.currencies.data ?? [];
-  const controls = (
-    <div className={clsx(styles["period-controls"], !showsCurrencySelect(currencies) && styles["without-currency"])}>
-      <CurrencyChoice currencies={currencies} />
-      <PeriodSelect />
-    </div>
-  );
-
-  // The transactions section heading holds the controls in its row; an account's details give them a row with the count.
-  if (props.view === "transactions") {
-    return controls;
-  }
-
+}) {
   return (
     <div className={styles["period-bar"]}>
       <div>
-        <TransactionCount count={props.transactionCount} />
+        <TransactionCount count={transactionCount} />
       </div>
-      {controls}
+      <div className={styles["period-controls"]}>
+        <PeriodSelect />
+      </div>
     </div>
   );
 }

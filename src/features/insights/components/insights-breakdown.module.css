@@ -3,7 +3,7 @@
   flex-wrap: wrap;
 }
 .groupings {
-  composes: intervals from "./period-bar.module.css";
+  composes: intervals from "../../../components/ui/period-bar.module.css";
 }
 /* On phones the period bar's segments fill the width; the two groupings split it evenly. */
 @media (--mobile) {
@@ -12,10 +12,10 @@
   }
 }
 .grouping {
-  composes: interval from "./period-bar.module.css";
+  composes: interval from "../../../components/ui/period-bar.module.css";
 }
 .grouping-input {
-  composes: interval-input from "./period-bar.module.css";
+  composes: interval-input from "../../../components/ui/period-bar.module.css";
 }
 /* While a category is selected the choice keeps its place but only lists categories. */
 .groupings:disabled {

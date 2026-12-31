@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { bankConnectionsSectionId } from "@/features/banking/connections-location";
 import { OverviewView } from "@/features/dashboard/components/overview-view";
 import { PeriodControls } from "@/features/dashboard/components/period-controls";
+import { TransactionPeriodBar } from "@/features/transactions/components/transaction-period-bar";
 import { TransactionsPanel } from "@/features/transactions/components/transactions-panel";
 import { SyncRunEmpty, SyncRunScope } from "@/features/transactions/components/sync-run-scope";
 import { AccountsView } from "@/features/accounts/components/accounts-view";
@@ -92,7 +93,7 @@ export function TransactionsPage() {
       filterAccounts={query.syncRun ? mapArea(accounts, activeAccounts) : mapArea(groups, data => data.currencyAccounts)}
       list={list}
       page={list.page}
-      periodControls={query.syncRun ? null : <PeriodControls currencies={mapArea(groups, data => data.currencies)} view="transactions" />}
+      periodControls={query.syncRun ? null : <TransactionPeriodBar range={query.range} currencies={mapArea(groups, data => data.currencies)} />}
       scope={query.syncRun && (
         <SyncRunScope
           clear={() => setSyncRun("")}
@@ -323,7 +324,7 @@ function AccountActivity({
 
   return (
     <>
-      <PeriodControls transactionCount={transactionCount} view="account" />
+      <PeriodControls transactionCount={transactionCount} />
       <AccountCashFlowSummary cashFlow={cashFlow} currency={account?.currency ?? "EUR"} />
       <TransactionsPanel
         categories={categories}
