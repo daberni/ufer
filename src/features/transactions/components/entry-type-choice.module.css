@@ -19,6 +19,13 @@
   border-radius: var(--radius-md);
   background: var(--surface-muted);
 }
+/* Opening balance and adjustment are rarer, so they sit in a lighter row below the main types. */
+.secondary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: var(--space-1);
+  border-style: dashed;
+  background: transparent;
+}
 /* Outranks the form's column layout of labels, so the icon sits beside its text. */
 .choice .option {
   position: relative;
@@ -67,5 +74,9 @@
     min-height: 56px;
     margin: 0;
     font-size: var(--text-md);
+  }
+  .secondary .option {
+    flex-direction: row;
+    min-height: 44px;
   }
 }

@@ -16,7 +16,7 @@ import type { Account } from "@/features/accounts/types";
 import { useLocale } from "@/client/locale-provider";
 import { canonicalAmount } from "@/lib/money";
 import { EntryFields } from "./entry-fields";
-import { EntryTypeChoice, type NewEntryType } from "./entry-type-choice";
+import { EntryTypeChoice, isBalanceEntryType, type NewEntryType } from "./entry-type-choice";
 import { useTranslations } from "next-intl";
 
 type Props = {
@@ -88,11 +88,13 @@ function ManualTransactionForm({
   const transfer = type === "transfer";
   const target = transfer ? targets.find(item => item.id === targetId) : undefined;
   const outgoing = type === "expense" || (transfer && !incoming);
+  // A balance entry can raise or lower the balance, so its amount keeps the sign the user types.
+  const signed = isBalanceEntryType(type);
 
   function entry(data: FormData): NewEntry {
     const fields = {
       date: String(data.get("date")),
-      amount: signedAmount(String(data.get("amount")), outgoing, locale),
+      amount: signed ? canonicalAmount(String(data.get("amount")), locale) ?? String(data.get("amount")) : signedAmount(String(data.get("amount")), outgoing, locale),
       counterparty: String(data.get("counterparty") ?? ""),
       description: String(data.get("description") ?? ""),
       category_id: category === automaticCategory ? undefined : category,
@@ -159,7 +161,7 @@ function ManualTransactionForm({
       )}
       <EntryFields
         currency={account?.currency ?? "EUR"}
-        signed={false}
+        signed={signed}
         payee={!target}
       />
       <div className={ui["field"]}>
