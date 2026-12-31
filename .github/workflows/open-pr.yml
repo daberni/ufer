@@ -86,6 +86,6 @@ jobs:
           if [ "$DRAFT" = "true" ]; then
             draft_flag=(--draft)
           fi
-          url="$(gh pr create --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --base "$BASE" --title "$TITLE" --body-file "$body_file" "${draft_flag[@]}")"
+          url="$(gh pr create --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --base "$BASE" --title "$TITLE" --body-file "$body_file" "${draft_flag[@]}" --assignee "$GITHUB_ACTOR")"
           echo "Opened $url"
           echo "Opened pull request: $url" >> "$GITHUB_STEP_SUMMARY"
