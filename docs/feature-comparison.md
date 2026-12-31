@@ -41,7 +41,7 @@ How Ufer compares with established personal finance tools, and what is still pla
 | Search and filters | ✅ | ✅[¹¹](#fn-11) | ✅[²⁸](#fn-28) | ✅[²⁹](#fn-29) | ✅[³⁰](#fn-30) |
 | Manual transactions | ✅[³¹](#fn-31) | ✅[¹¹](#fn-11) | ✅[⁹](#fn-9) | ✅[³²](#fn-32) | ✅[³⁰](#fn-30) |
 | Edit imported transactions | ◐[³³](#fn-33) | ✅[¹¹](#fn-11) | ✅[⁹](#fn-9) | ✅[³²](#fn-32) | ✅[³⁰](#fn-30) |
-| ↳ Hide imported transactions | ✅ | ❌[²⁰](#fn-20) | ❌[³⁴](#fn-34) | ❔ | ✅[³⁵](#fn-35) |
+| ↳ Exclude imported transactions | ✅ | ❌[²⁰](#fn-20) | ❌[³⁴](#fn-34) | ❔ | ✅[³⁵](#fn-35) |
 | ↳ Corrections survive resync | ✅ | ✅[²⁰](#fn-20) | ◐[³⁶](#fn-36) | ✅[³⁷](#fn-37) | ✅[³⁵](#fn-35) |
 | Split transactions | ✅ | ✅[³⁸](#fn-38) | ✅[³⁹](#fn-39) | ✅[³²](#fn-32) | ✅[³⁰](#fn-30) |
 | Transfers between own accounts | ✅[⁴⁰](#fn-40) | ✅[⁴¹](#fn-41) | ✅[⁴²](#fn-42) | ✅[⁴³](#fn-43) | ✅[¹⁹](#fn-19) |
@@ -118,7 +118,7 @@ An item is checked only when its acceptance criterion is met and evidence is rec
   - [x] Countries and banks from the provider's directory ([#388](https://github.com/daberni/ufer/issues/388))
 - [x] **E-02 · File imports**
   - [x] CSV with preview, column mapping and saved templates; Buxfer detection with splits; OFX, QIF and CAMT.053 ([#313](https://github.com/daberni/ufer/issues/313))
-  - [x] Duplicate handling: content matching across files, reimports update matched bookings and ask about possible duplicates, hidden duplicates stay hidden ([#284](https://github.com/daberni/ufer/issues/284), [#228](https://github.com/daberni/ufer/issues/228))
+  - [x] Duplicate handling: content matching across files, reimports update matched bookings and ask about possible duplicates, excluded duplicates stay excluded ([#284](https://github.com/daberni/ufer/issues/284), [#228](https://github.com/daberni/ufer/issues/228))
   - [x] Balances derive from transactions; the fixed-schema balance import is retired ([#282](https://github.com/daberni/ufer/issues/282))
 - [x] **E-03 · Backup and restore**
   - [x] Offline backup verification and synthetic restore rehearsal
@@ -135,7 +135,7 @@ An item is checked only when its acceptance criterion is met and evidence is rec
 
 - [ ] **K-01 · Editing, provenance and splits**
   - [x] Manual transactions, transaction types, linked transfers and splits
-  - [x] Payee and description overrides and hidden imported bookings; date and amount overrides decided against ([#246](https://github.com/daberni/ufer/issues/246))
+  - [x] Payee and description overrides and excluded imported bookings; date and amount overrides decided against ([#246](https://github.com/daberni/ufer/issues/246))
   - [x] Sync runs linked to the bookings they inserted
   - [ ] CSV import runs linked to their bookings
 - [ ] **K-02 · Complete management**
@@ -242,7 +242,7 @@ An item is checked only when its acceptance criterion is met and evidence is rec
 56. <a id="fn-56"></a>[Buxfer upload formats](https://www.buxfer.com/features/upload/): OFX, QIF, CSV and Excel; CAMT is not listed.
 57. <a id="fn-57"></a>[Firefly III importer file formats](https://github.com/firefly-iii/docs/blob/main/docs/docs/how-to/data-importer/import/file.md): CSV and CAMT.053; no OFX or QIF.
 58. <a id="fn-58"></a>[Sure import types](https://github.com/we-promise/sure/blob/v0.7.6-hotfix.1/app/models/import.rb): CSV, QIF, Mint, YNAB, Actual and PDF imports; no OFX, CAMT or Buxfer import.
-59. <a id="fn-59"></a>Rows match earlier imports by export ID or content and existing bookings by amount, date and text; later bank syncs adopt matching imported rows. A reimport updates matched bookings' source fields and asks per row for possible duplicates. A duplicate already stored is resolved by hiding the extra copy, which syncs and reimports leave hidden ([#228](https://github.com/daberni/ufer/issues/228)).
+59. <a id="fn-59"></a>Rows match earlier imports by export ID or content and existing bookings by amount, date and text; later bank syncs adopt matching imported rows. A reimport updates matched bookings' source fields and asks per row for possible duplicates. A duplicate already stored is resolved by excluding the extra copy, which syncs and reimports leave excluded ([#228](https://github.com/daberni/ufer/issues/228)).
 60. <a id="fn-60"></a>Monthly chart with income, expenses, net and per-month category breakdowns; transfers are excluded.
 61. <a id="fn-61"></a>[Sure dashboard source](https://github.com/we-promise/sure/blob/v0.7.6-hotfix.1/app/controllers/pages_controller.rb): reorder, show or hide and resize predefined widgets; runtime not tested.
 62. <a id="fn-62"></a>[Sure recurring transactions](https://docs.sure.am/features/recurring-transactions)

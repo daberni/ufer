@@ -91,7 +91,7 @@
     "heading": "Types",
     "hint": "Each value of the type column imports its rows as the chosen type. An expense with a positive amount is a refund that reduces spending. Values set to follow the amount import positive amounts as income and negative ones as expenses. Rules and your corrections still change types later.",
     "legend": "Type for each value",
-    "hidden": "Imported hidden by the template",
+    "hidden": "Imported excluded by the template",
     "followAmount": "Follow the amount"
   },
   "categoryChoices": {

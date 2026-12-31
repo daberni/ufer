@@ -8,7 +8,7 @@ import { providerDetails } from "./provider-details";
 export function normalizeTransactions(transactions: BankTransaction[], ownIbans: Set<string>): Entry[] {
   const references = new Map<string, string>();
 
-  return transactions.filter(item => item.status === "BOOK").map(item => {
+  return transactions.filter(item => item.status === "BOOK" && !accountNotice(item)).map(item => {
     const dates = bookingDates(item);
 
     // transaction_id is not guaranteed unique by Enable Banking. Never silently merge unrelated payments.
@@ -47,6 +47,11 @@ export function normalizeTransactions(transactions: BankTransaction[], ownIbans:
 
     return entry;
   });
+}
+
+/** A booked line of exactly 0.00 moves no money: banks use such lines for account notices, such as a thank-you or terms message, which a sync does not import. */
+function accountNotice(item: BankTransaction) {
+  return bankAmount(item.transaction_amount.amount, item.transaction_amount.currency) === 0;
 }
 
 /**

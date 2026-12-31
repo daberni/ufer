@@ -1,0 +1,91 @@
+name: Open PR
+
+# Opens a pull request authored by github-actions[bot] so Bernhard can approve it with a review.
+# PRs created with GITHUB_TOKEN do not trigger pull_request workflows; Checks still runs because ci.yml also runs on branch pushes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Existing head branch on origin
+        required: true
+        type: string
+      base:
+        description: Base branch (a parent branch for stacked PRs)
+        required: false
+        type: string
+        default: main
+      title:
+        description: Pull request title
+        required: true
+        type: string
+      body:
+        description: Pull request body (Markdown)
+        required: true
+        type: string
+      draft:
+        description: Open as draft
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: open-pr-${{ inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require dispatch by the repository owner
+        if: github.actor != 'daberni'
+        run: |
+          echo "::error::Only daberni may dispatch this workflow."
+          exit 1
+
+      - name: Validate branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ inputs.branch }}
+          BASE: ${{ inputs.base }}
+        run: |
+          if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "$BASE" ]; then
+            echo "::error::Refusing to open a PR from main or into its own branch."
+            exit 1
+          fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BRANCH" --silent; then
+            echo "::error::Branch does not exist on origin: $BRANCH"
+            exit 1
+          fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BASE" --silent; then
+            echo "::error::Base branch does not exist on origin: $BASE"
+            exit 1
+          fi
+          existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json url --jq '.[0].url // empty')"
+          if [ -n "$existing" ]; then
+            echo "::error::An open PR already exists for $BRANCH: $existing"
+            exit 1
+          fi
+
+      - name: Create pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ inputs.branch }}
+          BASE: ${{ inputs.base }}
+          TITLE: ${{ inputs.title }}
+          BODY: ${{ inputs.body }}
+          DRAFT: ${{ inputs.draft }}
+        run: |
+          body_file="$RUNNER_TEMP/pr-body.md"
+          printf '%s\n' "$BODY" > "$body_file"
+          draft_flag=()
+          if [ "$DRAFT" = "true" ]; then
+            draft_flag=(--draft)
+          fi
+          url="$(gh pr create --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --base "$BASE" --title "$TITLE" --body-file "$body_file" "${draft_flag[@]}")"
+          echo "Opened $url"
+          echo "Opened pull request: $url" >> "$GITHUB_STEP_SUMMARY"

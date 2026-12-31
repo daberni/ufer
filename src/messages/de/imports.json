@@ -91,7 +91,7 @@
     "heading": "Arten",
     "hint": "Jeder Wert der Art-Spalte importiert seine Zeilen als die gewählte Art. Eine Ausgabe mit positivem Betrag ist eine Erstattung, die die Ausgaben verringert. Werte, die dem Betrag folgen, importieren positive Beträge als Einnahmen und negative als Ausgaben. Regeln und deine Korrekturen ändern Arten auch später noch.",
     "legend": "Art für jeden Wert",
-    "hidden": "Von der Vorlage ausgeblendet importiert",
+    "hidden": "Von der Vorlage ausgeschlossen importiert",
     "followAmount": "Dem Betrag folgen"
   },
   "categoryChoices": {
