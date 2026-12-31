@@ -52,5 +52,10 @@
     "next": "Next period",
     "from": "From",
     "to": "To"
+  },
+  "amount": {
+    "format": "Enter a number such as {example}.",
+    "decimals": "{digits, plural, =0 {Enter a whole number} one {Use at most # decimal place} other {Use at most # decimal places}}.",
+    "range": "This amount is too large."
   }
 }

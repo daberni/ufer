@@ -1,9 +1,9 @@
-import { decimalAmount, minorUnits } from "@/lib/money";
+import { decimalAmount, localizedAmount, readAmount } from "@/lib/money";
 import type { SplitPartEdit } from "@/features/transactions/mutations";
 import type { Transaction } from "@/features/transactions/types";
 import { maximumSplitParts, partAmountSupported } from "@/features/transactions/split-limits";
 
-/** A part the person entered; its amount is text in the booking's direction, so an expense's spending is positive. */
+/** A part the person entered; its amount is text in the booking's direction and the locale's number format, so an expense's spending is positive. */
 export type DraftPart = {
   key: number;
   amount: string;
@@ -38,16 +38,16 @@ function direction(transaction: Pick<Transaction, "amount_minor">) {
 }
 
 /** An existing split's parts, or one part covering the booking with its current category. */
-export function initialDraft(transaction: Pick<Transaction, "amount_minor" | "currency" | "split">, categoryId: string | null): SplitDraft {
+export function initialDraft(transaction: Pick<Transaction, "amount_minor" | "currency" | "split">, categoryId: string | null, locale: string): SplitDraft {
   const sign = direction(transaction);
   const parts = transaction.split ? transaction.split.parts.map((part, index) => ({
     key: index,
-    amount: decimalAmount(part.amount_minor * sign, transaction.currency),
+    amount: localizedAmount(part.amount_minor * sign, transaction.currency, locale),
     categoryId: part.category_id,
     note: part.note
   })) : [{
     key: 0,
-    amount: decimalAmount(transaction.amount_minor * sign, transaction.currency),
+    amount: localizedAmount(transaction.amount_minor * sign, transaction.currency, locale),
     categoryId,
     note: ""
   }];
@@ -59,23 +59,25 @@ export function initialDraft(transaction: Pick<Transaction, "amount_minor" | "cu
 }
 
 /** A part's signed minor units; 0 when empty or zero, null when invalid or beyond the supported range. */
-function partAmount(part: DraftPart, transaction: Pick<Transaction, "amount_minor" | "currency">) {
+function partAmount(part: DraftPart, transaction: Pick<Transaction, "amount_minor" | "currency">, locale: string) {
   if (part.amount.trim() === "") {
     return 0;
   }
 
-  try {
-    const amount = minorUnits(part.amount, transaction.currency) * direction(transaction);
+  const reading = readAmount(part.amount, transaction.currency, locale);
 
-    return partAmountSupported(amount) ? amount : null;
-  } catch {
+  if (reading.problem) {
     return null;
   }
+
+  const amount = reading.minor * direction(transaction);
+
+  return partAmountSupported(amount) ? amount : null;
 }
 
-export function draftState(draft: SplitDraft, transaction: Pick<Transaction, "amount_minor" | "currency">): DraftState {
+export function draftState(draft: SplitDraft, transaction: Pick<Transaction, "amount_minor" | "currency">, locale: string): DraftState {
   const sign = direction(transaction);
-  const amounts = draft.parts.map(part => partAmount(part, transaction));
+  const amounts = draft.parts.map(part => partAmount(part, transaction, locale));
   const assigned = amounts.reduce<number>((sum, amount) => sum + (amount ?? 0), 0) * sign;
   const remaining = transaction.amount_minor * sign - assigned;
   const counted = amounts.filter(amount => amount !== null && amount !== 0).length;
@@ -102,8 +104,8 @@ export function draftState(draft: SplitDraft, transaction: Pick<Transaction, "am
 }
 
 /** The counted parts to save, skipping parts with an empty or zero amount; only meaningful for a `ready` draft. */
-export function draftEdits(draft: SplitDraft, transaction: Pick<Transaction, "amount_minor" | "currency">): SplitPartEdit[] {
-  const state = draftState(draft, transaction);
+export function draftEdits(draft: SplitDraft, transaction: Pick<Transaction, "amount_minor" | "currency">, locale: string): SplitPartEdit[] {
+  const state = draftState(draft, transaction, locale);
 
   return draft.parts.flatMap((part, index) => {
     const amount = state.amounts[index];
@@ -121,6 +123,6 @@ export function draftEdits(draft: SplitDraft, transaction: Pick<Transaction, "am
 }
 
 /** The amount a new part starts with: what is still to assign, or 0 when nothing is. */
-export function nextPartAmount(state: DraftState, currency: string) {
-  return decimalAmount(Math.max(state.remaining, 0), currency);
+export function nextPartAmount(state: DraftState, currency: string, locale: string) {
+  return localizedAmount(Math.max(state.remaining, 0), currency, locale);
 }
