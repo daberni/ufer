@@ -88,4 +88,6 @@ jobs:
           fi
           url="$(gh pr create --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --base "$BASE" --title "$TITLE" --body-file "$body_file" "${draft_flag[@]}" --assignee "$GITHUB_ACTOR")"
           echo "Opened $url"
+          # Codex reviews only pull requests a person opens, so request it explicitly.
+          gh pr comment "$url" --body "@codex review"
           echo "Opened pull request: $url" >> "$GITHUB_STEP_SUMMARY"
