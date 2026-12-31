@@ -154,7 +154,6 @@ function RuleFromAssignmentForm({
       <label className={ui["check-option"]}>
         <input
           type="checkbox"
-          name="apply_now"
           checked={applyToUncategorized}
           onChange={event => setApplyToUncategorized(event.target.checked)}
         />
