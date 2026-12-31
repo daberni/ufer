@@ -1,0 +1,14 @@
+{
+  "id": "16ae8ffc-dd5e-4d37-bab2-2577f518b2f5",
+  "prevId": "981b0329-dec3-4e81-95c9-efd1eaf4f1f7",
+  "version": "6",
+  "dialect": "sqlite",
+  "tables": {},
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
