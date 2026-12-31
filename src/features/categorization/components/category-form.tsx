@@ -15,7 +15,7 @@ import { FormError } from "@/components/ui/form-error";
 import { CategoryLabel } from "./category-label";
 import { CategoryColorField } from "./category-color-field";
 import { CategoryIconField } from "./category-icon-field";
-import { Dialog, useDialogChanges } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { CategoryDeleteForm, DeleteButton } from "./deletion-forms";
 import { useTranslations } from "next-intl";
 
@@ -71,7 +71,6 @@ function CategoryForm({
   onDelete: () => void;
 }) {
   const t = useTranslations("categorization.categoryForm");
-  const markChanged = useDialogChanges();
   const {
     error,
     pending,
@@ -117,7 +116,6 @@ function CategoryForm({
 
   return (
     <form
-      onInput={markChanged}
       onSubmit={event => submit(event, data => Object.fromEntries(data), onSaved)}
       className={ui["form"]}
     >

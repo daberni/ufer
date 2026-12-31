@@ -20,7 +20,6 @@ type Props = {
 
 export function AccountSettings({ onClose }: Props) {
   const t = useTranslations("account.settings");
-  const [changed, setChanged] = useState(false);
   const [mismatch, setMismatch] = useState(false);
   const { data } = authClient.useSession();
 
@@ -55,10 +54,7 @@ export function AccountSettings({ onClose }: Props) {
       currentPassword: String(fields.get("currentPassword")),
       newPassword
     }, {
-      onSuccess: () => {
-        form.reset();
-        setChanged(false);
-      }
+      onSuccess: () => form.reset()
     });
   }
 
@@ -68,19 +64,14 @@ export function AccountSettings({ onClose }: Props) {
   const sessionsError = failureOf(otherSessionsSignOut.error, t("signOutOthersFailed"));
 
   return (
-    <Dialog
-      title={t("title")}
-      closeLabel={t("close")}
-      dirty={changed}
-      onClose={onClose}
-    >
+    <Dialog title={t("title")} closeLabel={t("close")} onClose={onClose}>
       {/* The session loads when the dialog first opens; both lines keep their height so the dialog does not shift. */}
       <p className={styles["identity"]}>{data ? `${data.user.name} · ${data.user.username}` : ""}</p>
       <p className={styles["email"]}>{data?.user.email}</p>
       <ThemeChoice />
       <LanguageChoice />
       <LocaleChoice />
-      <form className={clsx(ui["form"], styles["section"])} onSubmit={changePassword} onInput={() => setChanged(true)}>
+      <form className={clsx(ui["form"], styles["section"])} onSubmit={changePassword}>
         <h3>{t("changePassword")}</h3>
         <label>
           {t("currentPassword")}

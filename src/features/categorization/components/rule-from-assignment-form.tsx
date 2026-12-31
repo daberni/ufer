@@ -7,7 +7,7 @@ import styles from "./rule-from-assignment-form.module.css";
 import { useId, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { toFailure } from "@/client/api";
-import { Dialog, useDialogChanges } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { FormError } from "@/components/ui/form-error";
 import { useDialogSubmit } from "@/components/ui/use-dialog-submit";
 import { useCreateRuleFromAssignment } from "@/features/categorization/mutations";
@@ -48,7 +48,6 @@ function RuleFromAssignmentForm({
   onCreated
 }: Props) {
   const t = useTranslations("categorization.fromAssignment");
-  const markChanged = useDialogChanges();
   const categories = useCategories();
   const {
     error,
@@ -99,7 +98,6 @@ function RuleFromAssignmentForm({
 
   return (
     <form
-      onInput={markChanged}
       onSubmit={event => {
         const previewId = preview.data?.id;
 
@@ -146,6 +144,7 @@ function RuleFromAssignmentForm({
         <label htmlFor={categoryFieldId}>{t("category")}</label>
         <CategoryPicker
           id={categoryFieldId}
+          name="category_id"
           categories={categories.data ?? []}
           value={categoryId}
           onChange={next => setCategoryId(next ?? assignedCategoryId)}
@@ -155,6 +154,7 @@ function RuleFromAssignmentForm({
       <label className={ui["check-option"]}>
         <input
           type="checkbox"
+          name="apply_now"
           checked={applyToUncategorized}
           onChange={event => setApplyToUncategorized(event.target.checked)}
         />

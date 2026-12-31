@@ -47,8 +47,18 @@ async function back() {
   await wait(1);
 }
 
+/** Types into a field the way a person does: a press on it first, then the new value. */
+function typeInto(field: HTMLInputElement, value: string) {
+  fireEvent.pointerDown(field);
+  fireEvent.change(field, {
+    target: {
+      value
+    }
+  });
+}
+
 async function renderDialogs(context: TestContext, options: {
-  dirty?: boolean
+  changed?: boolean
 } = {}) {
   modalDialogs(context);
 
@@ -73,9 +83,15 @@ async function renderDialogs(context: TestContext, options: {
 
     return createElement(Dialog, {
       title: "Edit transaction",
-      dirty: options.dirty,
       onClose: () => setOuter(false),
       children: [
+        createElement("form", {
+          key: "form"
+        }, createElement("input", {
+          name: "payee",
+          "aria-label": "Payee",
+          defaultValue: "Bakery"
+        })),
         createElement("button", {
           key: "open",
           type: "button",
@@ -96,6 +112,10 @@ async function renderDialogs(context: TestContext, options: {
   const startLength = window.history.length;
   const screen = render(createElement(Dialogs));
   const dialogTitles = () => [...document.querySelectorAll("dialog h2")].map(title => title.textContent);
+
+  if (options.changed) {
+    typeInto(screen.getByLabelText("Payee") as HTMLInputElement, "Bakery Ltd");
+  }
 
   return {
     ...screen,
@@ -157,7 +177,7 @@ test("an unchanged dialog closes without asking", async context => {
 
 test("with changed input, Back asks; keeping the input leaves the dialog open with its entry restored, discarding closes it", async context => {
   const { dialogTitles } = await renderDialogs(context, {
-    dirty: true
+    changed: true
   });
   const questions = confirmAnswers(false, true);
 
@@ -176,7 +196,7 @@ test("with changed input, the close button, Escape and an outside press ask befo
     dialogTitles,
     getByRole
   } = await renderDialogs(context, {
-    dirty: true
+    changed: true
   });
   const dialog = document.querySelector("dialog")!;
   const questions = confirmAnswers(false, false, false, true);
@@ -208,7 +228,7 @@ test("with changed input, the close button, Escape and an outside press ask befo
 
 test("a dialog the browser closes despite the prevented Escape opens again when the person keeps the input", async context => {
   const { dialogTitles } = await renderDialogs(context, {
-    dirty: true
+    changed: true
   });
   const dialog = document.querySelector("dialog")!;
 
@@ -225,42 +245,34 @@ test("a dialog the browser closes despite the prevented Escape opens again when 
   assert.deepEqual(dialogTitles(), ["Edit transaction"]);
 });
 
-test("a form inside reports changed input through useDialogChanges", async context => {
-  modalDialogs(context);
-
+test("a value changed back to its original closes without asking", async context => {
   const {
-    Dialog,
-    useDialogChanges
-  } = await import("../src/components/ui/dialog");
-  const closes: string[] = [];
-
-  function Form() {
-    const markChanged = useDialogChanges();
-
-    return createElement("form", {
-      onInput: markChanged
-    }, createElement("input", {
-      "aria-label": "Name"
-    }));
-  }
-
-  const screen = render(createElement(Dialog, {
-    title: "Add account",
-    onClose: () => {
-      closes.push("closed");
-    },
-    children: createElement(Form)
-  }));
-  const close = screen.getByRole("button", {
-    name: "Close dialog"
+    dialogTitles,
+    getByLabelText
+  } = await renderDialogs(context, {
+    changed: true
   });
 
-  confirmAnswers(false);
-  fireEvent.input(screen.getByLabelText("Name"), {
-    target: {
-      value: "Savings"
-    }
+  typeInto(getByLabelText("Payee") as HTMLInputElement, "Bakery");
+  confirmAnswers();
+  await back();
+
+  assert.deepEqual(dialogTitles(), []);
+});
+
+test("values a form fills in before the first interaction do not count as changes", async context => {
+  const {
+    dialogTitles,
+    getByLabelText
+  } = await renderDialogs(context);
+  const payee = getByLabelText("Payee") as HTMLInputElement;
+
+  payee.value = "Loaded later";
+  confirmAnswers();
+  fireEvent.keyDown(document.querySelector("dialog")!, {
+    key: "Tab"
   });
-  fireEvent.click(close);
-  assert.deepEqual(closes, []);
+  await back();
+
+  assert.deepEqual(dialogTitles(), []);
 });

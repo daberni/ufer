@@ -5,7 +5,7 @@ import { clsx } from "clsx";
 import { useTranslations } from "next-intl";
 import { useAccountKindLabel } from "./use-account-kind-label";
 import { Check } from "lucide-react";
-import { Dialog, useDialogChanges } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { FormError } from "@/components/ui/form-error";
 import { useDialogSubmit } from "@/components/ui/use-dialog-submit";
 import { useEditAccount } from "@/features/accounts/mutations";
@@ -39,7 +39,6 @@ function EditAccountForm({
   close: () => void
 }) {
   const t = useTranslations("accounts.edit");
-  const markChanged = useDialogChanges();
   const {
     error,
     pending,
@@ -50,7 +49,7 @@ function EditAccountForm({
   const typeEditable = account.provider === "manual" && account.kind !== "brokerage" && account.archived_at === null;
 
   return (
-    <form onInput={markChanged} className={ui["form"]} onSubmit={event => submit(event, data => Object.fromEntries(data))}>
+    <form className={ui["form"]} onSubmit={event => submit(event, data => Object.fromEntries(data))}>
       <label>
         {t("name")}
         <input

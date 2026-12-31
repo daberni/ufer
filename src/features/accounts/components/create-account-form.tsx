@@ -16,7 +16,7 @@ import { useDialogSubmit, type DialogFormProps } from "@/components/ui/use-dialo
 import { useCreateAccount } from "@/features/accounts/mutations";
 import { FormError } from "@/components/ui/form-error";
 import type { Failure } from "@/client/api";
-import { Dialog, useDialogChanges } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { today } from "@/lib/time";
 
 export function CreateAccountDialog({ close }: DialogFormProps) {
@@ -31,7 +31,6 @@ export function CreateAccountDialog({ close }: DialogFormProps) {
 
 function CreateAccountForm({ close }: DialogFormProps) {
   const t = useTranslations("accounts.create");
-  const markChanged = useDialogChanges();
   const [kind, setKind] = useState<StoredAccountKind | null>(null);
   const ledger = useDialogSubmit(useCreateAccount(), close);
   const brokerage = useDialogSubmit(useCreateBrokerageAccount(), close);
@@ -41,7 +40,6 @@ function CreateAccountForm({ close }: DialogFormProps) {
 
   return (
     <form
-      onInput={markChanged}
       onSubmit={event => {
         if (pending) {
           event.preventDefault();

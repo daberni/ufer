@@ -6,7 +6,7 @@ import styles from "./dialog.module.css";
 import { clsx } from "clsx";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { pushDialogEntry } from "@/client/dialog-history";
 
@@ -17,38 +17,24 @@ type Props = {
   closeLabel?: string;
   /** A wider dialog for forms that lay their fields out in columns. */
   wide?: boolean;
-  /** Whether the dialog holds changed input; dismissing it then asks before discarding. Forms inside can report it through useDialogDirty instead. */
-  dirty?: boolean;
   /** Called when the person dismisses the dialog; the opener then stops rendering it. */
   onClose: () => void;
   children: ReactNode;
 };
 
-const DirtyContext = createContext<((dirty: boolean) => void) | null>(null);
+/** The named field values of every form inside the dialog; nested dialogs render into the body and are not included. */
+function formValues(dialog: HTMLDialogElement) {
+  const values = [...dialog.querySelectorAll("form")].flatMap(form => [...new FormData(form)].map(([name, value]) => {
+    return [name, typeof value === "string" ? value : `${value.name}:${value.size}`];
+  }));
 
-/** Reports whether a form inside the enclosing dialog holds changed input, so dismissing the dialog asks before discarding it. */
-export function useDialogDirty(dirty: boolean) {
-  const report = useContext(DirtyContext);
-
-  useEffect(() => {
-    report?.(dirty);
-
-    return () => report?.(false);
-  }, [report, dirty]);
-}
-
-/** Returns an input handler for a form inside a dialog; once a field changes, dismissing the dialog asks before discarding the input. */
-export function useDialogChanges() {
-  const [changed, setChanged] = useState(false);
-
-  useDialogDirty(changed);
-
-  return () => setChanged(true);
+  return JSON.stringify(values);
 }
 
 /**
  * A modal dialog that is open while it is mounted. It opens with showModal, restores focus to the element focused before it when it unmounts and closes
- * on its close button, Escape, Back and a press that starts and ends on the backdrop; with changed input, each of these asks before discarding it. It
+ * on its close button, Escape, Back and a press that starts and ends on the backdrop. When its forms' named fields differ from their values before the
+ * first interaction, each of these asks before discarding them. It
  * renders into the document body, so a dialog opened from inside a form or another dialog does not nest its form in theirs.
  */
 export function Dialog({
@@ -56,25 +42,19 @@ export function Dialog({
   eyebrow,
   closeLabel,
   wide = false,
-  dirty = false,
   onClose,
   children
 }: Props) {
   const t = useTranslations("common");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const onCloseRef = useRef(onClose);
-  const dirtyRef = useRef(dirty);
-  const reportedDirty = useRef(false);
+  const initialValues = useRef<string | null>(null);
   const discardQuestion = useRef("");
   const pressStartedOnBackdrop = useRef(false);
   const titleId = useId();
-  const reportDirty = useRef((value: boolean) => {
-    reportedDirty.current = value;
-  }).current;
 
   useEffect(() => {
     onCloseRef.current = onClose;
-    dirtyRef.current = dirty;
     discardQuestion.current = t("discardChanges");
   });
 
@@ -127,7 +107,8 @@ export function Dialog({
 
   /** Closes the dialog unless it holds changed input the person wants to keep; returns whether it closed. */
   function dismissed() {
-    const changed = dirtyRef.current || reportedDirty.current;
+    const dialog = dialogRef.current;
+    const changed = dialog !== null && initialValues.current !== null && formValues(dialog) !== initialValues.current;
 
     if (changed && !window.confirm(discardQuestion.current)) {
       return false;
@@ -138,6 +119,12 @@ export function Dialog({
     return true;
   }
 
+  function recordInitialValues() {
+    if (initialValues.current === null && dialogRef.current) {
+      initialValues.current = formValues(dialogRef.current);
+    }
+  }
+
   return createPortal((
     <dialog
       ref={dialogRef}
@@ -145,6 +132,9 @@ export function Dialog({
       className={clsx(styles["modal"], wide && styles["wide"])}
       // React events bubble through portals; a submit inside must not reach a form around the opener.
       onSubmit={event => event.stopPropagation()}
+      // Values are recorded at the first press or key, before it changes anything, so values a form fills in after opening do not count as changes.
+      onPointerDownCapture={recordInitialValues}
+      onKeyDownCapture={recordInitialValues}
       onPointerDown={event => {
         pressStartedOnBackdrop.current = event.target === event.currentTarget;
       }}
@@ -172,9 +162,7 @@ export function Dialog({
             <X size={20} />
           </button>
         </div>
-        <DirtyContext.Provider value={reportDirty}>
-          {children}
-        </DirtyContext.Provider>
+        {children}
       </div>
     </dialog>
   ), document.body);

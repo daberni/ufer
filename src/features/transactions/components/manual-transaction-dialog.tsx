@@ -5,7 +5,7 @@ import ui from "../../../components/ui/primitives.module.css";
 import { useId, useState } from "react";
 import { clsx } from "clsx";
 import { Plus } from "lucide-react";
-import { Dialog, useDialogChanges } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { FormError } from "@/components/ui/form-error";
 import { Select } from "@/components/ui/select";
 import { useDialogSubmit } from "@/components/ui/use-dialog-submit";
@@ -46,7 +46,6 @@ function ManualTransactionForm({
   close
 }: Props) {
   const t = useTranslations("transactions");
-  const markChanged = useDialogChanges();
   const [chosenAccountId, setAccountId] = useState(accountId ?? accounts[0]?.id ?? "");
   const [type, setType] = useState<TransactionType>("expense");
   const [typeChosen, setTypeChosen] = useState(false);
@@ -89,7 +88,6 @@ function ManualTransactionForm({
 
   return (
     <form
-      onInput={markChanged}
       className={ui["form"]}
       onSubmit={event => submit(event, data => ({
         accountId: chosenAccountId,
@@ -101,7 +99,7 @@ function ManualTransactionForm({
       ) : (
         <label>
           {t("manual.account")}
-          <Select value={chosenAccountId} onChange={event => setAccountId(event.target.value)}>
+          <Select name="account_id" value={chosenAccountId} onChange={event => setAccountId(event.target.value)}>
             {accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </Select>
         </label>
@@ -120,6 +118,7 @@ function ManualTransactionForm({
         <label htmlFor={categoryFieldId}>{t("manual.category")}</label>
         <CategoryPicker
           id={categoryFieldId}
+          name="category"
           categories={categories.data ?? []}
           value={category}
           includeAutomatic
@@ -132,6 +131,7 @@ function ManualTransactionForm({
         {t("manual.type")}
         <Select
           id={typeId}
+          name="type"
           value={type}
           onChange={event => {
             const value = event.target.value;
@@ -149,7 +149,7 @@ function ManualTransactionForm({
         <>
           <label>
             {t("manual.otherAccount")}
-            <Select value={target?.id ?? ""} onChange={event => setTargetId(event.target.value)}>
+            <Select name="target_account_id" value={target?.id ?? ""} onChange={event => setTargetId(event.target.value)}>
               <option value="">{t("manual.noOtherAccount")}</option>
               {targets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
             </Select>
