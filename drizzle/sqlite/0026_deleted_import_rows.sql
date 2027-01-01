@@ -12,7 +12,11 @@ ALTER TABLE `transactions` ADD COLUMN `in_opening_balance` INTEGER NOT NULL DEFA
 -- Existing file bookings are inferred from the order bookings arrived in; only they can be deleted, so only they need it. Amounts and dates stay as they are.
 -- An import saves up to 2000 rows in several statements before it moves the opening balance, so file bookings stored within ten seconds count as one arrival.
 -- A booking excluded before the opening balance was booked did not hold it back until the next sync moved it in front of that booking.
+-- An opening balance from before the account's first sync was stated by a person or a file and not reduced by what was stored before that sync; a sync stores its start as the creation time of the bookings it inserts.
 -- One counted into the opening balance when it was older than every booking stored before it, or when it was there, not excluded, before the opening balance was booked. It must not be newer than the first balance the bank reported, and one the import itself excluded never counted.
+WITH connected AS MATERIALIZED (
+  SELECT account_id, MIN(created_at) AS at FROM transactions WHERE created_at IN (SELECT started_at FROM sync_runs) GROUP BY account_id
+)
 UPDATE `transactions` SET `in_opening_balance`=1
 WHERE provider_reference LIKE 'csv:%'
   AND (suppressed_at IS NULL OR suppressed_at<>created_at)
@@ -21,12 +25,14 @@ WHERE provider_reference LIKE 'csv:%'
   AND EXISTS (
     SELECT 1 FROM transactions o
     WHERE o.account_id=transactions.account_id AND o.type='opening_balance'
+      AND MAX(o.created_at,transactions.created_at)>=COALESCE((SELECT c.at FROM connected c WHERE c.account_id=o.account_id),'')
       AND CASE WHEN transactions.created_at<o.created_at THEN transactions.suppressed_at IS NULL OR transactions.suppressed_at>=o.created_at ELSE NOT EXISTS (
         SELECT 1 FROM transactions b
         WHERE b.account_id=transactions.account_id AND b.type<>'opening_balance' AND b.date<=transactions.date AND b.created_at<transactions.created_at
           AND NOT (b.provider_reference LIKE 'csv:%' AND (julianday(transactions.created_at)-julianday(b.created_at))*86400<10)
           AND NOT (b.suppressed_at IS NOT NULL AND b.suppressed_at<o.created_at AND b.created_at<o.created_at AND NOT EXISTS (
             SELECT 1 FROM sync_runs r WHERE r.started_at>o.created_at AND r.started_at<transactions.created_at
+              AND (r.status='SUCCESS' OR EXISTS (SELECT 1 FROM transactions t WHERE t.created_at=r.started_at AND t.account_id=o.account_id))
           ))
       ) END
   );

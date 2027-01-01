@@ -23,6 +23,7 @@ test("changeset 0026 marks the file bookings a bank-linked opening balance was r
   await client.batch([
     "INSERT INTO accounts(id,name,kind,provider) VALUES('bank','Synthetic bank','checking','enable_banking')",
     "INSERT INTO accounts(id,name,kind,provider) VALUES('second-bank','Synthetic second bank','checking','enable_banking')",
+    "INSERT INTO accounts(id,name,kind,provider) VALUES('connected','Synthetic connected','checking','enable_banking')",
     "INSERT INTO accounts(id,name,kind,provider) VALUES('manual','Synthetic cash','checking','manual')",
     "INSERT INTO balance_snapshots(id,account_id,observed_at,amount_minor,source) VALUES('first','bank','2026-09-10',100000,'sync')",
     // Imported while the account was still manual, so the opening balance was booked around it.
@@ -52,6 +53,16 @@ test("changeset 0026 marks the file bookings a bank-linked opening balance was r
     booking("absorbed-beside-excluded", "second-bank", "csv:m:8", "2026-08-15", "2026-09-11T08:00:00.000Z"),
     // The opening balance was booked in front of the visible booking, so this newer row added to the balance.
     booking("added-after-visible", "second-bank", "csv:m:11", "2026-08-25", "2026-09-11T08:00:00.400Z"),
+    "INSERT INTO sync_runs(id,started_at,status) VALUES('failed','2026-09-11T07:00:00.000Z','FAILED')",
+    // Imported with a stated start balance and connected later: that balance stayed as it was, so neither row reduced it.
+    booking("before-start-balance", "connected", "csv:m:12", "2026-08-15", "2026-09-01T08:00:00.000Z"),
+    booking("start-balance", "connected", "manual:start", "2026-08-10", "2026-09-01T08:00:01.000Z", {
+      type: "opening_balance"
+    }),
+    booking("imported-while-manual", "connected", "csv:m:13", "2026-08-05", "2026-09-02T08:00:00.000Z"),
+    booking("first-synced", "connected", "bank:4", "2026-09-10", "2026-09-10T08:00:00.000Z"),
+    "INSERT INTO sync_runs(id,started_at,status) VALUES('first','2026-09-10T08:00:00.000Z','SUCCESS')",
+    booking("absorbed-after-connection", "connected", "csv:m:14", "2026-08-01", "2026-09-13T08:00:00.000Z"),
     "INSERT INTO sync_runs(id,started_at,status) VALUES('next','2026-09-12T08:00:00.000Z','SUCCESS')",
     booking("added-after-sync", "second-bank", "csv:m:9", "2026-08-10", "2026-09-13T08:00:00.000Z"),
     booking("manual-opening", "manual", "manual:cash", "2026-09-01", "2026-09-01T08:00:00.000Z", {
@@ -68,5 +79,5 @@ test("changeset 0026 marks the file bookings a bank-linked opening balance was r
   assert.deepEqual((await client.execute(query)).rows, before);
   const marked = await client.execute("SELECT id FROM transactions WHERE in_opening_balance=1 ORDER BY id");
 
-  assert.deepEqual(marked.rows.map(row => row.id), ["absorbed", "absorbed-beside-excluded", "absorbed-next-statement", "before-connection", "visible-earlier"]);
+  assert.deepEqual(marked.rows.map(row => row.id), ["absorbed", "absorbed-after-connection", "absorbed-beside-excluded", "absorbed-next-statement", "before-connection", "visible-earlier"]);
 });
