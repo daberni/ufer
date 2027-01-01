@@ -882,8 +882,11 @@ test("an imported booking on an archived account links only with an existing boo
   });
 });
 
-test("a synced booking offers excluding but no deletion, since the bank would deliver it again", async context => {
-  const { screen } = await renderDialog(context, outgoing);
+test("a file booking on a bank-linked account offers excluding but no deletion", async context => {
+  const { screen } = await renderDialog(context, {
+    ...outgoing,
+    source: "file"
+  });
 
   assert.ok(screen.getByRole("button", {
     name: "Exclude transaction"
@@ -893,14 +896,15 @@ test("a synced booking offers excluding but no deletion, since the bank would de
   }), null);
 });
 
-test("a booking from a file can be deleted after a confirmation that names the later imports", async context => {
+test("a booking from a file on a manual account can be deleted after a confirmation that names the later imports", async context => {
   const {
     requests,
     closed,
     screen
   } = await renderDialog(context, {
     ...outgoing,
-    source: "file"
+    source: "file",
+    manual_account: true
   });
 
   act(() => {

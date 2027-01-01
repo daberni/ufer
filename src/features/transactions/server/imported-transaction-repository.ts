@@ -4,9 +4,9 @@ import { deletedImportRows, transactions } from "@/server/database/schema";
 import { fileReferencePrefix, mappedReferencePrefix } from "@/lib/booking-references";
 import { contentReference } from "@/lib/import-reference";
 import { refusable } from "./manual-transaction-repository";
-import { returnToBankOpeningBalance } from "./opening-balance-repository";
 import { dissolveLink } from "./transfer-link-repository";
-import { findSubject, touchesArchivedAccount, type Subject } from "./transfer-subjects";
+import { createdCounterpart } from "./transfer-rules";
+import { findCounterpart, findSubject, touchesArchivedAccount, type Subject } from "./transfer-subjects";
 
 /**
  * The reference an import derives for the booking's row. The retired fixed-column import's own references never recur, so its bookings are recognized by content.
@@ -37,8 +37,19 @@ async function isReferenceTaken(tx: DatabaseTransaction, accountId: string, refe
   return Boolean(deleted ?? booked);
 }
 
+/** Whether deleting removes only file bookings on manual accounts: a bank would deliver its own again, and a bank-linked account's opening balance follows the bookings stored there, also a counterpart Ufer created before the account was connected. */
+async function isDeletable(tx: DatabaseTransaction, subject: Subject) {
+  if (subject.account_provider !== "manual" || !subject.provider_reference.startsWith(fileReferencePrefix)) {
+    return false;
+  }
+
+  const counterpart = await findCounterpart(tx, subject);
+
+  return !counterpart || counterpart.account_provider === "manual" || !createdCounterpart(counterpart);
+}
+
 /**
- * Deletes a booking imported from a file with its split and remembers its row, so later imports skip it. A bank would deliver its booking again, so a synced one can only be excluded.
+ * Deletes a booking a file import saved on a manual account with its split and remembers its row, so later imports skip it. Any other imported booking can only be excluded.
  * A counterpart Ufer created for it goes with it; any other linked booking stays as a transfer without a counterpart. The cash side of a trade belongs to the trade.
  */
 export async function deleteImportedTransaction(id: string) {
@@ -53,7 +64,7 @@ export async function deleteImportedTransaction(id: string) {
       return "archived_account";
     }
 
-    if (!subject.provider_reference.startsWith(fileReferencePrefix)) {
+    if (!await isDeletable(tx, subject)) {
       return "not_deletable";
     }
 
@@ -69,7 +80,6 @@ export async function deleteImportedTransaction(id: string) {
       account_id: subject.account_id,
       reference: await rowReference(tx, subject)
     }).onConflictDoNothing();
-    await returnToBankOpeningBalance(tx, subject.account_id, eq(transactions.id, id));
     await tx.delete(transactions).where(eq(transactions.id, id));
 
     return "saved";

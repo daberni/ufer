@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { clsx } from "clsx";
 import { Temporal } from "temporal-polyfill";
-import { ArrowRight, Check, Pencil, Trash2, Unlink } from "lucide-react";
+import { ArrowRight, Check, Link2, Pencil, Trash2, Unlink } from "lucide-react";
 import { FormError } from "@/components/ui/form-error";
 import { useDialogSubmit } from "@/components/ui/use-dialog-submit";
 import { toFailure } from "@/client/api";
@@ -20,19 +20,12 @@ import { today } from "@/lib/time";
 import type { Transaction, BookingTrade } from "@/features/transactions/types";
 import { useCorrectTrade, useDeleteTrade } from "../mutations";
 import { amountMinor } from "../holdings";
-import { parseMicros } from "../quantities";
+import { parseMicros, quantityText } from "../quantities";
 import { cashPreview } from "./trade-dialog";
 import { formatPrice, formatQuantity } from "./holding-format";
+import { LinkSettlement, UnlinkSettlement } from "./trade-settlement";
 
-type Step = "view" | "edit" | "remove";
-
-/** A micro-unit value as exact decimal text for editing, without floating-point division. */
-function microsText(micros: number) {
-  const whole = Math.trunc(micros / 1_000_000);
-  const fraction = String(micros % 1_000_000).padStart(6, "0").replace(/0+$/, "");
-
-  return fraction ? `${whole}.${fraction}` : String(whole);
-}
+type Step = "view" | "edit" | "link" | "unlink" | "remove";
 
 /** Holds a trade dialog's content, so the booking's facts and the trade's line up in one label column. */
 export function TradeDialogBody({ children }: {
@@ -69,6 +62,21 @@ export function BookingTradePanel({
     );
   }
 
+  if (step === "link") {
+    return (
+      <LinkSettlement
+        transaction={transaction}
+        trade={trade}
+        close={close}
+        cancel={() => setStep("view")}
+      />
+    );
+  }
+
+  if (step === "unlink") {
+    return <UnlinkSettlement trade={trade} close={close} cancel={() => setStep("view")} />;
+  }
+
   if (step === "remove") {
     return (
       <RemoveTrade
@@ -84,8 +92,7 @@ export function BookingTradePanel({
       transaction={transaction}
       trade={trade}
       showDepot={trade.account_id !== depotId}
-      edit={() => setStep("edit")}
-      remove={() => setStep("remove")}
+      go={setStep}
     />
   );
 }
@@ -94,20 +101,20 @@ function TradeSummary({
   transaction,
   trade,
   showDepot,
-  edit,
-  remove
+  go
 }: {
   transaction: Transaction;
   trade: BookingTrade;
   showDepot: boolean;
-  edit: () => void;
-  remove: () => void;
+  go: (step: Step) => void;
 }) {
   const t = useTranslations("securities.bookingTrade");
   const locale = useLocale();
   const accountHref = useAccountHref();
   const frozen = transaction.account_archived || trade.account_archived;
   const currency = transaction.currency;
+  // On a manual account the trade can carry its own cash entry, so unlinking keeps it; a bank-linked account always needs its bank booking.
+  const removal = !trade.entry_owned && transaction.manual_account ? "unlink" : "remove";
 
   return (
     <div className={ui["form"]}>
@@ -156,11 +163,17 @@ function TradeSummary({
       </section>
       {frozen ? <p className={ui["form-hint"]}>{t("archived")}</p> : (
         <div className={ui["form-actions"]}>
-          <button type="button" className={ui["danger-button"]} onClick={remove}>
+          <button type="button" className={ui["danger-button"]} onClick={() => go(removal)}>
             {trade.entry_owned ? <Trash2 size={15} aria-hidden="true" /> : <Unlink size={15} aria-hidden="true" />}
-            {trade.entry_owned ? t("delete") : t("unlink")}
+            {trade.entry_owned ? t("delete") : t(removal === "unlink" ? "unlinkBooking" : "unlink")}
           </button>
-          <button type="button" className={clsx(ui["button"], ui["primary"])} onClick={edit}>
+          {trade.entry_owned && (
+            <button type="button" className={ui["button"]} onClick={() => go("link")}>
+              <Link2 size={15} aria-hidden="true" />
+              {t("link")}
+            </button>
+          )}
+          <button type="button" className={clsx(ui["button"], ui["primary"])} onClick={() => go("edit")}>
             <Pencil size={15} aria-hidden="true" />
             {t("edit")}
           </button>
@@ -184,8 +197,8 @@ function TradeCorrectionForm({
   const t = useTranslations("securities.bookingTrade");
   const locale = useLocale();
   const currency = transaction.currency;
-  const [quantity, setQuantity] = useState(microsText(trade.quantity_micros));
-  const [price, setPrice] = useState(microsText(trade.price_micros));
+  const [quantity, setQuantity] = useState(quantityText(trade.quantity_micros));
+  const [price, setPrice] = useState(quantityText(trade.price_micros));
   const [ownFee, setFee] = useState(trade.fee_minor ? decimalAmount(trade.fee_minor, currency) : "");
   const [tax, setTax] = useState(trade.tax_minor ? decimalAmount(trade.tax_minor, currency) : "");
   const {
@@ -194,7 +207,7 @@ function TradeCorrectionForm({
     submit
   } = useDialogSubmit(useCorrectTrade(), close);
   // A recorded gross can differ from shares × price through broker rounding; it is kept until shares or price change.
-  const keepGross = quantity === microsText(trade.quantity_micros) && price === microsText(trade.price_micros);
+  const keepGross = quantity === quantityText(trade.quantity_micros) && price === quantityText(trade.price_micros);
   const gross = keepGross ? decimalAmount(trade.gross_minor, currency) : undefined;
   // A trade on an imported booking must keep matching it, so its fees are what remains of the booking amount; a trade's own cash entry follows the correction.
   const imported = !trade.entry_owned;

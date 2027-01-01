@@ -2,7 +2,6 @@ import { Temporal } from "temporal-polyfill";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { database } from "@/server/database/connection";
 import { accounts, balanceSnapshots, requisitions, transactions } from "@/server/database/schema";
-import { comparableBankBalanceTypes } from "@/lib/bank-balance-types";
 import { HttpError } from "@/lib/errors";
 import { productTimeZone, today } from "@/lib/time";
 import { dailyBalances } from "@/features/accounts/daily-balances";
@@ -14,6 +13,9 @@ import { readHoldingInputs } from "@/features/securities/server/valuation-reposi
 
 // Every account's balance is the sum of its visible transactions, dated with its newest one.
 const balance = sql<number | null>`(SELECT SUM(${transactions.amount_minor}) FROM ${transactions} WHERE ${transactions.account_id}=${accounts.id} AND ${transactions.suppressed_at} IS NULL)`;
+
+/** Balance types that report booked money; available balances include credit lines and pending items, so they are never compared with bookings. */
+export const comparableBankBalanceTypes = ["CLBD", "ITBD", "PRCD"];
 
 // The newest balance the bank reported to a still bank-linked account, kept for comparison with the calculated balance.
 const latestReport = sql`(SELECT s.id FROM ${balanceSnapshots} s WHERE s.account_id=${accounts.id} AND ${accounts.provider}<>'manual' AND s.source='sync' ORDER BY s.observed_at DESC LIMIT 1)`;

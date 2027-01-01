@@ -76,7 +76,8 @@
   },
   "actions": {
     "addTrade": "Trade hinzufügen",
-    "addTransaction": "Buchung hinzufügen"
+    "addTransaction": "Buchung hinzufügen",
+    "importFile": "Datei importieren"
   },
   "source": {
     "bank": "Bank",
@@ -140,6 +141,7 @@
   "menu": {
     "label": "Aktionen für {name}",
     "addTransaction": "Buchung hinzufügen",
+    "importFile": "Datei importieren",
     "edit": "Konto bearbeiten",
     "reconnect": "Erneut verbinden",
     "manageConnections": "Bankverbindungen verwalten",

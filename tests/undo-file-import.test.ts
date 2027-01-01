@@ -5,6 +5,7 @@ import * as schema from "../src/server/database/schema";
 import type { Database } from "../src/server/database/connection";
 import { importMappedRows } from "../src/features/imports/server/mapped-import-service";
 import { readFileImports, undoFileImport } from "../src/features/imports/server/import-undo-service";
+import { linkTradeSettlement } from "../src/features/securities/server/trade-settlement-service";
 import { removeTransaction, updateTransactionDetails } from "../src/features/transactions/server/transaction-service";
 import { createRule } from "../src/features/transactions/server/rule-application-service";
 import { listAccounts } from "../src/features/accounts/server/account-queries";
@@ -115,9 +116,6 @@ test("bookings a person linked or split, a trade's cash side and archived accoun
   }, {
     source: "archived",
     account_id: archived
-  }, {
-    source: "bank",
-    account_id: "checking"
   }], [
     importRow(2, "2026-09-11", "-70.00", "Linked"),
     importRow(3, "2026-09-12", "-30.00", "Split", {
@@ -133,21 +131,21 @@ test("bookings a person linked or split, a trade's cash side and archived accoun
     importRow(5, "2026-09-13", "-6.00", "Archived", {
       source: "archived"
     }),
-    importRow(6, "2026-09-10", "-1000.00", "Order Synthetic World ETF", {
-      source: "bank"
-    })
+    importRow(6, "2026-09-10", "-1000.00", "Order Synthetic World ETF")
   ]);
-  const order = await bookingOf(db, "checking", "Order Synthetic World ETF");
-
-  await trade(await depot(), {
+  const { id: tradeId } = await trade(await depot(), {
     security_id: await security(),
     date: "2026-09-10",
     side: "buy",
     quantity: "10",
     price: "100.00",
     settlement: {
-      transaction_id: order.id
+      account_id: account
     }
+  });
+
+  await linkTradeSettlement(tradeId, {
+    transaction_id: (await bookingOf(db, account, "Order Synthetic World ETF")).id
   });
   await updateTransactionDetails((await bookingOf(db, account, "Linked")).id, {
     type: "transfer",
@@ -187,8 +185,7 @@ test("bookings a person linked or split, a trade's cash side and archived accoun
     removed: 1,
     kept
   });
-  assert.deepEqual(await payees(db, account), ["Linked", "Split"]);
-  assert.deepEqual(await payees(db, "checking"), ["Order Synthetic World ETF"]);
+  assert.deepEqual(await payees(db, account), ["Linked", "Order Synthetic World ETF", "Split"]);
   assert.equal(await balanceOf(other), otherBalance);
 
   // The record stays with the bookings that were kept, so it can be undone once they are released.
@@ -231,27 +228,57 @@ test("automatic links are released: the other side returns to its own type and a
   assert.equal(await balanceOf(cash), cashBalance);
 });
 
-test("undoing on a bank-linked account restores the opening balance and keeps bookings the bank took over", async context => {
+test("bookings on bank-linked accounts are kept with unchanged balances, also a counterpart a rule created there, and so is one a sync took over", async context => {
   const db = await isolatedDatabase(context);
+  const account = await settlementAccount();
+  const connected = await settlementAccount();
 
   await syncBooking(db, "bank-1", "2026-09-10", -20_00);
-  const balance = await balanceOf("checking") ?? 0;
-
-  await importInto("checking", [importRow(2, "2026-08-01", "-300.00", "Old rent"), importRow(3, "2026-08-15", "50.00", "Old refund"), importRow(4, "2026-09-12", "-7.00", "Later kiosk"), importRow(5, "2026-09-13", "-9.00", "Taken over")]);
+  await createRule({
+    name: "Withdrawals",
+    pattern: "CASH WITHDRAWAL",
+    mode: "keyword",
+    category_id: "groceries",
+    transaction_type: "transfer",
+    transfer_account_id: connected
+  });
+  await importInto([{
+    source: "",
+    account_id: account
+  }, {
+    source: "bank",
+    account_id: "checking"
+  }], [
+    importRow(2, "2026-08-01", "-300.00", "Old rent", {
+      source: "bank"
+    }),
+    importRow(3, "2026-09-12", "-7.00", "Later kiosk", {
+      source: "bank"
+    }),
+    importRow(4, "2026-09-12", "-50.00", "Cash withdrawal"),
+    importRow(5, "2026-09-13", "-9.00", "Taken over"),
+    importRow(6, "2026-09-14", "-4.00", "Synthetic Cafe")
+  ]);
+  await db.update(schema.accounts).set({
+    provider: "enable_banking"
+  }).where(eq(schema.accounts.id, connected));
+  // Removing the connection leaves a manual account whose bookings keep the bank's references.
   await db.update(schema.transactions).set({
     provider_reference: "bank:taken-over"
   }).where(eq(schema.transactions.counterparty, "Taken over"));
 
+  const balances = [await balanceOf("checking"), await balanceOf(connected)];
+  const balance = await balanceOf(account) ?? 0;
+
   assert.deepEqual(await undoFileImport(firstImport), {
-    removed: 3,
+    removed: 1,
     kept: {
-      bank: 1
+      bank: 4
     }
   });
-  assert.equal(await balanceOf("checking"), balance - 9_00);
-  const opening = await db.select().from(schema.transactions).where(eq(schema.transactions.type, "opening_balance")).get();
-
-  assert.equal(opening?.date, "2026-09-09");
+  assert.deepEqual([await balanceOf("checking"), await balanceOf(connected)], balances);
+  assert.equal(await balanceOf(account), balance + 4_00);
+  assert.deepEqual(await payees(db, account), ["Cash withdrawal", "Taken over"]);
 });
 
 test("undoing an import that created its account leaves the account empty, and importing the file again books its opening balance again", async context => {

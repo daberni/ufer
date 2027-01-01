@@ -3,7 +3,6 @@ import { database, type Database, type DatabaseTransaction } from "@/server/data
 import { withTransaction } from "@/server/database/transaction";
 import { fileImports, transactions } from "@/server/database/schema";
 import { createdCounterpartPrefix } from "@/lib/booking-references";
-import { returnToBankOpeningBalance } from "@/features/transactions/server/opening-balance-repository";
 import type { FileImport, KeptReason, UndoneImport } from "../undo-results";
 import { importedBookings, keptReason, undoable } from "./import-undo-rules";
 
@@ -62,15 +61,6 @@ export async function undoImport(importId: string): Promise<UndoneImport | null>
     const leaving = undoable(importId);
 
     await releaseCounterparts(tx, importId);
-
-    const affected = await tx.selectDistinct({
-      id: transactions.account_id
-    }).from(transactions).where(leaving);
-
-    for (const account of affected) {
-      await returnToBankOpeningBalance(tx, account.id, leaving);
-    }
-
     await tx.delete(transactions).where(leaving);
 
     if (Object.keys(before.kept).length === 0) {

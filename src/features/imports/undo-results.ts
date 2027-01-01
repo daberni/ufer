@@ -1,4 +1,4 @@
-/** Why undoing an import keeps a booking it created: a person linked or split it, a trade uses it, a bank connection took it over, or its account or linked account is archived. */
+/** Why undoing an import keeps a booking it created: a person linked or split it, a trade uses it, it belongs to a bank connection, or its account or linked account is archived. */
 export const keptReasons = ["linked", "split", "trade", "bank", "archived"] as const;
 
 export type KeptReason = typeof keptReasons[number];

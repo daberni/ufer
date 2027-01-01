@@ -22,6 +22,7 @@ import { useDeleteTransaction, useHideTransaction, useSaveTransaction, type Entr
 import { useTransferOptions } from "@/features/transactions/queries";
 import { useTransactionCategory } from "@/features/transactions/use-transaction-category";
 import { bookkeepingFrozen, type Transaction, type TransferBooking, type TransferOptions } from "@/features/transactions/types";
+import { BookingChoice } from "./booking-choice";
 import { EntryFields } from "./entry-fields";
 import { suggestedType } from "@/features/transactions/suggested-type";
 import { draftEdits, draftState, initialDraft } from "@/features/transactions/split-draft";
@@ -130,7 +131,7 @@ function transferEdit(target: Target): TransactionEdit["transfer"] {
 type Step = "edit" | "delete" | "hide" | "trade";
 
 /**
- * Edits a transaction's type, category and, for a transfer, where it goes. A transaction entered in Ufer also edits its date, amount, payee and description and can be deleted; an imported one overrides its payee and description and can be hidden, and deleted when it came from a file. One Save stores everything.
+ * Edits a transaction's type, category and, for a transfer, where it goes. A transaction entered in Ufer also edits its date, amount, payee and description and can be deleted; an imported one overrides its payee and description and can be hidden, and deleted when it came from a file into a manual account. One Save stores everything.
  */
 export function TransactionEditDialog({
   transaction,
@@ -141,8 +142,8 @@ export function TransactionEditDialog({
   const [step, setStep] = useState<Step>("edit");
   // The dashboard always holds the account list, so the dialog reads it without starting a request of its own.
   const brokerageAccounts = activeAccounts(useQueryClient().getQueryData<Account[]>(queryKeys.accounts()) ?? []).filter(account => account.kind === "brokerage" && account.currency === transaction.currency);
-  // An imported income or expense can be the cash side of a buy or sale on a brokerage account in its currency.
-  const tradeable = !transaction.entered && !transaction.manual_account && !transaction.hidden && !transaction.account_archived && transaction.split === null && (transaction.type === "income" || transaction.type === "expense") && brokerageAccounts.length > 0;
+  // An income or expense can be the cash side of a buy or sale on a brokerage account in its currency.
+  const tradeable = !transaction.hidden && !transaction.account_archived && transaction.split === null && (transaction.type === "income" || transaction.type === "expense") && brokerageAccounts.length > 0;
 
   // The cash side of a security trade is changed through its trade (ADR 012), so its dialog shows the trade instead of the booking form.
   if (transaction.trade) {
@@ -483,7 +484,7 @@ function TransactionEditForm({
 }: Props & {
   onDelete: () => void;
   onHide: () => void;
-  /** Records the booking as the cash side of a trade; offered for imported income and expenses while a brokerage account in its currency exists. */
+  /** Records the booking as the cash side of a trade; offered for income and expenses while a brokerage account in its currency exists. */
   onTrade?: () => void;
 }) {
   const t = useTranslations("transactions");
@@ -526,8 +527,8 @@ function TransactionEditForm({
   const editsEntry = transaction.entered && !frozen;
   // On an archived account only a bank booking without a link can be hidden: a manual account's balance sums its shown bookings, and hiding ends a link.
   const hideable = imported && !frozen;
-  // A bank would deliver a deleted booking again, so a synced one can only be excluded; imports remember deleted rows.
-  const deletable = editsEntry || (hideable && transaction.source === "file");
+  // Imports remember deleted rows; on a bank-linked account bookings can only be excluded, since its balance follows the bank.
+  const deletable = editsEntry || (hideable && transaction.manual_account && transaction.source === "file");
   const options = useTransferOptions(transaction.id, linkable);
   const target = chosenTarget ?? storedTarget(transaction, options.data);
   // A split booking stays income or expense, since only those count by category; the stored type stays listed.
@@ -1015,24 +1016,6 @@ function shownAccount(target: Target, stored: Target, accounts: TransferOptions[
   }
 
   return accounts[0]?.id ?? "";
-}
-
-function BookingChoice({ booking }: {
-  booking: TransferBooking
-}) {
-  const locale = useLocale();
-  const date = describeDate(Temporal.PlainDate.from(booking.date), locale).label;
-  const details = [date, booking.counterparty, booking.description].filter(Boolean).join(" · ");
-
-  return (
-    <span className={styles["choice-body"]}>
-      <span className={styles["choice-head"]}>
-        <span className={styles["choice-title"]}>{booking.account_name}</span>
-        <span className={styles["choice-amount"]}>{signedMoney(booking.amount_minor, booking.currency, locale)}</span>
-      </span>
-      <span className={styles["choice-text"]}>{details}</span>
-    </span>
-  );
 }
 
 /** One stacked radio group: matching bookings on other accounts, a counterpart on each manual account, or no counterpart. */

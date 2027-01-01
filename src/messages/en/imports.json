@@ -62,14 +62,14 @@
   },
   "history": {
     "heading": "Earlier imports",
-    "hint": "Undoing an import deletes the transactions it created. Transactions you linked or split since stay.",
+    "hint": "Undoing an import deletes the transactions it created. Transactions on bank-linked accounts and ones you linked or split since stay.",
     "removable": "{count, plural, =0 {No transactions to delete.} one {# transaction can be deleted.} other {# transactions can be deleted.}}",
     "kept": "Kept: {reasons}.",
     "reasons": {
       "linked": "{count, number} linked",
       "split": "{count, number} split",
       "trade": "{count, number} part of a trade",
-      "bank": "{count, number} taken over by the bank connection",
+      "bank": "{count, number} with a bank connection",
       "archived": "{count, number} on archived accounts"
     },
     "undo": "Undo",

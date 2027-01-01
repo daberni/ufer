@@ -145,8 +145,6 @@ export const transactions = sqliteTable("transactions", {
   description_override: text("description_override"),
   // Hidden imported booking: kept so a later sync or import finds and leaves it, excluded from balances, reports and pairing.
   suppressed_at: text("suppressed_at"),
-  // Whether a bank-linked account's opening balance was reduced by this booking, which kept the balance when the booking arrived; deleting it returns the amount.
-  in_opening_balance: integer("in_opening_balance").notNull().default(0),
   // The file import that created the booking, including a new account's opening balance; null for every other source and for bookings imported before it was recorded.
   import_id: text("import_id").references(() => fileImports.id, {
     onDelete: "set null"
@@ -161,7 +159,6 @@ export const transactions = sqliteTable("transactions", {
   check("transactions_category_source", sql`${table.category_source} IN ('rule','manual')`),
   check("transactions_type", sql`${table.type} IN ('income','expense','transfer','opening_balance','adjustment','buy','sell')`),
   check("transactions_transfer_detected", sql`${table.transfer_detected} IN (0,1)`),
-  check("transactions_in_opening_balance", sql`${table.in_opening_balance} IN (0,1)`),
   check("transactions_type_source", sql`${table.type_source} IN ('auto','manual')`),
   check("transactions_transfer_source", sql`${table.transfer_source} IN ('auto','manual')`),
   check("transactions_transfer_type", sql`${table.transfer_id} IS NULL OR ${table.type}='transfer'`)

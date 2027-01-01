@@ -22,7 +22,7 @@ export const brokerageAccountInput = z.object({
 
 const amount = z.string().max(30);
 
-/** The cash side is entered on a manual settlement account or is an existing bank booking. */
+/** The cash side is entered on a manual settlement account or is an existing booking. */
 const settlement = z.union([z.object({
   account_id: z.string().min(1)
 }).strict(), z.object({
@@ -52,6 +52,10 @@ export const settlementCandidatesQuery = z.object({
   amount_minor: z.coerce.number().int().refine(value => value !== 0)
 });
 
+/** The existing booking that replaces a trade's own cash entry. */
+export const settlementLinkInput = z.object({
+  transaction_id: z.string().min(1)
+}).strict();
 
 /** A correction of a recorded trade; its security, side and cash side stay. */
 export const tradeCorrectionInput = z.object({

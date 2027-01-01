@@ -171,7 +171,16 @@
     "deleteWithBooking": "Trade und Buchung löschen",
     "unlinkKeepBooking": "Trade lösen, Buchung behalten",
     "isin": "ISIN",
-    "correctTitle": "Trade korrigieren"
+    "correctTitle": "Trade korrigieren",
+    "link": "Buchung verknüpfen",
+    "linkTitle": "Geldbuchung verknüpfen",
+    "linkHint": "Buchungen mit demselben Betrag innerhalb von zwei Wochen. Die gewählte ersetzt die für den Trade angelegte Buchung.",
+    "loadingBookings": "Buchungen werden geladen …",
+    "noBookings": "Keine Buchung hat innerhalb von zwei Wochen um den Handelstag diesen Betrag.",
+    "excludedBooking": "Ausgeschlossen; durch das Verknüpfen zählt sie wieder.",
+    "unlinkBooking": "Buchung lösen",
+    "unlinkBookingQuestion": "Geldbuchung lösen?",
+    "entryRestored": "Der Trade bleibt und erhält wieder eine eigene Geldbuchung auf demselben Konto, das dann beide zeigt."
   },
   "transfer": {
     "eyebrow": "Übertrag",

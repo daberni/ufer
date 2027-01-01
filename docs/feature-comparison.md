@@ -119,7 +119,7 @@ An item is checked only when its acceptance criterion is met and evidence is rec
 - [x] **E-02 · File imports**
   - [x] CSV with preview, column mapping and saved templates; Buxfer detection with splits; OFX, QIF and CAMT.053 ([#313](https://github.com/daberni/ufer/issues/313))
   - [x] Duplicate handling: content matching across files, reimports update matched bookings and ask about possible duplicates, excluded duplicates stay excluded ([#284](https://github.com/daberni/ufer/issues/284), [#228](https://github.com/daberni/ufer/issues/228))
-  - [x] Imported bookings can be deleted, and later imports skip their rows ([#507](https://github.com/daberni/ufer/issues/507))
+  - [x] Imported bookings on manual accounts can be deleted, and later imports skip their rows ([#507](https://github.com/daberni/ufer/issues/507))
   - [x] Balances derive from transactions; the fixed-schema balance import is retired ([#282](https://github.com/daberni/ufer/issues/282))
 - [x] **E-03 · Backup and restore**
   - [x] Offline backup verification and synthetic restore rehearsal
@@ -255,7 +255,7 @@ An item is checked only when its acceptance criterion is met and evidence is rec
 67. <a id="fn-67"></a>[Buxfer investments](https://www.buxfer.com/features/investments/)
 68. <a id="fn-68"></a>[Firefly III discussion](https://github.com/orgs/firefly-iii/discussions/10190): no dedicated securities tracking.
 69. <a id="fn-69"></a>[Sure investment accounts](https://docs.sure.am/guides/key-concepts/investment-accounts)
-70. <a id="fn-70"></a>Brokerage accounts with securities identified by ISIN, buys and sells linked to their settlement booking, transfers between brokerage accounts at original cost, daily prices from EODHD on a chosen listing, and time-weighted performance ([#266](https://github.com/daberni/ufer/issues/266), [#362](https://github.com/daberni/ufer/issues/362), [#384](https://github.com/daberni/ufer/issues/384)).
+70. <a id="fn-70"></a>Brokerage accounts with securities identified by ISIN, buys and sells linked to their settlement booking automatically or by hand ([#506](https://github.com/daberni/ufer/issues/506)), transfers between brokerage accounts at original cost, daily prices from EODHD on a chosen listing, and time-weighted performance ([#266](https://github.com/daberni/ufer/issues/266), [#362](https://github.com/daberni/ufer/issues/362), [#384](https://github.com/daberni/ufer/issues/384)).
 71. <a id="fn-71"></a>[Actual 26.11.0 source tree](https://github.com/actualbudget/actual/tree/v26.11.0) has no Buxfer importer or securities model; [investment accounts](https://github.com/actualbudget/actual/blob/v26.11.0/packages/docs/docs/accounts/index.md) track balances only.
 72. <a id="fn-72"></a>Checked in browser emulation; physical phones not yet tested.
 73. <a id="fn-73"></a>[Actual 26.11.0 release](https://actualbudget.org/blog/release-26.11.0/); physical phones not tested.
