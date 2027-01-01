@@ -1,0 +1,23 @@
+/* The border and left inset match an inline category select, so the icon and text line up with the category chips of other rows. */
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding-left: var(--space-3);
+  border: 1px solid transparent;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--muted);
+}
+.icon {
+  width: 1.2em;
+  height: 1.2em;
+  flex-shrink: 0;
+}
+@media (--mobile) {
+  .label {
+    min-height: 44px;
+    font-size: var(--text-md);
+  }
+}
