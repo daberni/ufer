@@ -46,9 +46,7 @@ export function FileImportPage() {
         <section className={clsx(ui["panel"], styles["done"])} aria-labelledby="import-done">
           <CircleCheck size={32} aria-hidden="true" />
           <h2 id="import-done">
-            {draft.imported.newRows === 0 && draft.imported.newAccounts.length > 0 ? t("accountsCreated", {
-              count: draft.imported.newAccounts.length
-            }) : t("imported", {
+            {t("imported", {
               count: draft.imported.newRows
             })}
           </h2>

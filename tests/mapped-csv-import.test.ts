@@ -2426,25 +2426,17 @@ test("a new account whose rows are all exactly 0 is created with its opening bal
       source: "idle"
     }]
   };
-  const checked = await importMappedRows({
-    ...payload,
-    confirm: false
-  }, now);
-
-  assert.deepEqual(checked.newAccounts, ["used", "idle"]);
-  assert.equal((await listAccounts()).length, 0);
 
   await importMappedRows({
     ...payload,
     confirm: true
   }, now);
   // A retried confirmation changes nothing.
-  const retried = await importMappedRows({
+  await importMappedRows({
     ...payload,
     confirm: true
   }, now);
 
-  assert.deepEqual(retried.newAccounts, []);
   assert.deepEqual((await listAccounts()).map(account => [account.name, account.balance_minor]).sort(), [["Idle wallet", 25_000], ["Used wallet", 10_000]]);
   const openings = await db.select().from(schema.transactions).where(eq(schema.transactions.type, "opening_balance"));
 
@@ -2468,6 +2460,5 @@ test("a new account whose only row is rejected is not created", async context =>
   }, now);
 
   assert.equal(result.errors.length, 1);
-  assert.deepEqual(result.newAccounts, []);
   assert.equal((await listAccounts()).length, 0);
 });

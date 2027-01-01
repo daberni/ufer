@@ -47,18 +47,12 @@ export function ImportSummaryBar({
     [t("undecided"), totals ? undecided : null, "warning"],
     [t("errors"), errors, "danger"]
   ];
-  const newAccounts = summary?.newAccounts.length ?? 0;
-  const savesRows = (newRows ?? 0) + updates + undecided > 0;
-  const rowsLabel = updates > 0 ? t("importAndUpdate", {
+  const importLabel = updates > 0 ? t("importAndUpdate", {
     count: newRows ?? 0,
     updates
   }) : t("import", {
     count: newRows ?? 0
   });
-  // A file of only zero-amount rows still creates its new accounts with their opening balances.
-  const importLabel = !savesRows && newAccounts > 0 ? t("createAccounts", {
-    count: newAccounts
-  }) : rowsLabel;
 
   return (
     <section className={clsx(ui["panel"], styles["bar"])} aria-labelledby="import-summary">
@@ -110,7 +104,7 @@ export function ImportSummaryBar({
           <button
             type="button"
             className={clsx(ui["button"], ui["primary"], styles["primary"])}
-            disabled={pending || (!savesRows && newAccounts === 0)}
+            disabled={pending || (newRows ?? 0) + updates + undecided === 0}
             onClick={() => draft.run(true)}
           >
             {pending ? t("importing") : importLabel}

@@ -20,7 +20,6 @@
   },
   "page": {
     "imported": "{count, plural, one {# transaction imported} other {# transactions imported}}",
-    "accountsCreated": "{count, plural, one {Account created} other {# accounts created}}",
     "updated": "{count, plural, one {# existing booking updated from the file.} other {# existing bookings updated from the file.}}",
     "undecided": "{count, plural, one {# possible duplicate was left out} other {# possible duplicates were left out}} because the booking chosen for the update changed or was taken by another row.",
     "importedHint": "Rules categorized the rows without a chosen category. Importing the same file again updates the bookings it already holds from the file.",
@@ -174,7 +173,6 @@
     "importing": "Importing …",
     "import": "Import {count, number}",
     "importAndUpdate": "Import {count, number}, update {updates, number}",
-    "createAccounts": "{count, plural, one {Create account} other {Create # accounts}}",
     "checking": "Checking …",
     "check": "Check {count, plural, one {# row} other {# rows}}"
   },

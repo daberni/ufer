@@ -20,7 +20,6 @@
   },
   "page": {
     "imported": "{count, plural, one {# Buchung importiert} other {# Buchungen importiert}}",
-    "accountsCreated": "{count, plural, one {Konto angelegt} other {# Konten angelegt}}",
     "updated": "{count, plural, one {# bestehende Buchung aus der Datei aktualisiert.} other {# bestehende Buchungen aus der Datei aktualisiert.}}",
     "undecided": "{count, plural, one {# mögliches Duplikat wurde ausgelassen} other {# mögliche Duplikate wurden ausgelassen}}, weil sich die zur Aktualisierung gewählte Buchung geändert hat oder von einer anderen Zeile übernommen wurde.",
     "importedHint": "Regeln haben die Zeilen ohne gewählte Kategorie kategorisiert. Importierst du dieselbe Datei erneut, werden die schon vorhandenen Buchungen aus der Datei aktualisiert.",
@@ -174,7 +173,6 @@
     "importing": "Wird importiert …",
     "import": "{count, number} importieren",
     "importAndUpdate": "{count, number} importieren, {updates, number} aktualisieren",
-    "createAccounts": "{count, plural, one {Konto anlegen} other {# Konten anlegen}}",
     "checking": "Wird geprüft …",
     "check": "{count, plural, one {# Zeile} other {# Zeilen}} prüfen"
   },
