@@ -1,22 +1,15 @@
 import { createLucideIcon } from "lucide-react";
 
-// Money moving between the user's own accounts: a dot at the source, a rounded line down and an arrow into the target. The dot and the arrow are 14 of the 24 units apart, which the transfer route relies on to place them beside its two lines.
+// Money moving between the user's own accounts, from the upper to the lower of two names: a short start at the top, a line down and a full-size lucide arrowhead, so the direction stays clear at the size of the other type icons.
 export const TransferIcon = createLucideIcon({
   name: "transfer",
   node: [
-    ["circle", {
-      cx: "18",
-      cy: "5",
-      r: "1.5",
-      fill: "currentColor",
-      key: "source"
-    }],
     ["path", {
-      d: "M18 5h-7a6 6 0 0 0-6 6v2a6 6 0 0 0 6 6h9",
+      d: "M13 3H8a4 4 0 0 0-4 4v5a4 4 0 0 0 4 4h12",
       key: "line"
     }],
     ["path", {
-      d: "m16.5 15.5 3.5 3.5-3.5 3.5",
+      d: "m15 11 5 5-5 5",
       key: "arrow"
     }]
   ]

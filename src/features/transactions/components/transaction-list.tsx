@@ -9,6 +9,7 @@ import { DateValue } from "@/components/ui/date-value";
 import { money, signedMoney } from "@/lib/money";
 import { TransactionCategory, TransactionCategorySkeleton } from "@/features/transactions/components/transaction-category";
 import { AccountName, TransactionTypeIcon, TransferDirection, TransferRoute, transferPair } from "@/features/transactions/components/transaction-type";
+import { TransferIcon } from "@/features/transactions/components/transfer-icon";
 import { TransactionEditDialog } from "@/features/transactions/components/transaction-edit-dialog";
 import { SplitTag } from "@/features/transactions/components/transaction-split";
 import type { Category } from "@/features/categorization/types";
@@ -82,7 +83,7 @@ function TransactionRow({
   const neutral = pair !== null && viewedAccountId === "";
   const incoming = !neutral && transaction.amount_minor > 0;
   const arriving = neutral && pair.to.currency !== pair.from.currency ? money(Math.abs(pair.to.amount_minor), pair.to.currency, locale) : null;
-  const route = pair && <TransferRoute from={pair.from.account_name} to={pair.to.account_name} namesType={neutral} />;
+  const route = pair && <TransferRoute from={pair.from.account_name} to={pair.to.account_name} />;
   const typeIcon = <span className={clsx(styles["transaction-icon"], incoming && styles["incoming"])}><TransactionTypeIcon type={transaction.type} /></span>;
   const original = originalAmount(transaction, locale);
   const subject = transaction.counterparty || transaction.description || t(`types.${transaction.type}`);
@@ -129,20 +130,22 @@ function TransactionRow({
         {showsType && <span className={styles["type-label"]}>{t(`types.${transaction.type}`)}</span>}
         {!showsType && (transaction.split ? <SplitTag transaction={transaction} split={transaction.split} /> : <TransactionCategory categories={categories} transaction={transaction} />)}
         {/* Without the account column, a transfer names its route below the category. */}
-        {viewedAccountId !== "" && transfer && <span className={styles["counterpart"]}>{route ?? <TransferDirection transaction={transaction} />}</span>}
+        {viewedAccountId !== "" && transfer && (
+          <span className={clsx(styles["counterpart"], route && styles["counterpart-route"])}>
+            {route && <TransferIcon size={14} aria-hidden="true" />}
+            {route ?? <TransferDirection transaction={transaction} />}
+          </span>
+        )}
       </td>
       {viewedAccountId === "" && (
         <td role="cell" className={styles["account"]}>
-          {/* A linked transfer's route brings its own icon in place of the type icon. */}
-          {route ?? (
-            <span className={styles["account-with-type"]}>
-              {typeIcon}
-              <span className={styles["account-lines"]}>
-                <AccountName name={transaction.account_name} />
-                {transfer && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
-              </span>
+          <span className={styles["account-with-type"]}>
+            {typeIcon}
+            <span className={styles["account-lines"]}>
+              {route ?? <AccountName name={transaction.account_name} />}
+              {transfer && !route && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
             </span>
-          )}
+          </span>
           <span className={styles["account-date"]}><DateValue value={transaction.date} /></span>
         </td>
       )}

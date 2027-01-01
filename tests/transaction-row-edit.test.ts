@@ -107,7 +107,7 @@ test("editing a row opens its dialog and restores focus without turning category
     name: "Transfer"
   }));
   // Listed once across accounts: both accounts as the route from one to the other and the moved amount without sign.
-  assert.match(within(row).getAllByRole("cell")[1].textContent ?? "", /^Synthetic checking to Synthetic savings/);
+  assert.match(within(row).getAllByRole("cell")[1].textContent ?? "", /^TransferSynthetic checking to Synthetic savings/);
   assert.match(within(row).getAllByRole("cell").at(-1)?.textContent ?? "", /^€350\.00/);
 });
 
