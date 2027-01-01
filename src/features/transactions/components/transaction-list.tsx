@@ -99,6 +99,7 @@ function TransactionRow({
   // Without a payee the description is already the title, so it is not repeated below.
   const showsDescription = trade ? Boolean(tradeDetail) : Boolean(transaction.counterparty) || !transaction.description;
   const transfer = transaction.type === "transfer";
+  const namesRoute = transfer && viewedAccountId !== "";
   // Transfers, balance entries and trade legs never count in reports, so they need no category and are not "Uncategorized": without one the cell stays empty, and the type icon alone names their type, as on every row.
   const categorizable = countedTransactionTypes.includes(transaction.type) || transaction.category_id !== null;
 
@@ -106,8 +107,8 @@ function TransactionRow({
     <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"])}>
       <th role="rowheader" scope="row" className={styles["payee"]}>
         <div className={clsx(styles["transaction-name"], !showsDescription && styles["title-only"])}>
-          {/* The type icon stands beside the account, or beside the payee where the list has no account column. */}
-          {viewedAccountId !== "" && typeIcon}
+          {/* The type icon stands beside the accounts a row names, or beside the payee where it names none. */}
+          {viewedAccountId !== "" && !namesRoute && typeIcon}
           <strong className={styles["name"]}>
             <button
               className={styles["edit-transaction"]}
@@ -135,11 +136,16 @@ function TransactionRow({
         </div>
         {editing && <TransactionEditDialog transaction={transaction} close={() => setEditing(false)} />}
       </th>
-      <td role="cell" className={styles["category"]}>
+      <td role="cell" className={clsx(styles["category"], namesRoute && styles["category-with-route"])}>
         {transaction.split && <SplitTag transaction={transaction} split={transaction.split} />}
         {!transaction.split && categorizable && <TransactionCategory categories={categories} transaction={transaction} />}
         {/* Without the account column, a transfer names its route here, below its category if it has one. */}
-        {viewedAccountId !== "" && transfer && <span className={styles["counterpart"]}>{route ?? <TransferDirection transaction={transaction} />}</span>}
+        {namesRoute && (
+          <span className={clsx(styles["counterpart"], styles["account-with-type"])}>
+            {typeIcon}
+            <span className={styles["account-lines"]}>{route ?? <TransferDirection transaction={transaction} />}</span>
+          </span>
+        )}
       </td>
       {viewedAccountId === "" && (
         <td role="cell" className={styles["account"]}>
