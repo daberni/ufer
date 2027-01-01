@@ -8,7 +8,7 @@ import type { Database } from "../src/server/database/connection";
 import { initializeDatabase } from "../src/server/database/migrations";
 import * as schema from "../src/server/database/schema";
 import { saveAccountSync } from "../src/features/banking/server/account-sync-service";
-import { applyRulesToUncorrectedTransactions, createRule, deleteRule, updateRuleDetails } from "../src/features/transactions/server/rule-application-service";
+import { applyRulesToUncorrectedTransactions, createRule, deleteRule, previewRule, updateRuleDetails } from "../src/features/transactions/server/rule-application-service";
 import { saveRuleTypes } from "../src/features/transactions/server/rule-booking-repository";
 import { listRules } from "../src/features/categorization/server/rule-repository";
 import {} from "../src/features/transactions/server/rule-application-service";
@@ -16,7 +16,9 @@ import { importMappedRows } from "../src/features/imports/server/mapped-import-s
 import { pairAllTransfers } from "../src/features/transactions/server/transfer-pairing-repository";
 import { updateTransactionCategory, updateTransactionDetails } from "../src/features/transactions/server/transaction-service";
 import { unsplitTransaction } from "../src/features/transactions/server/split-service";
-import { ValidationError } from "../src/lib/errors";
+import { HttpError, ValidationError } from "../src/lib/errors";
+import { syncLease } from "../src/server/jobs/lease";
+import { acquireLease, releaseLease } from "../src/server/jobs/lease-repository";
 import type { Entry } from "../src/features/transactions/server/transaction-entry";
 
 async function isolatedDatabase(context: TestContext) {
@@ -619,7 +621,7 @@ test("a sync without a transfer signal keeps the earlier signal while a rule dec
   assert.equal((await stored(db, "bank:sweep")).type, "transfer");
 });
 
-test("pairing uses the transfer account a rule applied, not one edited into the rule afterwards", async context => {
+test("saving a rule with a new transfer account moves its unlinked transfers, which then pair with the new account", async context => {
   const db = await isolatedDatabase(context);
 
   const plan = await rule({
@@ -630,7 +632,7 @@ test("pairing uses the transfer account a rule applied, not one edited into the 
 
   await sync("checking", [entry("plan", "2026-09-01", -20000, "Savings plan")]);
   assert.equal((await stored(db, "bank:plan")).type_transfer_account_id, "savings");
-  // Editing the rule without applying it leaves the booking's target unchanged.
+  // The booking is not linked yet, so saving the edited rule moves it to the new account.
   await updateRuleDetails(plan.id, {
     name: plan.name,
     pattern: plan.pattern,
@@ -644,9 +646,10 @@ test("pairing uses the transfer account a rule applied, not one edited into the 
 
   const [booking, savings, deposit] = [await stored(db, "bank:plan"), await stored(db, "bank:savings-in"), await stored(db, "bank:deposit-in")];
 
+  assert.equal(booking.type_transfer_account_id, "deposit");
   assert.ok(booking.transfer_id);
-  assert.equal(savings.transfer_id, booking.transfer_id);
-  assert.equal(deposit.transfer_id, null);
+  assert.equal(deposit.transfer_id, booking.transfer_id);
+  assert.equal(savings.transfer_id, null);
 });
 
 test("a rule's type wins over a CSV row's transfer marker on import and when applying rules, and releasing the rule restores Transfer", async context => {
@@ -896,4 +899,270 @@ test("both legs of a transfer matching the same rule pair when one leg is on the
   assert.ok(checkingLeg.transfer_id);
   assert.equal(cashLeg.transfer_id, checkingLeg.transfer_id);
   assert.equal(onCash.length, 1);
+});
+
+test("applying an edited rule keeps an existing transfer link and the counterpart Ufer created, and retypes only unlinked bookings", async context => {
+  const db = await isolatedDatabase(context);
+  const withdrawal = await rule({
+    pattern: "CASH WITHDRAWAL",
+    transaction_type: "transfer",
+    transfer_account_id: "cash"
+  });
+
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+  await db.insert(schema.transactions).values({
+    id: "atm-later",
+    account_id: "checking",
+    provider_reference: "manual:atm-later",
+    date: "2026-09-20",
+    amount_minor: -3000,
+    currency: "EUR",
+    counterparty: "Cash withdrawal",
+    type: "expense"
+  });
+
+  const linked = await stored(db, "bank:atm");
+  const [counterpart] = await db.select().from(schema.transactions).where(eq(schema.transactions.account_id, "cash"));
+
+  assert.ok(linked.transfer_id);
+  assert.equal(counterpart.transfer_id, linked.transfer_id);
+
+  await updateRuleDetails(withdrawal.id, {
+    name: withdrawal.name,
+    pattern: withdrawal.pattern,
+    mode: withdrawal.mode,
+    category_id: withdrawal.category_id,
+    transaction_type: "expense"
+  });
+  await applyRulesToUncorrectedTransactions();
+
+  assert.deepEqual(await stored(db, "bank:atm"), linked);
+  assert.deepEqual(await db.select().from(schema.transactions).where(eq(schema.transactions.id, counterpart.id)).get(), counterpart);
+  assert.deepEqual([(await stored(db, "manual:atm-later")).type, (await stored(db, "manual:atm-later")).type_rule_id], ["expense", withdrawal.id]);
+});
+
+test("saving a rule edited to a transfer retypes its bookings with an unchanged category and creates their counterparts", async context => {
+  const db = await isolatedDatabase(context);
+  const withdrawal = await rule({
+    pattern: "CASH WITHDRAWAL",
+    transaction_type: "expense"
+  });
+
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+  assert.deepEqual([(await stored(db, "bank:atm")).type, (await stored(db, "bank:atm")).transfer_id], ["expense", null]);
+
+  await updateRuleDetails(withdrawal.id, {
+    name: withdrawal.name,
+    pattern: withdrawal.pattern,
+    mode: withdrawal.mode,
+    category_id: withdrawal.category_id,
+    transaction_type: "transfer",
+    transfer_account_id: "cash"
+  });
+
+  const booking = await stored(db, "bank:atm");
+  const [counterpart] = await db.select().from(schema.transactions).where(eq(schema.transactions.account_id, "cash"));
+
+  assert.deepEqual([booking.type, booking.type_transfer_account_id], ["transfer", "cash"]);
+  assert.ok(booking.transfer_id);
+  assert.ok(counterpart);
+  assert.deepEqual([counterpart.amount_minor, counterpart.transfer_id], [5000, booking.transfer_id]);
+});
+
+test("an edit preview counts bookings whose category stays but whose type the edited rule changes", async context => {
+  const db = await isolatedDatabase(context);
+  const withdrawal = await rule({
+    pattern: "CASH WITHDRAWAL",
+    transaction_type: "expense"
+  });
+
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+
+  const draft = {
+    pattern: withdrawal.pattern,
+    mode: withdrawal.mode,
+    rule_id: withdrawal.id,
+    category_id: withdrawal.category_id
+  };
+  const unchanged = await previewRule({
+    ...draft,
+    transaction_type: "expense"
+  });
+  const retyped = await previewRule({
+    ...draft,
+    transaction_type: "transfer",
+    transfer_account_id: "cash"
+  });
+
+  assert.deepEqual([unchanged.matched, unchanged.changing, unchanged.transactions[0]?.type_changes], [1, 0, false]);
+  assert.deepEqual([retyped.matched, retyped.changing, retyped.transactions[0]?.type_changes], [1, 1, true]);
+  assert.equal((await stored(db, "bank:atm")).type, "expense");
+});
+
+test("an edit preview counts bookings the edited rule no longer matches, which saving releases", async context => {
+  const db = await isolatedDatabase(context);
+  const withdrawal = await rule({
+    pattern: "CASH WITHDRAWAL",
+    transaction_type: "transfer"
+  });
+
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+
+  const narrowed = {
+    name: withdrawal.name,
+    pattern: "NO SUCH PAYEE",
+    mode: withdrawal.mode,
+    category_id: withdrawal.category_id,
+    transaction_type: "transfer"
+  };
+  const preview = await previewRule({
+    ...narrowed,
+    rule_id: withdrawal.id
+  });
+
+  assert.deepEqual([preview.matched, preview.released, preview.changing], [0, 1, 1]);
+  assert.deepEqual(preview.transactions.map(transaction => [transaction.released, transaction.type_changes]), [[true, true]]);
+
+  await updateRuleDetails(withdrawal.id, narrowed);
+
+  const booking = await stored(db, "bank:atm");
+
+  assert.deepEqual([booking.category_id, booking.type, booking.type_rule_id], [null, "expense", null]);
+});
+
+test("an edit preview counts a manually categorized booking whose type the rule changes once, not as released", async context => {
+  const db = await isolatedDatabase(context);
+  const withdrawal = await rule({
+    pattern: "CASH WITHDRAWAL",
+    transaction_type: "expense"
+  });
+
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+  await updateTransactionCategory((await stored(db, "bank:atm")).id, {
+    category_id: "leisure"
+  });
+
+  const preview = await previewRule({
+    pattern: withdrawal.pattern,
+    mode: withdrawal.mode,
+    rule_id: withdrawal.id,
+    category_id: withdrawal.category_id,
+    transaction_type: "income"
+  });
+
+  assert.deepEqual([preview.matched, preview.manual, preview.released, preview.changing, preview.manual_retyped_differing], [0, 1, 0, 1, 1]);
+  assert.deepEqual(preview.transactions.map(transaction => [transaction.manual, transaction.released, transaction.type_changes]), [[true, false, true]]);
+});
+
+test("an edit preview lists a manually categorized booking whose rule-set type the edit releases", async context => {
+  const db = await isolatedDatabase(context);
+  const withdrawal = await rule({
+    pattern: "CASH WITHDRAWAL",
+    transaction_type: "income"
+  });
+
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+  await updateTransactionCategory((await stored(db, "bank:atm")).id, {
+    category_id: "leisure"
+  });
+
+  const preview = await previewRule({
+    pattern: "NO SUCH PAYEE",
+    mode: withdrawal.mode,
+    rule_id: withdrawal.id,
+    category_id: withdrawal.category_id,
+    transaction_type: "income"
+  });
+
+  assert.deepEqual([preview.released, preview.changing], [1, 1]);
+  assert.deepEqual(preview.transactions.map(transaction => [transaction.manual, transaction.released]), [[true, true]]);
+});
+
+test("saving a rule waits for a running sync, so the sync cannot overwrite what saving applied", async context => {
+  const db = await isolatedDatabase(context);
+  const withdrawal = await rule({
+    pattern: "CASH WITHDRAWAL",
+    transaction_type: "expense"
+  });
+
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+  assert.ok(await acquireLease(syncLease, "running-sync"));
+  context.after(() => releaseLease(syncLease, "running-sync"));
+
+  await assert.rejects(updateRuleDetails(withdrawal.id, {
+    name: withdrawal.name,
+    pattern: withdrawal.pattern,
+    mode: withdrawal.mode,
+    category_id: withdrawal.category_id,
+    transaction_type: "income"
+  }), (error: unknown) => error instanceof HttpError && error.status === 409);
+  assert.equal((await stored(db, "bank:atm")).type, "expense");
+  assert.equal((await listRules()).find(candidate => candidate.id === withdrawal.id)?.transaction_type, "expense");
+});
+
+test("saving a rule without a type that no longer matches gives its bookings the type of the rule they fall through to", async context => {
+  const db = await isolatedDatabase(context);
+  const broad = await rule({
+    pattern: "CASH"
+  });
+
+  await rule({
+    pattern: "WITHDRAWAL",
+    transaction_type: "transfer",
+    transfer_account_id: "cash"
+  });
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+  assert.deepEqual([(await stored(db, "bank:atm")).category_rule_id, (await stored(db, "bank:atm")).type], [broad.id, "expense"]);
+
+  const narrowed = {
+    name: broad.name,
+    pattern: "NO SUCH PAYEE",
+    mode: broad.mode,
+    category_id: broad.category_id
+  };
+  const preview = await previewRule({
+    ...narrowed,
+    rule_id: broad.id
+  });
+
+  assert.deepEqual(preview.transactions.map(transaction => [transaction.released, transaction.type_changes]), [[true, true]]);
+
+  await updateRuleDetails(broad.id, narrowed);
+
+  const booking = await stored(db, "bank:atm");
+  const [counterpart] = await db.select().from(schema.transactions).where(eq(schema.transactions.account_id, "cash"));
+
+  assert.deepEqual([booking.type, booking.type_transfer_account_id], ["transfer", "cash"]);
+  assert.ok(counterpart);
+  assert.equal(counterpart.transfer_id, booking.transfer_id);
+});
+
+test("saving an edit that adopts a manual booking as a transfer gives its created counterpart the rule's category", async context => {
+  const db = await isolatedDatabase(context);
+  const withdrawal = await rule({
+    pattern: "CASH WITHDRAWAL",
+    transaction_type: "expense"
+  });
+
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+  await updateTransactionCategory((await stored(db, "bank:atm")).id, {
+    category_id: "leisure"
+  });
+  await updateRuleDetails(withdrawal.id, {
+    name: withdrawal.name,
+    pattern: withdrawal.pattern,
+    mode: withdrawal.mode,
+    category_id: withdrawal.category_id,
+    transaction_type: "transfer",
+    transfer_account_id: "cash",
+    adopt_manual: true
+  });
+
+  const booking = await stored(db, "bank:atm");
+  const [counterpart] = await db.select().from(schema.transactions).where(eq(schema.transactions.account_id, "cash"));
+
+  assert.deepEqual([booking.category_id, booking.type], [withdrawal.category_id, "transfer"]);
+  assert.ok(counterpart);
+  assert.equal(counterpart.category_id, withdrawal.category_id);
+  assert.equal(counterpart.transfer_id, booking.transfer_id);
 });

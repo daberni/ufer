@@ -110,7 +110,8 @@
       "changes": "Would change",
       "overrides": "Overrides manual",
       "same": "Already set",
-      "manual": "Manual, unchanged"
+      "manual": "Manual, unchanged",
+      "retyped": "Manual category, type changes"
     },
     "hidden": "Showing the newest {shown, number}; {hidden, plural, one {# older transaction is} other {# older transactions are}} not listed."
   },

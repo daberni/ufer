@@ -47,6 +47,9 @@ const rulePreviewInput = z.object({
   ...ruleMatching,
   // Counts only the bookings of this account, as the rule's account condition will.
   account_id: z.preprocess(emptyAsNull, z.string().min(1).max(200).nullable().default(null)),
+  // The type and counter account the rule would set, so type changes are counted too.
+  transaction_type: z.preprocess(emptyAsNull, z.enum(ruleTransactionTypes).nullable().default(null)),
+  transfer_account_id: z.preprocess(emptyAsNull, z.string().min(1).max(200).nullable().default(null)),
   // An edited rule is counted in place of its stored version.
   rule_id: z.string().min(1).optional(),
   // Counts the manual assignments the rule decides that already have this category.
@@ -221,7 +224,8 @@ export async function parseRulePreview(payload: unknown) {
     draft,
     storedRules,
     categoryId,
-    sourceTransactionId
+    sourceTransactionId,
+    editing: stored !== undefined
   };
 }
 

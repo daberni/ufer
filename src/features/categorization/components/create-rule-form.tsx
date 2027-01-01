@@ -49,7 +49,7 @@ export function RuleDialog({
 
 type Mode = RulePreviewDraft["mode"];
 
-/** What the drafted rule would decide when rules are applied; nothing changes before that. */
+/** What the drafted rule decides; saving an edit applies it to those bookings, and a new rule to the ones its options hand to it. */
 function useRuleImpact(fields: RulePreviewDraft) {
   const t = useTranslations("categorization.ruleForm.impact");
   const {
@@ -105,7 +105,7 @@ function useRuleImpact(fields: RulePreviewDraft) {
     };
   }
 
-  const total = preview.data.matched + preview.data.manual;
+  const total = preview.data.matched + preview.data.manual + preview.data.released;
 
   if (total === 0) {
     return {
@@ -118,8 +118,9 @@ function useRuleImpact(fields: RulePreviewDraft) {
 
   const matches: RuleMatchList = {
     total,
-    changing: preview.data.matched - preview.data.matched_same_category,
-    manualDiffering: preview.data.manual - preview.data.manual_same_category,
+    changing: preview.data.changing,
+    // Adopting changes these categories; those whose type changes anyway are already counted.
+    manualDiffering: preview.data.manual - preview.data.manual_same_category - preview.data.manual_retyped_differing,
     transactions: preview.data.transactions
   };
 
@@ -160,13 +161,16 @@ function RuleForm({
   const [mode, setMode] = useState<Mode>(rule?.mode === "regex" ? "regex" : "keyword");
   const [type, setType] = useState<RuleTransactionType | "">(rule?.transaction_type ?? "");
   const [accountId, setAccountId] = useState(rule?.account_id ?? "");
+  const [transferAccountId, setTransferAccountId] = useState(rule?.transfer_account_id ?? "");
   const ruleId = rule?.id ?? null;
   const impact = useRuleImpact({
     pattern,
     mode,
     accountId: accountId || null,
     ruleId,
-    categoryId
+    categoryId,
+    transactionType: type || null,
+    transferAccountId: type === "transfer" ? transferAccountId || null : null
   });
   const adoption = useManualAdoption(impact.manual);
 
@@ -254,7 +258,9 @@ function RuleForm({
         <RuleTypeFields
           type={type}
           onTypeChange={setType}
-          accountId={rule?.transfer_account_id ?? ""}
+          accountId={transferAccountId}
+          onAccountChange={setTransferAccountId}
+          storedAccountId={rule?.transfer_account_id ?? ""}
           accountName={rule?.transfer_account_name ?? null}
         />
       </fieldset>
@@ -369,20 +375,23 @@ function RuleTypeFields({
   type,
   onTypeChange,
   accountId,
+  onAccountChange,
+  storedAccountId,
   accountName
 }: {
   type: RuleTransactionType | "";
   onTypeChange: (type: RuleTransactionType | "") => void;
   accountId: string;
+  onAccountChange: (accountId: string) => void;
+  storedAccountId: string;
   /** The stored account's name from the rule, shown until the account list includes it, so loading never drops the stored choice. */
   accountName: string | null;
 }) {
   const t = useTranslations("categorization.ruleForm");
   const tTypes = useTranslations("transactions.types");
   const accounts = useAccounts();
-  const [chosenAccountId, setChosenAccountId] = useState(accountId);
   const options = activeAccounts(accounts.data ?? []);
-  const storedMissing = accountId !== "" && !options.some(account => account.id === accountId);
+  const storedMissing = storedAccountId !== "" && !options.some(account => account.id === storedAccountId);
 
   return (
     <>
@@ -397,9 +406,9 @@ function RuleTypeFields({
         {type === "transfer" && (
           <label>
             {t("transferAccount")}
-            <Select name="transfer_account_id" value={chosenAccountId} onChange={event => setChosenAccountId(event.target.value)}>
+            <Select name="transfer_account_id" value={accountId} onChange={event => onAccountChange(event.target.value)}>
               <option value="">{t("anyOrUntracked")}</option>
-              {storedMissing && <option value={accountId}>{accountName ?? t("deletedAccount")}</option>}
+              {storedMissing && <option value={storedAccountId}>{accountName ?? t("deletedAccount")}</option>}
               {options.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
             </Select>
           </label>

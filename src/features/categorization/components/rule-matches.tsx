@@ -15,22 +15,27 @@ import { CategoryLabel } from "./category-label";
 export type RuleMatchList = {
   /** Every transaction the rule decides, manual assignments included. */
   total: number;
-  /** Matched transactions without a manual category whose category would change. */
+  /** Matched transactions without a manual category whose category, type or counter account would change. */
   changing: number;
-  /** Manual assignments whose category the rule would replace when adopted. */
+  /** Manual assignments whose category the rule would replace when adopted and that are not already counted as changing. */
   manualDiffering: number;
   transactions: RulePreviewTransaction[];
 };
 
-type Outcome = "changes" | "overrides" | "same" | "manual";
+type Outcome = "changes" | "overrides" | "same" | "manual" | "retyped";
 
-/** What saving and applying the rule would do to a listed transaction's category. */
+/** What saving the rule would do to a listed transaction's category, type or counter account. */
 function outcomeOf(transaction: RulePreviewTransaction, categoryId: string | null, adoptManual: boolean): Outcome {
-  if (transaction.manual && !adoptManual) {
-    return "manual";
+  if (transaction.released) {
+    return "changes";
   }
 
-  if (categoryId !== null && transaction.category_id === categoryId) {
+  if (transaction.manual && !adoptManual) {
+    // The manual category stays, but the rule still sets the automatic type.
+    return transaction.type_changes ? "retyped" : "manual";
+  }
+
+  if (categoryId !== null && transaction.category_id === categoryId && !transaction.type_changes) {
     return "same";
   }
 
@@ -78,7 +83,7 @@ export function RuleMatches({
           const category = categories.find(candidate => candidate.id === transaction.category_id);
           const outcome = outcomeOf(transaction, categoryId, adoptManual);
           const ruleCategory = categories.find(candidate => candidate.id === categoryId);
-          const changing = (outcome === "changes" || outcome === "overrides") && ruleCategory !== undefined;
+          const changing = (outcome === "changes" || outcome === "overrides") && ruleCategory !== undefined && transaction.category_id !== categoryId && !transaction.released;
 
           return (
             <li key={transaction.id} className={styles["match"]}>

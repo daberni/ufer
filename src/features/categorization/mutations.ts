@@ -69,8 +69,8 @@ export function useSaveRule(rule?: Rule | null) {
   return useMutation({
     mutationFn: (details: Record<string, unknown>) => rule ? api(`rules/${encodeURIComponent(rule.id)}`, details, "PUT") : api("rules", details),
     onSettled: (_result, _error, details) => {
-      // Transaction rows show what returning to automatic categorization would assign; adopted manual assignments also change spending.
-      const affected = details.adopt_manual === true ? [queryKeys.rules(), ...ruleWriteEffects] : [queryKeys.rules(), queryKeys.transactions.lists()];
+      // Saving an edit applies the rule, and adopted manual assignments follow it, which changes spending, balances and transfers; otherwise transaction rows only show what returning to automatic categorization would assign.
+      const affected = rule || details.adopt_manual === true ? [queryKeys.rules(), ...ruleWriteEffects] : [queryKeys.rules(), queryKeys.transactions.lists()];
 
       return invalidate(queryClient, affected);
     }

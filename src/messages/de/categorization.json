@@ -110,7 +110,8 @@
       "changes": "Würde sich ändern",
       "overrides": "Ersetzt manuelle",
       "same": "Bereits gesetzt",
-      "manual": "Manuell, unverändert"
+      "manual": "Manuell, unverändert",
+      "retyped": "Kategorie manuell, Typ ändert sich"
     },
     "hidden": "Die neuesten {shown, number} werden angezeigt; {hidden, plural, one {# ältere Buchung ist} other {# ältere Buchungen sind}} nicht aufgeführt."
   },

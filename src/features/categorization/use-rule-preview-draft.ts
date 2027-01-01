@@ -8,7 +8,7 @@ import type { RulePreviewDraft } from "@/features/categorization/types";
 const previewDelay = 300;
 
 function sameDraft(first: RulePreviewDraft | null, second: RulePreviewDraft | null) {
-  return first !== null && second !== null && first.pattern === second.pattern && first.mode === second.mode && first.accountId === second.accountId && first.ruleId === second.ruleId && first.categoryId === second.categoryId && first.sourceTransactionId === second.sourceTransactionId;
+  return first !== null && second !== null && first.pattern === second.pattern && first.mode === second.mode && first.accountId === second.accountId && first.ruleId === second.ruleId && first.categoryId === second.categoryId && first.transactionType === second.transactionType && first.transferAccountId === second.transferAccountId && first.sourceTransactionId === second.sourceTransactionId;
 }
 
 /**
@@ -21,6 +21,8 @@ export function useRulePreviewDraft({
   accountId,
   ruleId,
   categoryId,
+  transactionType,
+  transferAccountId,
   sourceTransactionId
 }: RulePreviewDraft) {
   const draft = useMemo<RulePreviewDraft | null>(() => {
@@ -34,11 +36,13 @@ export function useRulePreviewDraft({
       accountId,
       ruleId,
       categoryId,
+      transactionType,
+      transferAccountId,
       ...(sourceTransactionId === undefined ? {} : {
         sourceTransactionId
       })
     };
-  }, [pattern, mode, accountId, ruleId, categoryId, sourceTransactionId]);
+  }, [pattern, mode, accountId, ruleId, categoryId, transactionType, transferAccountId, sourceTransactionId]);
   const [previewed, setPreviewed] = useState(draft);
 
   useEffect(() => {

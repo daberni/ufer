@@ -138,6 +138,9 @@ test("a rule cannot be created without a category, and the form offers to add on
     matched_same_category: 0,
     manual: 0,
     manual_same_category: 0,
+    released: 0,
+    manual_retyped_differing: 0,
+    changing: 2,
     transactions: [{
       id: "synthetic-market",
       date: "2000-01-10",
@@ -146,7 +149,9 @@ test("a rule cannot be created without a category, and the form offers to add on
       payee: "Example Market",
       description: "",
       category_id: null,
-      manual: false
+      manual: false,
+      type_changes: false,
+      released: false
     }]
   }));
 
@@ -208,6 +213,9 @@ test("the match list shows manual assignments as unchanged until the rule may de
     matched_same_category: 0,
     manual: 1,
     manual_same_category: 0,
+    released: 0,
+    manual_retyped_differing: 0,
+    changing: 1,
     transactions: [{
       id: "synthetic-automatic",
       date: "2000-01-11",
@@ -216,7 +224,9 @@ test("the match list shows manual assignments as unchanged until the rule may de
       payee: "Example Market North",
       description: "",
       category_id: null,
-      manual: false
+      manual: false,
+      type_changes: false,
+      released: false
     }, {
       id: "synthetic-manual",
       date: "2000-01-10",
@@ -225,7 +235,9 @@ test("the match list shows manual assignments as unchanged until the rule may de
       payee: "Example Market South",
       description: "",
       category_id: "leisure",
-      manual: true
+      manual: true,
+      type_changes: false,
+      released: false
     }]
   }));
 
@@ -415,6 +427,9 @@ test("a rule can set the transfer type and its account, which the form sends wit
     matched_same_category: 0,
     manual: 0,
     manual_same_category: 0,
+    released: 0,
+    manual_retyped_differing: 0,
+    changing: 1,
     transactions: []
   }));
 
@@ -438,6 +453,9 @@ test("a rule can set the transfer type and its account, which the form sends wit
     matched_same_category: 0,
     manual: 0,
     manual_same_category: 0,
+    released: 0,
+    manual_retyped_differing: 0,
+    changing: 1,
     transactions: []
   }));
   act(() => fireEvent.submit(create.closest("form")!));
@@ -562,6 +580,9 @@ test("a rule can be limited to an active account, which the preview counts and t
     matched_same_category: 0,
     manual: 0,
     manual_same_category: 0,
+    released: 0,
+    manual_retyped_differing: 0,
+    changing: 1,
     transactions: []
   }));
   act(() => fireEvent.submit((screen.getByRole("button", {

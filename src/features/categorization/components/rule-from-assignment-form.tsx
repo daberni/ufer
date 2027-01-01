@@ -70,6 +70,8 @@ function RuleFromAssignmentForm({
     accountId: null,
     ruleId: null,
     categoryId,
+    transactionType: null,
+    transferAccountId: null,
     sourceTransactionId: transactionId
   });
   const previewReady = matchesCurrentDraft && preview.isSuccess && !preview.isFetching && !preview.isPlaceholderData;
