@@ -212,3 +212,30 @@ test("a manual entry the person typed in is never matched without a decision", a
   assert.equal(typed.provider_reference, "manual:typed-entry");
   assert.equal(typed.counterparty, "My own text");
 });
+
+test("a booking whose text matches wins over a created counterpart of the same amount and date", async context => {
+  const db = await isolatedDatabase(context);
+
+  await enteredTransfer(db, "saving-march", "2024-03-01", 10_000);
+  await db.insert(schema.transactions).values({
+    id: "imported-salary",
+    account_id: "synthetic-savings",
+    provider_reference: "csv:other-export",
+    date: "2024-03-01",
+    amount_minor: 10_000,
+    currency: "EUR",
+    counterparty: "Employer",
+    description: "Salary",
+    type: "income"
+  });
+  const result = await importSavings([{
+    ...row(2, "2024-03-01", "100.00", "Employer"),
+    description: "Salary"
+  }]);
+  const bookings = await savingsBookings(db);
+
+  assert.deepEqual(result.duplicates.map(duplicate => [duplicate.line, duplicate.reason]), [[2, "existing_booking"]]);
+  assert.ok(bookings.some(booking => booking.provider_reference === "transfer:saving-march"));
+  assert.ok(bookings.some(booking => booking.provider_reference === "csv:other-export"));
+});
+
