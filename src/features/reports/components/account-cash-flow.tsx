@@ -4,7 +4,8 @@ import ui from "../../../components/ui/primitives.module.css";
 
 import { clsx } from "clsx";
 import styles from "./account-cash-flow.module.css";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { TransferIcon } from "@/features/transactions/components/transfer-icon";
 import { periodLabel } from "@/lib/date-format";
 import { periodFromJson, periodToJson } from "@/lib/period";
 import { money } from "@/lib/money";
@@ -70,7 +71,7 @@ export function AccountCashFlowSummary({
         <div>
           <dt>
             <span className={styles["flow-icon"]} aria-hidden="true">
-              <ArrowLeftRight size={17} />
+              <TransferIcon size={17} />
             </span>
             {t("transfers")}
           </dt>

@@ -1,6 +1,11 @@
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CircleEqual, Flag, TrendingDown, TrendingUp } from "lucide-react";
+import styles from "./transfer-route.module.css";
+
+import { ArrowDownLeft, ArrowUpRight, CircleEqual, Flag, TrendingDown, TrendingUp } from "lucide-react";
+import { TransferIcon } from "./transfer-icon";
+import { clsx } from "clsx";
 import { useTranslations } from "next-intl";
 import ui from "../../../components/ui/primitives.module.css";
+import { Tooltip } from "@/components/ui/tooltip";
 import type { TransactionType } from "@/lib/transaction-types";
 import type { Transaction } from "@/features/transactions/types";
 
@@ -51,29 +56,39 @@ export function transferPair(transaction: Transaction) {
   };
 }
 
-/** A linked transfer as "from → to", the same on both accounts' rows. */
+/** A linked transfer as its source account above its target account, joined by a bracket in the gutter, the same on both accounts' rows. */
 export function TransferRoute({ from, to }: {
   from: string;
   to: string;
 }) {
   const t = useTranslations("transactions.transfer");
 
+  // A bracket in the gutter leads from the source to the target, so both names stay aligned.
   return (
-    <>
-      {from}
-      {" "}
-      <span className={ui["visually-hidden"]}>{t("routeTo")}</span>
-      {/* A text arrow and a no-break space keep the arrow with the target account when the names wrap. */}
-      <span aria-hidden="true">{"→\u00a0"}</span>
-      {to}
-    </>
+    <span className={styles["route"]}>
+      <span className={clsx(styles["stop"], styles["from"])}><AccountName name={from} /></span>
+      <span className={ui["visually-hidden"]}>{` ${t("routeTo")} `}</span>
+      <span className={clsx(styles["stop"], styles["to"])}><AccountName name={to} /></span>
+    </span>
+  );
+}
+
+/** An account name cut off with an ellipsis where its column is too narrow, with the full name as a tooltip. */
+export function AccountName({ name, className }: {
+  name: string;
+  className?: string;
+}) {
+  return (
+    <Tooltip text={name} describes={false} onlyWhenTruncated>
+      {trigger => <span {...trigger} className={clsx(styles["name"], className)}>{name}</span>}
+    </Tooltip>
   );
 }
 
 const typeIcons: Record<TransactionType, typeof Flag> = {
   income: ArrowDownLeft,
   expense: ArrowUpRight,
-  transfer: ArrowLeftRight,
+  transfer: TransferIcon,
   opening_balance: Flag,
   adjustment: CircleEqual,
   buy: TrendingUp,

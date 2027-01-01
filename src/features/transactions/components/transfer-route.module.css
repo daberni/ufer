@@ -1,0 +1,58 @@
+/* A linked transfer's accounts on two aligned lines, joined in the gutter by a bracket that starts at the source like 「 and ends at the target like ↳. */
+.route {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.4;
+}
+.route::before {
+  content: "";
+  position: absolute;
+  top: 0.7em;
+  bottom: 0.7em;
+  left: 2px;
+  width: 7px;
+  border: 1.5px solid var(--muted);
+  border-right: 0;
+  border-bottom-left-radius: 5px;
+  opacity: 0.7;
+}
+.stop {
+  position: relative;
+  min-width: 0;
+  padding-left: 16px;
+}
+/* The arrowhead at the bracket's lower end, pointing at the target. */
+.to::before {
+  content: "";
+  position: absolute;
+  top: 0.7em;
+  left: 6px;
+  width: 4px;
+  height: 4px;
+  margin-top: -2.5px;
+  border: solid var(--muted);
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+  opacity: 0.7;
+}
+.from {
+  color: var(--muted);
+  font-weight: 400;
+}
+.to {
+  color: var(--ink);
+}
+/* Shrunk to the text and raised above the row's edit overlay, so the full-name tooltip appears only over the name. */
+.name {
+  position: relative;
+  z-index: var(--layer-raised);
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -8,7 +8,7 @@ import { useState } from "react";
 import { DateValue } from "@/components/ui/date-value";
 import { money, signedMoney } from "@/lib/money";
 import { TransactionCategory, TransactionCategorySkeleton } from "@/features/transactions/components/transaction-category";
-import { TransactionTypeIcon, TransferDirection, TransferRoute, transferPair } from "@/features/transactions/components/transaction-type";
+import { AccountName, TransactionTypeIcon, TransferDirection, TransferRoute, transferPair } from "@/features/transactions/components/transaction-type";
 import { formatQuantity } from "@/features/securities/components/holding-format";
 import { TransactionEditDialog } from "@/features/transactions/components/transaction-edit-dialog";
 import { SplitTag } from "@/features/transactions/components/transaction-split";
@@ -102,7 +102,7 @@ function TransactionRow({
   const categorizable = countedTransactionTypes.includes(transaction.type) || transaction.category_id !== null;
 
   return (
-    <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"])}>
+    <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"], neutral && styles["routed"])}>
       <th role="rowheader" scope="row" className={styles["payee"]}>
         <div className={clsx(styles["transaction-name"], !showsDescription && styles["title-only"])}>
           <span className={clsx(styles["transaction-icon"], incoming && styles["incoming"])}><TransactionTypeIcon type={transaction.type} /></span>
@@ -141,7 +141,7 @@ function TransactionRow({
       </td>
       {viewedAccountId === "" && (
         <td role="cell" className={styles["account"]}>
-          {route ? <span className={styles["route"]}>{route}</span> : transaction.account_name}
+          {route ?? <AccountName name={transaction.account_name} />}
           {transfer && !route && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
           <span className={styles["account-date"]}><DateValue value={transaction.date} /></span>
         </td>
