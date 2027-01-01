@@ -131,3 +131,18 @@ test("several created settlements of the same amount in the window are possible 
   assert.deepEqual(result.possibleDuplicates, [2]);
   assert.ok((await cashBookings(db, cash)).every(booking => booking.provider_reference.startsWith("manual:")));
 });
+
+test("two created settlements of the same amount on the row's date are possible duplicates and stay untouched", async context => {
+  const db = await isolatedDatabase(context);
+  const cash = await settlementAccount();
+  const account = await depot();
+  const etf = await security();
+
+  await buy(account, cash, etf, "2026-09-10");
+  await buy(account, cash, etf, "2026-09-10");
+  const result = await importCash(cash, [row(2, "2026-09-10", "-11080.00", "Ausführung ORDER Kauf")]);
+
+  assert.deepEqual(result.duplicates, []);
+  assert.deepEqual(result.possibleDuplicates, [2]);
+  assert.ok((await cashBookings(db, cash)).every(booking => booking.provider_reference.startsWith("manual:")));
+});
