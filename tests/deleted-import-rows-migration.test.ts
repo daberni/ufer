@@ -44,11 +44,14 @@ test("changeset 0026 marks the file bookings a bank-linked opening balance was r
     booking("excluded-earlier", "second-bank", "csv:m:7", "2026-08-01", "2026-09-01T08:00:00.000Z", {
       suppressed: "2026-09-01T09:00:00.000Z"
     }),
+    booking("visible-earlier", "second-bank", "csv:m:10", "2026-08-20", "2026-09-01T08:00:00.000Z"),
     booking("second-synced", "second-bank", "bank:3", "2026-09-10", "2026-09-10T08:00:00.000Z"),
     booking("second-opening", "second-bank", "manual:second", "2026-07-31", "2026-09-10T08:00:01.000Z", {
       type: "opening_balance"
     }),
     booking("absorbed-beside-excluded", "second-bank", "csv:m:8", "2026-08-15", "2026-09-11T08:00:00.000Z"),
+    // The opening balance was booked in front of the visible booking, so this newer row added to the balance.
+    booking("added-after-visible", "second-bank", "csv:m:11", "2026-08-25", "2026-09-11T08:00:00.400Z"),
     "INSERT INTO sync_runs(id,started_at,status) VALUES('next','2026-09-12T08:00:00.000Z','SUCCESS')",
     booking("added-after-sync", "second-bank", "csv:m:9", "2026-08-10", "2026-09-13T08:00:00.000Z"),
     booking("manual-opening", "manual", "manual:cash", "2026-09-01", "2026-09-01T08:00:00.000Z", {
@@ -65,5 +68,5 @@ test("changeset 0026 marks the file bookings a bank-linked opening balance was r
   assert.deepEqual((await client.execute(query)).rows, before);
   const marked = await client.execute("SELECT id FROM transactions WHERE in_opening_balance=1 ORDER BY id");
 
-  assert.deepEqual(marked.rows.map(row => row.id), ["absorbed", "absorbed-beside-excluded", "absorbed-next-statement", "before-connection"]);
+  assert.deepEqual(marked.rows.map(row => row.id), ["absorbed", "absorbed-beside-excluded", "absorbed-next-statement", "before-connection", "visible-earlier"]);
 });
