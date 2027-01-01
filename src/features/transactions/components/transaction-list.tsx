@@ -79,8 +79,7 @@ function TransactionRow({
   const [editing, setEditing] = useState(false);
   const pair = transferPair(transaction);
   // Across accounts a linked pair is one row moving money between the user's own accounts, so its amount carries no sign or colour; a list of one account shows its leg with that account's sign and currency.
-  const showsAccount = viewedAccountId === "";
-  const neutral = pair !== null && showsAccount;
+  const neutral = pair !== null && viewedAccountId === "";
   const incoming = !neutral && transaction.amount_minor > 0;
   const arriving = neutral && pair.to.currency !== pair.from.currency ? money(Math.abs(pair.to.amount_minor), pair.to.currency, locale) : null;
   const route = pair && <TransferRoute from={pair.from.account_name} to={pair.to.account_name} />;
@@ -127,9 +126,10 @@ function TransactionRow({
       <td role="cell" className={styles["category"]}>
         {showsType && <span className={styles["type-label"]}>{t(`types.${transaction.type}`)}</span>}
         {!showsType && (transaction.split ? <SplitTag transaction={transaction} split={transaction.split} /> : <TransactionCategory categories={categories} transaction={transaction} />)}
-        {!showsAccount && transfer && <span className={styles["counterpart"]}>{route ?? <TransferDirection transaction={transaction} />}</span>}
+        {/* Without the account column, a transfer names its route below the category. */}
+        {viewedAccountId !== "" && transfer && <span className={styles["counterpart"]}>{route ?? <TransferDirection transaction={transaction} />}</span>}
       </td>
-      {showsAccount && (
+      {viewedAccountId === "" && (
         <td role="cell" className={styles["account"]}>
           {route ? <span className={styles["route"]}>{route}</span> : transaction.account_name}
           {transfer && !route && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
@@ -163,12 +163,11 @@ export function TransactionList({
   transactions
 }: Props) {
   const t = useTranslations("transactions.list");
-  const showsAccount = viewedAccountId === "";
 
   return (
     <div className={styles["table-scroll"]}>
-      <table role="table" className={clsx(styles["table"], showsAccount && styles["with-account"])} aria-label={t("label")}>
-        <TableHeader showsAccount={showsAccount} />
+      <table role="table" className={clsx(styles["table"], viewedAccountId === "" && styles["with-account"])} aria-label={t("label")}>
+        <TableHeader showsAccount={viewedAccountId === ""} />
         <tbody role="rowgroup">
           {transactions.map(transaction => (
             <TransactionRow
