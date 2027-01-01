@@ -14,5 +14,7 @@ type Context = {
 };
 
 export async function DELETE(request: Request, context: Context) {
-  return respond(request, async () => undoFileImport((await context.params).id));
+  return respond(request, async () => undoFileImport((await context.params).id), {
+    access: "session"
+  });
 }
