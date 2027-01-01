@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, asc, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, asc, sql } from "drizzle-orm";
 import { database, type DatabaseTransaction } from "@/server/database/connection";
 import type { Transaction } from "@/server/database/models";
 import { transactions } from "@/server/database/schema";
@@ -6,6 +6,8 @@ import { readActiveAccountIds } from "./booking-accounts";
 import { pairTransfers } from "./transfer-pairing-repository";
 import { notSplit } from "./split-repository";
 import { ruleTypeable } from "./rule-typeability";
+import { createdCounterpartPrefix } from "@/lib/booking-references";
+import { derivedTransactionType } from "@/lib/transaction-types";
 
 // Bounds the bound parameters of each update for both local SQLite and remote libSQL deployments.
 const assignmentChunkSize = 500;
@@ -224,4 +226,67 @@ export async function findRuleTypeableTransactions(tx: DatabaseTransaction, acti
     type_transfer_account_id: transactions.type_transfer_account_id,
     transfer_detected: transactions.transfer_detected
   }).from(transactions).where(and(onActiveAccount(activeAccountIds), ruleTypeable));
+}
+
+/** Transfers a rule typed and pairing linked automatically, on active accounts; a person's type or link excludes them. */
+export async function findRuleLinkedTransfers(tx: DatabaseTransaction, activeAccountIds: string[]) {
+  const rows = await tx.select({
+    ...ruleText,
+    amount_minor: transactions.amount_minor,
+    type: transactions.type,
+    type_rule_id: transactions.type_rule_id,
+    type_transfer_account_id: transactions.type_transfer_account_id,
+    transfer_detected: transactions.transfer_detected
+  }).from(transactions).where(and(onActiveAccount(activeAccountIds), eq(transactions.type_source, "auto"), eq(transactions.transfer_source, "auto"), isNotNull(transactions.transfer_id), isNotNull(transactions.type_rule_id), notSplit));
+
+  return rows.map(row => ({
+    ...row,
+    type_rule_id: String(row.type_rule_id)
+  }));
+}
+
+/**
+ * Ends the automatic links of the given rule-linked transfers. The counterpart Ufer created for a booking is removed; another counterpart stays as its own booking and, unless
+ * a person set its type, returns to the type its amount implies, so the rules and pairing decide it again.
+ */
+export async function releaseRuleTransfers(tx: DatabaseTransaction, ids: string[]) {
+  for (const id of ids) {
+    const subject = await tx.select({
+      transfer_id: transactions.transfer_id
+    }).from(transactions).where(eq(transactions.id, id)).get();
+
+    if (!subject?.transfer_id) {
+      continue;
+    }
+
+    const counterparts = await tx.select({
+      id: transactions.id,
+      provider_reference: transactions.provider_reference,
+      amount_minor: transactions.amount_minor,
+      type_source: transactions.type_source,
+      type_rule_id: transactions.type_rule_id,
+      transfer_detected: transactions.transfer_detected
+    }).from(transactions).where(and(eq(transactions.transfer_id, subject.transfer_id), sql`${transactions.id}<>${id}`));
+
+    await tx.update(transactions).set({
+      transfer_id: null
+    }).where(eq(transactions.id, id));
+
+    for (const counterpart of counterparts) {
+      if (counterpart.provider_reference === `${createdCounterpartPrefix}${id}`) {
+        await tx.delete(transactions).where(eq(transactions.id, counterpart.id));
+
+        continue;
+      }
+
+      const released = counterpart.type_source === "auto" && counterpart.type_rule_id === null ? {
+        type: derivedTransactionType(counterpart.amount_minor, counterpart.transfer_detected === 1)
+      } : {};
+
+      await tx.update(transactions).set({
+        ...released,
+        transfer_id: null
+      }).where(eq(transactions.id, counterpart.id));
+    }
+  }
 }

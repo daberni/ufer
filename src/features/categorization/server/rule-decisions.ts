@@ -139,3 +139,20 @@ export function decideAdoptedTypes(rule: Pick<Rule, "id" | "transaction_type" | 
     type_transfer_account_id: type === "transfer" ? counterpartAccount(rule.transfer_account_id, entry.account_id) : null
   }));
 }
+
+/** A transfer a rule typed that pairing then linked automatically, as applying the rules sees it. */
+export type RuleLinkedTransfer = RuleTypeable & {
+  type_rule_id: string;
+};
+
+/**
+ * The rule-linked transfers whose link no longer matches what the rules decide: a rule now sets another type or counter account, or no rule sets a type any more. Their
+ * automatic link is ended so the rules can set the new type and pairing can link, or create, the counterpart on the new account.
+ */
+export function decideReleasedRuleTransfers(entries: RuleLinkedTransfer[], rules: PreparedRule[]): string[] {
+  return entries.filter(entry => {
+    const assignment = ruleAssignment(entry, rules);
+
+    return assignment.type !== entry.type || assignment.transferAccountId !== entry.type_transfer_account_id;
+  }).map(entry => entry.id);
+}
