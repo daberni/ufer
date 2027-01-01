@@ -83,7 +83,8 @@ function TransactionRow({
   const neutral = pair !== null && viewedAccountId === "";
   const incoming = !neutral && transaction.amount_minor > 0;
   const arriving = neutral && pair.to.currency !== pair.from.currency ? money(Math.abs(pair.to.amount_minor), pair.to.currency, locale) : null;
-  const route = pair && <TransferRoute from={pair.from.account_name} to={pair.to.account_name} />;
+  const route = pair && <TransferRoute from={pair.from.account_name} to={pair.to.account_name} namesType={neutral} />;
+  const typeIcon = <span className={clsx(styles["transaction-icon"], incoming && styles["incoming"])}><TransactionTypeIcon type={transaction.type} /></span>;
   const original = originalAmount(transaction, locale);
   const trade = transaction.trade;
   // A trade's cash side leads with the trade itself; its own entry names the brokerage account below, a linked bank booking keeps its bank text there.
@@ -102,10 +103,11 @@ function TransactionRow({
   const categorizable = countedTransactionTypes.includes(transaction.type) || transaction.category_id !== null;
 
   return (
-    <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"], neutral && styles["routed"])}>
+    <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"])}>
       <th role="rowheader" scope="row" className={styles["payee"]}>
         <div className={clsx(styles["transaction-name"], !showsDescription && styles["title-only"])}>
-          <span className={clsx(styles["transaction-icon"], incoming && styles["incoming"])}><TransactionTypeIcon type={transaction.type} /></span>
+          {/* The type icon stands beside the account, or beside the payee where the list has no account column. */}
+          {viewedAccountId !== "" && typeIcon}
           <strong className={styles["name"]}>
             <button
               className={styles["edit-transaction"]}
@@ -141,8 +143,16 @@ function TransactionRow({
       </td>
       {viewedAccountId === "" && (
         <td role="cell" className={styles["account"]}>
-          {route ?? <AccountName name={transaction.account_name} />}
-          {transfer && !route && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
+          {/* A linked transfer's route brings its own icon in place of the type icon. */}
+          {route ?? (
+            <span className={styles["account-with-type"]}>
+              {typeIcon}
+              <span className={styles["account-lines"]}>
+                <AccountName name={transaction.account_name} />
+                {transfer && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
+              </span>
+            </span>
+          )}
           <span className={styles["account-date"]}><DateValue value={transaction.date} /></span>
         </td>
       )}

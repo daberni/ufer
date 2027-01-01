@@ -1,42 +1,24 @@
-/* A linked transfer's accounts on two aligned lines, joined in the gutter by a bracket that starts at the source like 「 and ends at the target like ↳. */
+/* A linked transfer's accounts on two aligned lines. The transfer icon beside them is scaled so its dot sits at the source's line and its arrow at the target's. */
 .route {
-  position: relative;
+  --route-line: 1.5em;
   display: grid;
-  gap: 2px;
+  grid-template-columns: var(--route-gutter, 2.25em) minmax(0, 1fr);
+  grid-auto-rows: var(--route-line);
+  column-gap: var(--route-gap, var(--space-2));
+  line-height: var(--route-line);
+}
+.bracket {
+  grid-row: 1 / span 2;
+  place-self: center;
+  /* The icon's dot and arrow are 14 of 24 units apart; this makes that distance one line. */
+  width: calc(var(--route-line) * 24 / 14);
+  height: calc(var(--route-line) * 24 / 14);
+  color: var(--muted);
+}
+.from,
+.to {
+  grid-column: 2;
   min-width: 0;
-  max-width: 100%;
-  line-height: 1.4;
-}
-.route::before {
-  content: "";
-  position: absolute;
-  top: 0.7em;
-  bottom: 0.7em;
-  left: 2px;
-  width: 7px;
-  border: 1.5px solid var(--muted);
-  border-right: 0;
-  border-bottom-left-radius: 5px;
-  opacity: 0.7;
-}
-.stop {
-  position: relative;
-  min-width: 0;
-  padding-left: 16px;
-}
-/* The arrowhead at the bracket's lower end, pointing at the target. */
-.to::before {
-  content: "";
-  position: absolute;
-  top: 0.7em;
-  left: 6px;
-  width: 4px;
-  height: 4px;
-  margin-top: -2.5px;
-  border: solid var(--muted);
-  border-width: 1.5px 1.5px 0 0;
-  transform: rotate(45deg);
-  opacity: 0.7;
 }
 .from {
   color: var(--muted);
