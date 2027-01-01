@@ -182,9 +182,6 @@
   align-items: center;
   column-gap: var(--space-3);
 }
-.counterpart.account-with-type {
-  display: grid;
-}
 .account-lines {
   min-width: 0;
 }
@@ -374,33 +371,6 @@
     margin-top: var(--space-2);
     padding-top: var(--space-3);
     border-top: 1px solid var(--border);
-  }
-  /* Without an account cell, a transfer's accounts take its place in the header, so the cell spans the card and its category keeps the footer. */
-  .category-with-route {
-    grid-row: 1 / span 4;
-    display: grid;
-    grid-template-columns: subgrid;
-    grid-template-rows: subgrid;
-    gap: normal;
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-  }
-  .category-with-route > :first-child {
-    grid-row: 4;
-    grid-column: 1 / -1;
-    margin-top: var(--space-2);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--border);
-  }
-  .category-with-route > .counterpart {
-    grid-row: 1;
-    grid-column: 1;
-    align-self: center;
-    margin-top: 0;
-    font-size: var(--text-sm);
-    font-weight: 500;
-    line-height: 1.6;
   }
 }
 
