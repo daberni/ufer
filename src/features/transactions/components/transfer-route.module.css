@@ -1,9 +1,51 @@
-/* A linked transfer's accounts on separate lines, left-aligned, with a small arrow line between them. */
+/* A linked transfer's accounts as a route rail: both names aligned, a hollow dot for the source and a filled dot for the target, joined by a line between the dot centres. */
 .route {
+  position: relative;
   display: grid;
-  justify-items: start;
+  gap: 2px;
   min-width: 0;
   max-width: 100%;
+  line-height: 1.4;
+}
+.route::before {
+  content: "";
+  position: absolute;
+  top: 0.7em;
+  bottom: 0.7em;
+  left: 3px;
+  width: 1px;
+  background: var(--muted);
+  opacity: 0.5;
+}
+.stop {
+  position: relative;
+  min-width: 0;
+  padding-left: 14px;
+}
+.stop::before {
+  content: "";
+  position: absolute;
+  top: 0.7em;
+  left: 0;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  border-radius: var(--radius-full);
+}
+.from {
+  color: var(--muted);
+  font-weight: 400;
+}
+.from::before {
+  border: 1.5px solid var(--muted);
+  background: var(--surface-muted);
+}
+.to {
+  color: var(--ink);
+}
+.to::before {
+  background: var(--green-text);
 }
 /* Shrunk to the text and raised above the row's edit overlay, so the full-name tooltip appears only over the name. */
 .name {
@@ -15,17 +57,4 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.from {
-  color: var(--muted);
-  font-weight: 400;
-}
-.to {
-  color: var(--ink);
-}
-.arrow {
-  display: flex;
-  height: 14px;
-  align-items: center;
-  color: var(--muted);
 }

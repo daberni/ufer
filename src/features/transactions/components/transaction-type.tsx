@@ -1,6 +1,6 @@
 import styles from "./transfer-route.module.css";
 
-import { ArrowDown, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CircleEqual, Flag, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CircleEqual, Flag, TrendingDown, TrendingUp } from "lucide-react";
 import { clsx } from "clsx";
 import { useTranslations } from "next-intl";
 import ui from "../../../components/ui/primitives.module.css";
@@ -55,22 +55,19 @@ export function transferPair(transaction: Transaction) {
   };
 }
 
-/** A linked transfer as its source account above its target account, joined by a downward arrow, the same on both accounts' rows. */
+/** A linked transfer as its source account above its target account, joined by a route rail, the same on both accounts' rows. */
 export function TransferRoute({ from, to }: {
   from: string;
   to: string;
 }) {
   const t = useTranslations("transactions.transfer");
 
-  // The names stay aligned with a small arrow line between them; each is cut off on its own and shows the full name as a tooltip.
+  // A route rail: a hollow dot for the source and a filled dot for the target, joined by a line, keeps both names aligned without an arrow.
   return (
     <span className={styles["route"]}>
-      <AccountName name={from} className={styles["from"]} />
-      <span className={styles["arrow"]}>
-        <span className={ui["visually-hidden"]}>{` ${t("routeTo")} `}</span>
-        <ArrowDown size={12} aria-hidden="true" />
-      </span>
-      <AccountName name={to} className={styles["to"]} />
+      <span className={clsx(styles["stop"], styles["from"])}><AccountName name={from} /></span>
+      <span className={ui["visually-hidden"]}>{` ${t("routeTo")} `}</span>
+      <span className={clsx(styles["stop"], styles["to"])}><AccountName name={to} /></span>
     </span>
   );
 }
