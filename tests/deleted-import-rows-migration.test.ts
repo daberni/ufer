@@ -24,6 +24,7 @@ test("changeset 0026 marks the file bookings a bank-linked opening balance was r
     "INSERT INTO accounts(id,name,kind,provider) VALUES('bank','Synthetic bank','checking','enable_banking')",
     "INSERT INTO accounts(id,name,kind,provider) VALUES('second-bank','Synthetic second bank','checking','enable_banking')",
     "INSERT INTO accounts(id,name,kind,provider) VALUES('connected','Synthetic connected','checking','enable_banking')",
+    "INSERT INTO accounts(id,name,kind,provider) VALUES('empty','Synthetic empty','checking','enable_banking')",
     "INSERT INTO accounts(id,name,kind,provider) VALUES('manual','Synthetic cash','checking','manual')",
     "INSERT INTO balance_snapshots(id,account_id,observed_at,amount_minor,source) VALUES('first','bank','2026-09-10',100000,'sync')",
     // Imported while the account was still manual, so the opening balance was booked around it.
@@ -65,6 +66,14 @@ test("changeset 0026 marks the file bookings a bank-linked opening balance was r
     booking("absorbed-after-connection", "connected", "csv:m:14", "2026-08-01", "2026-09-13T08:00:00.000Z"),
     "INSERT INTO sync_runs(id,started_at,status) VALUES('next','2026-09-12T08:00:00.000Z','SUCCESS')",
     booking("added-after-sync", "second-bank", "csv:m:9", "2026-08-10", "2026-09-13T08:00:00.000Z"),
+    // The first sync reported a balance without bookings, and a later one inserted the first.
+    "INSERT INTO sync_runs(id,started_at,finished_at,status) VALUES('without-bookings','2026-09-10T07:00:00.000Z','2026-09-10T07:00:05.000Z','SUCCESS')",
+    "INSERT INTO sync_runs(id,started_at,finished_at,status) VALUES('with-booking','2026-09-12T09:00:00.000Z','2026-09-12T09:00:05.000Z','SUCCESS')",
+    booking("empty-opening", "empty", "manual:empty", "2026-09-10", "2026-09-10T07:00:02.000Z", {
+      type: "opening_balance"
+    }),
+    booking("absorbed-before-first-booking", "empty", "csv:m:15", "2026-08-15", "2026-09-11T08:00:00.000Z"),
+    booking("first-on-empty", "empty", "bank:5", "2026-09-12", "2026-09-12T09:00:00.000Z"),
     booking("manual-opening", "manual", "manual:cash", "2026-09-01", "2026-09-01T08:00:00.000Z", {
       type: "opening_balance"
     }),
@@ -79,5 +88,5 @@ test("changeset 0026 marks the file bookings a bank-linked opening balance was r
   assert.deepEqual((await client.execute(query)).rows, before);
   const marked = await client.execute("SELECT id FROM transactions WHERE in_opening_balance=1 ORDER BY id");
 
-  assert.deepEqual(marked.rows.map(row => row.id), ["absorbed", "absorbed-after-connection", "absorbed-beside-excluded", "absorbed-next-statement", "before-connection", "visible-earlier"]);
+  assert.deepEqual(marked.rows.map(row => row.id), ["absorbed", "absorbed-after-connection", "absorbed-before-first-booking", "absorbed-beside-excluded", "absorbed-next-statement", "before-connection", "visible-earlier"]);
 });
