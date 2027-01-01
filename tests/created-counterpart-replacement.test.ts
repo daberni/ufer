@@ -146,6 +146,8 @@ test("an imported booking replaces the counterpart Ufer created, keeps its link 
   assert.equal(replaced.counterparty, "Dauerauftrag Sparen");
   assert.equal(replaced.amount_minor, 10_000);
   assert.equal(replaced.transfer_id, source.transfer_id);
+  // The entered leg follows the imported booking's date, as with any imported booking it is linked with.
+  assert.equal(source.date, "2024-03-02");
   assert.notEqual(replaced.transfer_id, null);
   assert.equal(replaced.type, "transfer");
   assert.equal(replaced.category_id, "synthetic-category");

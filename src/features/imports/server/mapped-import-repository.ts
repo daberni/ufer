@@ -1,5 +1,8 @@
 import { keepBankOpeningBalanceFirst } from "@/features/transactions/server/opening-balance-repository";
 import { bookableAccount } from "@/features/transactions/server/booking-accounts";
+import { alignEnteredLeg } from "@/features/transactions/server/transfer-link-repository";
+import { enteredInUfer } from "@/features/transactions/server/transfer-rules";
+import { findCounterpart, findSubject } from "@/features/transactions/server/transfer-subjects";
 import type { ImportType } from "../import-rows";
 import { randomUUID } from "node:crypto";
 import { and, between, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
@@ -267,15 +270,23 @@ export async function updateSourceFields(tx: DatabaseTransaction, accountId: str
 
 /**
  * Turns a counterpart Ufer created for a transfer into the real booking a row delivers: it takes the row's reference, date and source text, so unlinking keeps it and importing the file again finds it.
- * Its transfer link, category, type, payee and description overrides and hidden state stay, and its amount already equals the row's, as matching requires.
+ * Its transfer link, category, type, payee and description overrides and hidden state stay, and its amount already equals the row's, as matching requires. A leg entered in Ufer on the other side now follows the imported booking's date, as with any imported booking it is linked with.
  */
 export async function replaceCreatedCounterpart(tx: DatabaseTransaction, accountId: string, reference: string, entry: MappedEntry) {
-  await tx.update(transactions).set({
+  const [replaced] = await tx.update(transactions).set({
     provider_reference: entry.reference,
     date: entry.date,
     counterparty: entry.counterparty,
     description: entry.description
-  }).where(and(eq(transactions.account_id, accountId), eq(transactions.provider_reference, reference)));
+  }).where(and(eq(transactions.account_id, accountId), eq(transactions.provider_reference, reference))).returning({
+    id: transactions.id
+  });
+  const imported = replaced ? await findSubject(tx, replaced.id) : undefined;
+  const entered = imported ? await findCounterpart(tx, imported) : undefined;
+
+  if (imported && entered && enteredInUfer(entered)) {
+    await alignEnteredLeg(tx, entered, imported);
+  }
 }
 
 /** Saves the parts of the split bookings just inserted; a booking that already existed keeps whatever split it has, so importing again adds no parts. */
