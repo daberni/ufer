@@ -33,7 +33,7 @@
   border-radius: var(--radius-md);
 }
 .table:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 .table table {
@@ -109,6 +109,11 @@
 }
 .note {
   color: var(--muted);
+}
+/* Its own line that wraps within the date column, which does not wrap otherwise. */
+.imported {
+  display: block;
+  white-space: normal;
 }
 .warning {
   display: block;

@@ -118,9 +118,25 @@ async function saveAccountRows(tx: DatabaseTransaction, {
   // Later batches of this import pass the saved rows back as consumed, so rows of the same file never match each other by content.
   const saved = await insertEntries(tx, accountId, fresh);
 
+  // A converted counterpart carries the row's reference from now on, which later batches must see as matched.
+  const converted = new Map<string, string>();
+
   for (const update of plan.updates) {
-    await updateSourceFields(tx, accountId, update.reference, entries[update.index], update.changes.includes("type"));
+    const imported = update.changes.includes("imported");
+
+    await updateSourceFields(tx, accountId, update.reference, entries[update.index], update.changes.includes("type"), imported);
+
+    if (imported) {
+      converted.set(update.reference, entries[update.index].reference);
+    }
   }
+
+  const current = <T extends {
+    reference: string;
+  }>(booking: T) => ({
+    ...booking,
+    reference: converted.get(booking.reference) ?? booking.reference
+  });
 
   await keepOpeningBeforeImported(tx, accountId, saved.map(row => row.id));
 
@@ -134,7 +150,7 @@ async function saveAccountRows(tx: DatabaseTransaction, {
   return {
     duplicates: found.duplicates,
     possible: found.possible,
-    matched: [...found.matched.filter(booking => !plan.released.has(booking.reference)), ...plan.adopted, ...saved.map(row => ({
+    matched: [...found.matched.filter(booking => !plan.released.has(booking.reference)).map(current), ...plan.adopted.map(current), ...saved.map(row => ({
       reference: row.reference,
       date: row.date
     }))],

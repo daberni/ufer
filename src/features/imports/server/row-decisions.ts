@@ -1,5 +1,5 @@
 import { sourceChanges, type CandidateRef, type MatchedBooking, type RowDecision, type SentRowMatch, type SourceField } from "../reimport-decisions";
-import { manualEntryPrefix } from "@/lib/booking-references";
+import { createdCounterpartPrefix, manualEntryPrefix } from "@/lib/booking-references";
 import type { ExistingBooking, findDuplicates } from "./duplicate-matching";
 import type { MappedEntry } from "./mapped-import-repository";
 
@@ -184,7 +184,13 @@ export function describeMatches(entries: MappedEntry[], found: Found) {
   };
 }
 
-/** A booking a person entered by hand holds their own text in its source fields, so an import never rewrites it. */
-function updatableChanges(booking: StoredBooking, entry: MappedEntry) {
-  return booking.reference.startsWith(manualEntryPrefix) ? [] : sourceChanges(booking, entry);
+/** A booking a person entered by hand holds their own text in its source fields, so an import never rewrites it; a created counterpart always becomes the imported booking. */
+function updatableChanges(booking: StoredBooking, entry: MappedEntry): SourceField[] {
+  if (booking.reference.startsWith(manualEntryPrefix)) {
+    return [];
+  }
+
+  const changes = sourceChanges(booking, entry);
+
+  return booking.reference.startsWith(createdCounterpartPrefix) ? [...changes, "imported"] : changes;
 }

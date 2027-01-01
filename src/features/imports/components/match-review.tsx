@@ -292,7 +292,10 @@ function MatchRows({
             {allowedDecisions(match).map(action => <option key={action} value={action}>{t(`review.decisions.${action}`)}</option>)}
           </Select>
         </td>
-        <td className={styles["nowrap"]}><DateValue value={row?.date ?? null} /></td>
+        <td className={styles["nowrap"]}>
+          <DateValue value={row?.date ?? null} />
+          {changes.has("imported") && <span className={clsx(styles["note"], styles["imported"])}>{t("review.becomesImported")}</span>}
+        </td>
         <td className={styles["amount"]}>{row ? fileAmount(row.amount, currency, locale) : "—"}</td>
         <td>{field("payee", row?.payee ?? "", candidate.payee, candidate.payeeOverride)}</td>
         <td>{field("description", match.description, candidate.description, candidate.descriptionOverride)}</td>

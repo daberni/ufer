@@ -253,11 +253,17 @@ export async function keepOpeningBeforeImported(tx: DatabaseTransaction, account
   await keepBankOpeningBalanceFirst(tx, accountId, insertedIds.length ? inArray(transactions.id, insertedIds) : undefined);
 }
 
-/** Writes a matched row's payee and description, and its type when the file states one the booking may take, onto the source fields; overrides, category, splits and links are separate and stay. */
-export async function updateSourceFields(tx: DatabaseTransaction, accountId: string, reference: string, entry: MappedEntry, withType: boolean) {
+/**
+ * Writes a matched row's payee and description, and its type when the file states one the booking may take, onto the source fields; overrides, category, splits and links are separate and stay.
+ * With `imported`, a counterpart Ufer created takes the row's reference and so becomes the imported booking: unlinking keeps it and importing the file again finds it.
+ */
+export async function updateSourceFields(tx: DatabaseTransaction, accountId: string, reference: string, entry: MappedEntry, withType: boolean, imported: boolean) {
   await tx.update(transactions).set({
     counterparty: entry.counterparty,
     description: entry.description,
+    ...(imported ? {
+      provider_reference: entry.reference
+    } : {}),
     ...(withType && entry.fileType ? {
       type: entry.fileType,
       transfer_detected: entry.fileType === "transfer" ? 1 : 0
