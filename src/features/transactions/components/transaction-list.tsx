@@ -16,6 +16,7 @@ import type { Transaction } from "@/features/transactions/types";
 import { useLocale } from "@/client/locale-provider";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useTranslations } from "next-intl";
+import { countedTransactionTypes } from "@/lib/transaction-types";
 
 type Props = {
   categories: Category[];
@@ -75,6 +76,8 @@ function TransactionRow({
   const subject = transaction.counterparty || transaction.description || t(`types.${transaction.type}`);
   // Without a payee the description is already the title, so it is not repeated below.
   const showsDescription = Boolean(transaction.counterparty) || !transaction.description;
+  // Transfers, balance entries and trade legs never count in reports, so without a category they show their type rather than "Uncategorized".
+  const showsType = !countedTransactionTypes.includes(transaction.type) && transaction.category_id === null && !transaction.split;
 
   return (
     <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"])}>
@@ -109,7 +112,8 @@ function TransactionRow({
         {editing && <TransactionEditDialog transaction={transaction} close={() => setEditing(false)} />}
       </th>
       <td role="cell" className={styles["category"]}>
-        {transaction.split ? <SplitTag transaction={transaction} split={transaction.split} /> : <TransactionCategory categories={categories} transaction={transaction} />}
+        {showsType && <span className={styles["type-label"]}>{t(`types.${transaction.type}`)}</span>}
+        {!showsType && (transaction.split ? <SplitTag transaction={transaction} split={transaction.split} /> : <TransactionCategory categories={categories} transaction={transaction} />)}
       </td>
       <td role="cell" className={styles["account"]}>
         {transaction.account_name}

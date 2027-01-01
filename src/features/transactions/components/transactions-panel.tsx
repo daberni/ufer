@@ -4,11 +4,12 @@ import ui from "../../../components/ui/primitives.module.css";
 
 import { clsx } from "clsx";
 import Link from "next/link";
-import { useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import styles from "./transactions-panel.module.css";
 import { ArrowDownToLine, ArrowRight, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { Empty } from "@/components/ui/empty-state";
 import { TransactionRuleProvider } from "./transaction-rule-provider";
+import { NoMatchingTransactions } from "./no-matching-transactions";
 import { TransactionList, TransactionListSkeleton } from "@/features/transactions/components/transaction-list";
 import { ManualTransactionDialog } from "@/features/transactions/components/manual-transaction-dialog";
 import { activeAccounts, bookableManualAccounts, useAccounts } from "@/features/accounts/queries";
@@ -33,7 +34,7 @@ import { useTranslations } from "next-intl";
 type Props = {
   categories: Area<Category[]>;
   list: Area<TransactionPage>;
-  /** Replaces the first-use empty state, such as for a selected sync run without listed transactions. */
+  /** Replaces the empty state, such as for a selected sync run without listed transactions. */
   emptyState?: ReactNode;
   /** The page shown, after correcting a page past the last one. */
   page: number;
@@ -160,6 +161,7 @@ export function TransactionsPanel(props: Props) {
             <TransactionPages
               categories={categories.data}
               emptyState={emptyState}
+              headingRef={headingRef}
               list={list}
               page={page}
               view={view}
@@ -176,15 +178,18 @@ export function TransactionsPanel(props: Props) {
 function TransactionPages({
   categories,
   emptyState,
+  headingRef,
   list,
   page,
   view
 }: Pick<Props, "emptyState" | "page" | "view"> & {
   categories: Category[];
+  headingRef: RefObject<HTMLHeadingElement | null>;
   list: AreaResult<TransactionPage>;
 }) {
   const t = useTranslations("transactions.panel");
   const {
+    hasTransactions,
     transactionCount,
     transactions
   } = list.data;
@@ -192,13 +197,25 @@ function TransactionPages({
 
   // An empty page with matches elsewhere is a page past the end, which the list view corrects; it is not an empty history.
   const noMatches = transactionCount === 0;
+  const firstUse = <Empty title={t("emptyTitle")}>{t("empty")}</Empty>;
+
+  // The new page starts at the list's heading, which also keeps focus when the pressed button becomes disabled on the first or last page.
+  function showPage(next: number) {
+    setPage(next);
+    headingRef.current?.scrollIntoView({
+      block: "start"
+    });
+    headingRef.current?.focus({
+      preventScroll: true
+    });
+  }
 
   return (
     <>
       <div {...areaProps(list.status)}>
-        {visibleTransactions.length ? <TransactionList categories={categories} transactions={visibleTransactions} /> : noMatches && (emptyState ?? <Empty title={t("emptyTitle")}>{t("empty")}</Empty>)}
+        {visibleTransactions.length ? <TransactionList categories={categories} transactions={visibleTransactions} /> : noMatches && (emptyState ?? (hasTransactions ? <NoMatchingTransactions headingRef={headingRef} view={view} /> : firstUse))}
       </div>
-      {view !== "overview" && <TransactionPagination list={list} page={page} onPage={setPage} />}
+      {view !== "overview" && <TransactionPagination list={list} page={page} onPage={showPage} />}
     </>
   );
 }

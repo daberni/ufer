@@ -10,6 +10,14 @@ import { stubCssModules } from "./fixtures/css-modules";
 
 stubCssModules();
 
+// A categorized transfer keeps its category picker; an uncategorized one shows its type instead.
+const savings = {
+  id: "synthetic-savings",
+  name: "Synthetic savings goal",
+  color: "#4f8a5b",
+  icon: null
+};
+
 const transfer: Transaction = {
   trade: null,
   id: "transfer-row",
@@ -26,7 +34,7 @@ const transfer: Transaction = {
   source_description: "Standing order",
   hidden: false,
   account_name: "Synthetic checking",
-  category_id: null,
+  category_id: savings.id,
   category_source: "rule",
   category_rule_id: null,
   automatic_assignment: null,
@@ -68,7 +76,7 @@ test("editing a row opens its dialog and restores focus without turning category
     }
   }, createElement(TransactionList, {
     transactions: [transfer],
-    categories: []
+    categories: [savings]
   }))));
   const row = screen.getAllByRole("row")[1];
   const edit = within(row).getByRole("button", {
@@ -115,7 +123,7 @@ for (const archived of [{
         ...transfer,
         ...archived
       }],
-      categories: []
+      categories: [savings]
     }))));
     const row = screen.getAllByRole("row")[1];
 
@@ -125,3 +133,26 @@ for (const archived of [{
     assert.ok(within(row).getByRole("combobox"));
   });
 }
+
+test("an uncategorized transfer shows its type instead of a category picker, since it never counts in reports", async context => {
+  const environment = browser(context);
+  const { TransactionList } = await import("../src/features/transactions/components/transaction-list");
+  const { TransactionRuleProvider } = await import("../src/features/transactions/components/transaction-rule-provider");
+  const screen = render(withQueryClient(environment.queryClient, createElement(TransactionRuleProvider, {
+    fallbackFocus: {
+      current: null
+    }
+  }, createElement(TransactionList, {
+    transactions: [{
+      ...transfer,
+      category_id: null
+    }],
+    categories: [savings]
+  }))));
+  const row = screen.getAllByRole("row")[1];
+
+  assert.equal(within(row).queryByRole("combobox"), null);
+  assert.ok(within(row).getByRole("cell", {
+    name: "Transfer"
+  }));
+});

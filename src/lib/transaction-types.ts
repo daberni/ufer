@@ -3,6 +3,9 @@ export const transactionTypes = ["income", "expense", "transfer", "opening_balan
 
 export type TransactionType = typeof transactionTypes[number];
 
+/** Types that count toward cash flow and reports, and so need a category. */
+export const countedTransactionTypes: readonly TransactionType[] = ["income", "expense"];
+
 /** Types only a security trade sets on its cash leg; a person never chooses them for a booking. */
 export const tradeTransactionTypes: readonly TransactionType[] = ["buy", "sell"];
 

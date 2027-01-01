@@ -163,6 +163,15 @@
     "loadFailed": "Deine Buchungen konnten nicht geladen werden",
     "emptyTitle": "Hier beginnt deine Finanzgeschichte.",
     "empty": "Verbinde ein Bankkonto und synchronisiere oder importiere deine bisherigen Buchungen aus einer Datei.",
+    "noMatches": {
+      "title": "Keine passenden Buchungen",
+      "periodTitle": "Keine Buchungen in diesem Zeitraum",
+      "filtered": "Keine Buchungen passen zu Suche und Filtern.",
+      "filteredInPeriod": "Keine Buchungen in diesem Zeitraum passen zu Suche und Filtern.",
+      "period": "In anderen Zeiträumen gibt es möglicherweise Buchungen.",
+      "resetFilters": "Filter zurücksetzen",
+      "allPeriods": "Alle Zeiträume durchsuchen"
+    },
     "range": "{first, number}–{last, number} von {total, number}",
     "previous": "Zurück",
     "next": "Weiter"
