@@ -139,8 +139,6 @@ export type TransactionPage = {
   syncRun: Pick<SyncRun, "id" | "started_at" | "status" | "inserted_count"> | null;
   /** Whether any booking exists, regardless of period, search and filters. */
   hasTransactions: boolean;
-  /** Whether the list spans accounts and so shows a linked transfer pair once, with its amounts unsigned; an account's own list shows that account's signed leg. */
-  pairsTransfers: boolean;
   /** Matches across all pages. */
   transactionCount: number;
   transactions: Transaction[];

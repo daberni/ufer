@@ -22,8 +22,6 @@ type Props = {
   categories: Category[];
   /** False on an account's own page, where every row belongs to that account; transfers then name their counter account below the category. */
   showsAccount: boolean;
-  /** Whether the list spans accounts and shows a linked transfer pair once with unsigned amounts. */
-  pairsTransfers: boolean;
   transactions: Transaction[];
 };
 
@@ -70,20 +68,18 @@ function originalAmount(transaction: Transaction, locale: string) {
 function TransactionRow({
   categories,
   showsAccount,
-  pairsTransfers,
   transaction
 }: {
   categories: Category[];
   showsAccount: boolean;
-  pairsTransfers: boolean;
   transaction: Transaction;
 }) {
   const locale = useLocale();
   const t = useTranslations("transactions");
   const [editing, setEditing] = useState(false);
   const pair = transferPair(transaction);
-  // A pair listed once across accounts moves money between the user's own accounts, so its amount carries no sign or colour.
-  const neutral = pairsTransfers && pair !== null;
+  // Across accounts a linked pair is one row moving money between the user's own accounts, so its amount carries no sign or colour; an account's page keeps its leg's sign.
+  const neutral = showsAccount && pair !== null;
   const incoming = !neutral && transaction.amount_minor > 0;
   const arriving = neutral && pair.to.currency !== pair.from.currency ? money(Math.abs(pair.to.amount_minor), pair.to.currency, locale) : null;
   const route = pair && <TransferRoute from={pair.from.account_name} to={pair.to.account_name} />;
@@ -163,7 +159,6 @@ function TransactionRow({
 export function TransactionList({
   categories,
   showsAccount,
-  pairsTransfers,
   transactions
 }: Props) {
   const t = useTranslations("transactions.list");
@@ -178,7 +173,6 @@ export function TransactionList({
               key={transaction.id}
               categories={categories}
               showsAccount={showsAccount}
-              pairsTransfers={pairsTransfers}
               transaction={transaction}
             />
           ))}

@@ -79,7 +79,6 @@ test("editing a row opens its dialog and restores focus without turning category
     }
   }, createElement(TransactionList, {
     showsAccount: true,
-    pairsTransfers: true,
     transactions: [transfer],
     categories: [savings]
   }))));
@@ -145,7 +144,6 @@ test("a linked transfer keeps its leg's sign on an account page and shows the ar
     }
   }, createElement(TransactionList, {
     showsAccount: false,
-    pairsTransfers: false,
     transactions: [incoming],
     categories: [savings]
   }))));
@@ -161,7 +159,6 @@ test("a linked transfer keeps its leg's sign on an account page and shows the ar
     }
   }, createElement(TransactionList, {
     showsAccount: true,
-    pairsTransfers: true,
     transactions: [foreign],
     categories: [savings]
   }))));
@@ -185,7 +182,6 @@ for (const archived of [{
       }
     }, createElement(TransactionList, {
       showsAccount: true,
-      pairsTransfers: true,
       transactions: [{
         ...transfer,
         ...archived
@@ -211,7 +207,6 @@ test("an uncategorized transfer shows its type instead of a category picker, sin
     }
   }, createElement(TransactionList, {
     showsAccount: true,
-    pairsTransfers: true,
     transactions: [{
       ...transfer,
       category_id: null

@@ -122,7 +122,6 @@ export async function readTransactionPage<Run extends ListedSyncRun>(filters: Da
       page: filters.page,
       syncRun: null,
       hasTransactions,
-      pairsTransfers: !filters.accountId,
       transactionCount: 0,
       transactions: []
     };
@@ -161,7 +160,6 @@ export async function readTransactionPage<Run extends ListedSyncRun>(filters: Da
     page: filters.page,
     syncRun,
     hasTransactions,
-    pairsTransfers,
     transactionCount: Number(count[0].n),
     transactions: await toTransactions(transactions)
   };

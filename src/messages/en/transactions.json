@@ -42,7 +42,6 @@
     "label": "Category for {subject}"
   },
   "edit": {
-    "loadingCounterpart": "Loading the other booking…",
     "eyebrow": "Transaction",
     "tradeEyebrow": "Trade",
     "buyOf": "Buy of {security}",
@@ -193,7 +192,6 @@
     "created": "{count, plural, =0 {Rule created.} one {Rule created; # transaction categorized.} other {Rule created; # transactions categorized.}}"
   },
   "facts": {
-    "openCounterpart": "Open the booking on {account}",
     "date": "Date",
     "bookingDate": "Booked by the bank",
     "account": "Account",

@@ -42,7 +42,6 @@
     "label": "Kategorie für {subject}"
   },
   "edit": {
-    "loadingCounterpart": "Die andere Buchung wird geladen …",
     "eyebrow": "Buchung",
     "tradeEyebrow": "Trade",
     "buyOf": "Kauf von {security}",
@@ -193,7 +192,6 @@
     "created": "{count, plural, =0 {Regel erstellt.} one {Regel erstellt; # Buchung kategorisiert.} other {Regel erstellt; # Buchungen kategorisiert.}}"
   },
   "facts": {
-    "openCounterpart": "Buchung auf {account} öffnen",
     "date": "Datum",
     "bookingDate": "Von der Bank gebucht",
     "account": "Konto",

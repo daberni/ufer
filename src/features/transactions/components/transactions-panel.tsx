@@ -217,7 +217,6 @@ function TransactionPages({
           <TransactionList
             categories={categories}
             showsAccount={view !== "account"}
-            pairsTransfers={list.data.pairsTransfers}
             transactions={visibleTransactions}
           />
         ) : noMatches && (emptyState ?? (hasTransactions ? <NoMatchingTransactions headingRef={headingRef} view={view} /> : firstUse))}

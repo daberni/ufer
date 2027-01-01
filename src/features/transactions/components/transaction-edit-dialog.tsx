@@ -2,15 +2,15 @@
 
 import ui from "../../../components/ui/primitives.module.css";
 
-import { createContext, useContext, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { clsx } from "clsx";
 import { Temporal } from "temporal-polyfill";
 import { ChartNoAxesCombined, Check, Sigma, Split, Trash2 } from "lucide-react";
 import { SigmaOff } from "./sigma-off-icon";
 import styles from "./transaction-type.module.css";
-import { apiGet, toFailure, type Failure } from "@/client/api";
-import { Dialog, useLeaveDialog } from "@/components/ui/dialog";
+import { toFailure, type Failure } from "@/client/api";
+import { Dialog } from "@/components/ui/dialog";
 import { FormError } from "@/components/ui/form-error";
 import { Select } from "@/components/ui/select";
 import { CategoryPicker } from "@/features/categorization/components/category-picker";
@@ -28,7 +28,7 @@ import { draftEdits, draftState, initialDraft } from "@/features/transactions/sp
 import { SplitEditor } from "./transaction-split";
 import { TransferDirection } from "./transaction-type";
 import { PayeeInput } from "./payee-input";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/client/query-keys";
 import { activeAccounts } from "@/features/accounts/queries";
 import type { Account } from "@/features/accounts/types";
@@ -132,54 +132,7 @@ type Step = "edit" | "delete" | "hide" | "trade";
 /**
  * Edits a transaction's type, category and, for a transfer, where it goes. A transaction entered in Ufer also edits its date, amount, payee and description and can be deleted; an imported one overrides its payee and description and can be hidden. One Save stores everything.
  */
-/** Switches the dialog to the other booking of a linked transfer; null when the booking has none. */
-const OpenCounterpart = createContext<(() => void) | null>(null);
-
 export function TransactionEditDialog({
-  transaction,
-  depotId,
-  close
-}: Props) {
-  const [counterpartOpen, setCounterpartOpen] = useState(false);
-
-  // A linked pair is listed once across accounts, so its other booking is opened from here to be edited.
-  if (counterpartOpen && transaction.counterpart) {
-    return <LinkedBookingDialog transactionId={transaction.counterpart.id} close={close} />;
-  }
-
-  return (
-    <OpenCounterpart.Provider value={transaction.counterpart ? () => setCounterpartOpen(true) : null}>
-      <BookingEditDialog transaction={transaction} depotId={depotId} close={close} />
-    </OpenCounterpart.Provider>
-  );
-}
-
-/** Loads the other booking of a linked transfer and edits it in the same dialog. */
-function LinkedBookingDialog({
-  transactionId,
-  close
-}: {
-  transactionId: string;
-  close: () => void;
-}) {
-  const t = useTranslations("transactions.edit");
-  const booking = useQuery({
-    queryKey: [...queryKeys.transactions.all(), "booking", transactionId],
-    queryFn: ({ signal }) => apiGet<Transaction>(`transactions/${encodeURIComponent(transactionId)}`, undefined, signal)
-  });
-
-  if (booking.data) {
-    return <TransactionEditDialog transaction={booking.data} close={close} />;
-  }
-
-  return (
-    <Dialog eyebrow={t("eyebrow")} title={t("steps.edit")} onClose={close}>
-      {booking.isError ? <FormError failure={toFailure(booking.error)} /> : <p aria-busy="true">{t("loadingCounterpart")}</p>}
-    </Dialog>
-  );
-}
-
-function BookingEditDialog({
   transaction,
   depotId,
   close
@@ -295,8 +248,6 @@ function TransactionFacts({
   // A single-line description field drops line breaks, so a multi-line bank text is also listed as it is stored.
   const multiline = transaction.description.includes("\n");
   const bookedLater = transaction.booking_date !== null && transaction.booking_date !== transaction.date;
-  const openCounterpart = useContext(OpenCounterpart);
-  const leaveDialog = useLeaveDialog();
 
   return (
     <div className={styles["facts"]}>
@@ -340,13 +291,6 @@ function TransactionFacts({
             <dd>
               <TransferDirection transaction={transaction} />
               {transaction.counterpart && ` · ${dateLabel(transaction.counterpart.date)}`}
-              {openCounterpart && transaction.counterpart && (
-                <button type="button" className={clsx(ui["text-button"], styles["open-counterpart"])} onClick={() => leaveDialog(openCounterpart)}>
-                  {t("facts.openCounterpart", {
-                    account: transaction.counterpart.account_name
-                  })}
-                </button>
-              )}
             </dd>
           </>
         )}
