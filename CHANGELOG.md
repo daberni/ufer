@@ -4,6 +4,21 @@ All notable changes to Ufer are documented here. Versions follow [Semantic Versi
 
 ## [Unreleased]
 
+## [0.6.1] - 2027-01-01
+
+### Imports
+
+- File imports leave out zero-amount rows such as interest notices, and the import summary shows how many were skipped.
+- Importing or syncing the real payment of a trade replaces the cash booking Ufer created for it instead of counting the trade twice; if several bookings fit, a file import asks in its review. A migration marks the existing bookings created for trades.
+- Bank syncs replace created transfer counterparts the same way file imports do.
+
+### Transactions
+
+- The add-transaction dialog offers expense, income and transfer as one compact choice, with opening balance and adjustment below it.
+- Linked transfers show the source account above the target, and cut-off account names appear in full in a tooltip.
+- Trades lead with the trade and its brokerage account, and the trade dialog shows its details in one list.
+- Lists of one account show the category in place of the repeated account name, and narrow tables move the date below the amount.
+
 ## [0.6.0] - 2027-01-01
 
 ### Transfers
@@ -197,7 +212,8 @@ First release of Ufer, a self-hosted personal finance overview for one household
 - Deployment on Vercel with a Turso (libSQL) database, versioned SQL migrations, Docker and Compose for self-hosting.
 - Preview deployments for pull requests with a shared synthetic demo dataset (`npm run demo:seed`) and a sandbox bank connection.
 
-[Unreleased]: https://github.com/daberni/ufer/compare/0.6.0...main
+[Unreleased]: https://github.com/daberni/ufer/compare/0.6.1...main
+[0.6.1]: https://github.com/daberni/ufer/releases/tag/0.6.1
 [0.6.0]: https://github.com/daberni/ufer/releases/tag/0.6.0
 [0.5.1]: https://github.com/daberni/ufer/releases/tag/0.5.1
 [0.5.0]: https://github.com/daberni/ufer/releases/tag/0.5.0
