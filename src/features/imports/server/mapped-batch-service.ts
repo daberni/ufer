@@ -2,7 +2,7 @@ import { assertWritableAccount } from "@/features/transactions/server/booking-ac
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { withTransaction } from "@/server/database/transaction";
 import { findDuplicates } from "./duplicate-matching";
-import { createImportCategory, findCandidateBookings, insertEntries, insertImportAccount, keepOpeningBeforeImported, readOpeningOthers, saveOpeningBalance, updateSourceFields, type MappedEntry, type NewImportAccount, type NewImportCategory, type OpeningBalance } from "./mapped-import-repository";
+import { createImportCategory, findCandidateBookings, insertEntries, insertImportAccount, keepOpeningBeforeImported, readOpeningOthers, replaceCreatedCounterpart, saveOpeningBalance, updateSourceFields, type MappedEntry, type NewImportAccount, type NewImportCategory, type OpeningBalance } from "./mapped-import-repository";
 import { openingBookingAmount } from "./opening-balance-decisions";
 import { describeMatches, planRows, type Decision } from "./row-decisions";
 
@@ -118,9 +118,25 @@ async function saveAccountRows(tx: DatabaseTransaction, {
   // Later batches of this import pass the saved rows back as consumed, so rows of the same file never match each other by content.
   const saved = await insertEntries(tx, accountId, fresh);
 
+  const replaced = new Map<string, string>();
+
   for (const update of plan.updates) {
-    await updateSourceFields(tx, accountId, update.reference, entries[update.index], update.changes.includes("type"));
+    if (update.replaces) {
+      await replaceCreatedCounterpart(tx, accountId, update.reference, entries[update.index]);
+      replaced.set(update.reference, entries[update.index].reference);
+    } else {
+      await updateSourceFields(tx, accountId, update.reference, entries[update.index], update.changes.includes("type"));
+    }
   }
+
+  // A replaced counterpart now carries the row's reference, which later batches must see as matched.
+  const current = (booking: {
+    reference: string;
+    date: string;
+  }) => ({
+    ...booking,
+    reference: replaced.get(booking.reference) ?? booking.reference
+  });
 
   await keepOpeningBeforeImported(tx, accountId, saved.map(row => row.id));
 
@@ -134,7 +150,7 @@ async function saveAccountRows(tx: DatabaseTransaction, {
   return {
     duplicates: found.duplicates,
     possible: found.possible,
-    matched: [...found.matched.filter(booking => !plan.released.has(booking.reference)), ...plan.adopted, ...saved.map(row => ({
+    matched: [...found.matched.filter(booking => !plan.released.has(booking.reference)).map(current), ...plan.adopted.map(current), ...saved.map(row => ({
       reference: row.reference,
       date: row.date
     }))],

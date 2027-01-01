@@ -265,6 +265,19 @@ export async function updateSourceFields(tx: DatabaseTransaction, accountId: str
   }).where(and(eq(transactions.account_id, accountId), eq(transactions.provider_reference, reference)));
 }
 
+/**
+ * Turns a counterpart Ufer created for a transfer into the real booking a row delivers: it takes the row's reference, date and source text, so unlinking keeps it and importing the file again finds it.
+ * Its transfer link, category, type, payee and description overrides and hidden state stay, and its amount already equals the row's, as matching requires.
+ */
+export async function replaceCreatedCounterpart(tx: DatabaseTransaction, accountId: string, reference: string, entry: MappedEntry) {
+  await tx.update(transactions).set({
+    provider_reference: entry.reference,
+    date: entry.date,
+    counterparty: entry.counterparty,
+    description: entry.description
+  }).where(and(eq(transactions.account_id, accountId), eq(transactions.provider_reference, reference)));
+}
+
 /** Saves the parts of the split bookings just inserted; a booking that already existed keeps whatever split it has, so importing again adds no parts. */
 async function saveImportedParts(tx: DatabaseTransaction, inserted: {
   id: string;

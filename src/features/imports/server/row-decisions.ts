@@ -1,5 +1,5 @@
 import { sourceChanges, type CandidateRef, type MatchedBooking, type RowDecision, type SentRowMatch, type SourceField } from "../reimport-decisions";
-import { manualEntryPrefix } from "@/lib/booking-references";
+import { createdCounterpartPrefix, manualEntryPrefix } from "@/lib/booking-references";
 import type { ExistingBooking, findDuplicates } from "./duplicate-matching";
 import type { MappedEntry } from "./mapped-import-repository";
 
@@ -24,11 +24,13 @@ export type RowUpdate = {
   index: number;
   reference: string;
   changes: SourceField[];
+  /** The booking is a counterpart Ufer created for a transfer, which the row replaces as the real booking. */
+  replaces: boolean;
 };
 
 /**
  * What each classified row does: new rows are inserted; a confident match updates its booking's source fields unless the person skips it or, for a content match, creates it anyway; a possible duplicate does only what the person decided and is otherwise left out as `undecided`.
- * One booking takes the update of at most one row; an update without changes writes nothing.
+ * One booking takes the update of at most one row; an update without changes writes nothing, except that a row matched with a created counterpart always replaces it.
  */
 export function planRows(entries: MappedEntry[], found: Found, decisions: ReadonlyMap<number, Decision>) {
   const inserts: number[] = [];
@@ -46,12 +48,14 @@ export function planRows(entries: MappedEntry[], found: Found, decisions: Readon
 
     claimed.add(booking.reference);
     const changes = updatableChanges(booking, entries[index]);
+    const replaces = booking.reference.startsWith(createdCounterpartPrefix);
 
-    if (changes.length > 0) {
+    if (changes.length > 0 || replaces) {
       updates.push({
         index,
         reference: booking.reference,
-        changes
+        changes,
+        replaces
       });
     }
 
