@@ -289,8 +289,7 @@
     padding-left: calc(32px + var(--space-3));
     overflow: visible;
   }
-  /* A linked pair's route bracket already says "transfer", so its card header leaves out the type icon. */
-  /* Hidden visually only, so the icon still names the type for screen readers. */
+  /* A linked pair's route bracket already says "transfer", so its card header hides the type icon visually; it still names the type for screen readers. */
   .routed .transaction-icon {
     position: absolute;
     width: 1px;
