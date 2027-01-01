@@ -20,7 +20,7 @@ import { contentReference, idReference } from "@/lib/import-reference";
 import { duplicateDateToleranceDays } from "@/lib/booking-matching";
 import { rowDecisions, type DuplicateReason, type MatchedBooking, type SentRowMatch } from "../reimport-decisions";
 import type { SplitPartValues } from "@/features/transactions/server/split-repository";
-import { findImportOpening, findImportTarget, hasBookings, listCategoryNames, type ImportedFile, type MappedEntry, type NewImportAccount, type NewImportCategory, type OpeningBalance } from "./mapped-import-repository";
+import { findImportOpening, findImportTarget, listCategoryNames, type ImportedFile, type MappedEntry, type NewImportAccount, type NewImportCategory, type OpeningBalance } from "./mapped-import-repository";
 import { checkMappedEntries, saveMappedBatch } from "./mapped-batch-service";
 import { sameOpening } from "./opening-balance-decisions";
 
@@ -357,8 +357,8 @@ async function storedOpeningMatches(importId: string, source: string, accountId:
   const kinds = ["current", "start"] as const;
   const stored = await findImportOpening(accountId, kinds.map(kind => importAccountId(importId, `${source}|opening|${kind}`)));
 
-  // Undoing the import emptied the account it had created, so importing the file again books the stated balance anew.
-  if (!stored && !await hasBookings(accountId)) {
+  // Undoing the import deleted the opening balance, even when it kept other bookings, so importing the file again books the stated balance anew.
+  if (!stored) {
     return true;
   }
 

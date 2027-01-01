@@ -305,3 +305,46 @@ test("undoing an import that created its account leaves the account empty, and i
   });
   assert.equal(await balanceOf(other), otherBalance - 250_00);
 });
+
+test("a file can be imported again into the account it created when undoing kept one of its bookings", async context => {
+  const db = await isolatedDatabase(context);
+  const target = [{
+    source: "",
+    new_account: {
+      name: "Imported account",
+      kind: "checking",
+      currency: "EUR",
+      opening: {
+        kind: "start",
+        amount: "250.00",
+        date: "2026-08-31"
+      }
+    }
+  }];
+  const rows = [importRow(2, "2026-09-10", "-4.50", "Synthetic Cafe"), importRow(3, "2026-09-11", "-30.00", "Split")];
+
+  await importInto(target, rows);
+  const account = (await listAccounts(now)).find(item => item.name === "Imported account")?.id ?? "";
+
+  await updateTransactionDetails((await bookingOf(db, account, "Split")).id, {
+    type: "expense",
+    split: {
+      parts: [{
+        amount: "-15.00",
+        category_id: null
+      }, {
+        amount: "-15.00",
+        category_id: null
+      }]
+    }
+  });
+  assert.deepEqual(await undoFileImport(firstImport), {
+    removed: 2,
+    kept: {
+      split: 1
+    }
+  });
+
+  await importInto(target, rows);
+  assert.equal(await balanceOf(account), 215_50);
+});

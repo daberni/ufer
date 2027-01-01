@@ -143,16 +143,6 @@ export async function findImportOpening(accountId: string, ids: string[]) {
   };
 }
 
-/** Whether the account holds any booking. */
-export async function hasBookings(accountId: string) {
-  const db = await database();
-  const booking = await db.select({
-    id: transactions.id
-  }).from(transactions).where(eq(transactions.account_id, accountId)).limit(1).get();
-
-  return booking !== undefined;
-}
-
 /** Bookings that imported rows could duplicate, hidden ones included so a later import does not add them again; balance corrections are never imported rows. */
 function bookingsBetween(executor: Executor, accountId: string, from: string, to: string): Promise<StoredBooking[]> {
   // A bank booking may match on its value date or on the bank's booking date.
