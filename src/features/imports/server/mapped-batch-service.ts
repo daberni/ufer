@@ -93,7 +93,16 @@ export async function saveMappedBatch(accountRows: MappedAccountRows[], newCateg
 
     // Only after every account was classified, so a leg moved on another target account cannot turn a row reviewed as new into a duplicate.
     for (const id of replacedIds) {
-      await alignOtherLeg(tx, id);
+      const moved = await alignOtherLeg(tx, id);
+      const position = moved ? accountRows.findIndex(rows => rows.accountId === moved.accountId) : -1;
+
+      // A moved leg this batch matched is reported with its new date, so later batches keep it while it can still match.
+      if (moved && position >= 0) {
+        results[position].matched = results[position].matched.map(booking => booking.reference === moved.reference ? {
+          ...booking,
+          date: moved.date
+        } : booking);
+      }
     }
 
     return {
@@ -178,14 +187,22 @@ async function saveAccountRows(tx: DatabaseTransaction, {
   };
 }
 
-/** The other leg of a booking that replaced a created counterpart follows its date where `followsImportedDate` says so. */
+/** The other leg of a booking that replaced a created counterpart follows its date where `followsImportedDate` says so; returns the moved leg. */
 async function alignOtherLeg(tx: DatabaseTransaction, id: string) {
   const imported = await findSubject(tx, id);
   const leg = imported ? await findCounterpart(tx, imported) : undefined;
 
-  if (imported && leg && followsImportedDate(leg)) {
-    await alignEnteredLeg(tx, leg, imported);
+  if (!imported || !leg || !followsImportedDate(leg)) {
+    return undefined;
   }
+
+  await alignEnteredLeg(tx, leg, imported);
+
+  return {
+    accountId: leg.account_id,
+    reference: leg.provider_reference,
+    date: imported.date
+  };
 }
 
 function matchesOf(entries: MappedEntry[], found: Parameters<typeof describeMatches>[1]) {

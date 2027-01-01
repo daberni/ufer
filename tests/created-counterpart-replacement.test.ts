@@ -277,3 +277,34 @@ test("in a multi-account import the entered leg moves only after every account w
   assert.equal(result.newRows, 1);
   assert.deepEqual(checking.map(booking => booking.date).sort(), ["2024-03-04", "2024-03-05"]);
 });
+
+test("a matched entered leg that moves with a replacement is reported to later batches with its new date", async context => {
+  const db = await isolatedDatabase(context);
+
+  await enteredTransfer(db, "saving-march", "2024-03-01", 10_000);
+  const result = await importMappedRows({
+    import_id: importId,
+    rows: [{
+      ...row(2, "2024-03-01", "-100.00", "Savings"),
+      description: "Monthly saving",
+      source: "Checking"
+    }, {
+      ...row(3, "2024-03-04", "100.00", "Dauerauftrag Sparen"),
+      source: "Savings"
+    }],
+    targets: [{
+      source: "Checking",
+      account_id: "synthetic-checking"
+    }, {
+      source: "Savings",
+      account_id: "synthetic-savings"
+    }],
+    confirm: true
+  }, now);
+
+  assert.deepEqual(result.matched.find(booking => booking.reference === "manual:saving-march"), {
+    account_id: "synthetic-checking",
+    reference: "manual:saving-march",
+    date: "2024-03-04"
+  });
+});
