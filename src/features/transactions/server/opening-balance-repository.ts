@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, isNull, lt, lte, ne, not, notLike, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, lte, ne, not, notLike, or, sql, type SQL } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { accounts, balanceSnapshots, transactions } from "@/server/database/schema";
+import { comparableBankBalanceTypes } from "@/lib/bank-balance-types";
 import { createdCounterpartPrefix, fileReferencePrefix, manualEntryPrefix, tradeSettlementPrefix } from "@/lib/booking-references";
 
 /** A balance the bank reported for the end of a date. */
@@ -85,11 +86,11 @@ export async function returnToBankOpeningBalance(tx: DatabaseTransaction, accoun
   }).from(transactions).where(and(ofAccount, fromBank)).get();
   const reported = await tx.select({
     oldest: sql<string | null>`MIN(${balanceSnapshots.observed_at})`
-  }).from(balanceSnapshots).where(and(eq(balanceSnapshots.account_id, accountId), eq(balanceSnapshots.source, "sync"))).get();
+  }).from(balanceSnapshots).where(and(eq(balanceSnapshots.account_id, accountId), eq(balanceSnapshots.source, "sync"), or(isNull(balanceSnapshots.bank_balance_type), inArray(balanceSnapshots.bank_balance_type, comparableBankBalanceTypes)))).get();
   const remaining = await tx.select({
     oldest: sql<string | null>`MIN(${transactions.date})`
   }).from(transactions).where(and(ofAccount, not(leaving))).get();
-  // Never later than the bank's own history reaches: before its oldest booking and no later than its first reported balance.
+  // Never later than the bank's own history reaches: before its oldest booking and no later than its first reported booked balance.
   const date = [delivered?.oldest ? dayBefore(delivered.oldest) : null, reported?.oldest, remaining?.oldest ? dayBefore(remaining.oldest) : null].filter((limit): limit is string => Boolean(limit)).sort()[0];
 
   await tx.update(transactions).set({

@@ -6,6 +6,7 @@ import type { Database } from "../src/server/database/connection";
 import { importMappedRows } from "../src/features/imports/server/mapped-import-service";
 import { removeTransaction, updateTransactionDetails } from "../src/features/transactions/server/transaction-service";
 import { deleteAccount } from "../src/features/accounts/server/account-service";
+import { saveAccountSync } from "../src/features/banking/server/account-sync-service";
 import { syncLease, withLease } from "../src/server/jobs/lease";
 import { balanceOf, depot, isolatedDatabase, now, rejectsWith, security, settlementAccount, syncBooking, trade } from "./fixtures/brokerage";
 import { importRow } from "./fixtures/import-rows";
@@ -261,6 +262,36 @@ test("deleting a file booking reverses what it did to the opening balance, whate
   assert.equal(await balanceOf("checking"), balance - 40_00);
   await removeTransaction((await bookingOf(db, "checking", "Old gas")).id);
   assert.equal(await balanceOf("checking"), balance);
+});
+
+test("after deletion the opening balance follows the first booked balance, not an earlier available one", async context => {
+  const db = await isolatedDatabase(context);
+
+  for (const [type, date] of [["ITAV", "2026-09-10"], ["CLBD", "2026-09-30"]]) {
+    await saveAccountSync({
+      startedAt: `${date}T08:00:00.000Z`
+    }, "checking", "EUR", [{
+      balance_type: type,
+      balance_amount: {
+        amount: "1000.00",
+        currency: "EUR"
+      },
+      reference_date: date
+    }], [], []);
+
+    if (type === "ITAV") {
+      await importInto("checking", [importRow(2, "2026-09-15", "-300.00", "Old rent"), importRow(3, "2026-09-20", "-5.00", "Old kiosk")]);
+    }
+  }
+
+  assert.equal(await balanceOf("checking"), 1000_00);
+  await removeTransaction((await bookingOf(db, "checking", "Old rent")).id);
+  await removeTransaction((await bookingOf(db, "checking", "Old kiosk")).id);
+  assert.equal(await balanceOf("checking"), 1000_00);
+
+  const opening = await db.select().from(schema.transactions).where(eq(schema.transactions.type, "opening_balance")).get();
+
+  assert.equal(opening?.date, "2026-09-30");
 });
 
 test("deleting the account forgets its deleted rows", async context => {

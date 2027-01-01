@@ -1,5 +1,5 @@
 import { anchorOpeningBalance, keepBankOpeningBalanceFirst } from "@/features/transactions/server/opening-balance-repository";
-import { comparableBankBalanceTypes } from "@/features/accounts/server/account-queries";
+import { comparableBankBalanceTypes } from "@/lib/bank-balance-types";
 import { adoptImportedRows } from "@/features/transactions/server/booking-ingestion";
 import { syncRunTransactions } from "@/features/transactions/server/sync-run-transactions";
 import { randomUUID } from "node:crypto";
