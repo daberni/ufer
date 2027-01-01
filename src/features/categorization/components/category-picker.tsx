@@ -79,6 +79,8 @@ type Props = ValueProps & {
    * A call site that defers creation, such as an import that creates categories only on confirmation, records the name itself.
    */
   onCreate?: (name: string) => void;
+  /** Prompt shown while no category is chosen; defaults to the search prompt. */
+  placeholder?: string;
   /** Submits the chosen category ID with a surrounding form. */
   name?: string;
   id?: string;
@@ -145,6 +147,7 @@ export function CategoryPicker({
   size = "regular",
   appearance = "default",
   status,
+  placeholder,
   name,
   id,
   "aria-label": ariaLabel,
@@ -206,7 +209,7 @@ export function CategoryPicker({
         query={search}
         onQueryChange={setSearch}
         noun="category"
-        placeholder={uncategorized ? tNeutral("uncategorized") : t("search")}
+        placeholder={uncategorized ? tNeutral("uncategorized") : placeholder ?? t("search")}
         appearance={appearance}
         busy={ariaBusy}
         aria-label={ariaLabel}

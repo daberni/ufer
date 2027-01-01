@@ -149,8 +149,10 @@ function RuleForm({
     submit
   } = useDialogSubmit(useSaveRule(rule), close);
   const categoryFieldId = useId();
-  const [chosenCategoryId, setChosenCategoryId] = useState<string | null>(rule?.category_id ?? null);
-  const categoryId = chosenCategoryId ?? categories.data?.[0]?.id ?? null;
+  const categoryErrorId = useId();
+  // A new rule starts without a category so that saving it never assigns one the user did not choose.
+  const [categoryId, setCategoryId] = useState<string | null>(rule?.category_id ?? null);
+  const [categoryMissing, setCategoryMissing] = useState(false);
   const categorySelected = categoryId !== null && Boolean(categories.data?.some(category => category.id === categoryId));
   const noCategories = categories.data?.length === 0;
   const [addingCategory, setAddingCategory] = useState(false);
@@ -173,7 +175,15 @@ function RuleForm({
       onSubmit={event => {
         const previewId = impact.previewId;
 
-        if ((!rule && !previewId) || !categorySelected) {
+        if (!categorySelected) {
+          event.preventDefault();
+          setCategoryMissing(true);
+          document.getElementById(categoryFieldId)?.focus();
+
+          return;
+        }
+
+        if (!rule && !previewId) {
           event.preventDefault();
 
           return;
@@ -225,8 +235,15 @@ function RuleForm({
             name="category_id"
             categories={categories.data ?? []}
             value={categoryId}
-            onChange={setChosenCategoryId}
+            onChange={chosen => {
+              setCategoryId(chosen);
+              setCategoryMissing(false);
+            }}
+            placeholder={t("chooseCategory")}
+            aria-invalid={categoryMissing || undefined}
+            aria-describedby={categoryMissing ? categoryErrorId : undefined}
           />
+          {categoryMissing && <p id={categoryErrorId} className={styles["field-error"]} role="alert">{t("categoryRequired")}</p>}
           {noCategories && (
             <p className={ui["form-hint"]}>
               {t("noCategories")}{" "}
@@ -241,7 +258,15 @@ function RuleForm({
           accountName={rule?.transfer_account_name ?? null}
         />
       </fieldset>
-      {addingCategory && <CategoryDialog close={() => setAddingCategory(false)} onSaved={setChosenCategoryId} />}
+      {addingCategory && (
+        <CategoryDialog
+          close={() => setAddingCategory(false)}
+          onSaved={saved => {
+            setCategoryId(saved);
+            setCategoryMissing(false);
+          }}
+        />
+      )}
       <p className={ui["visually-hidden"]} role="status" aria-busy={impact.pending}>{impact.text}</p>
       <div className={styles["impact"]}>
         {impact.matches ? (
@@ -255,7 +280,7 @@ function RuleForm({
       </div>
       <ManualAdoptionOption adoption={adoption} />
       <FormError failure={error} />
-      <button className={clsx(ui["button"], ui["primary"], ui["full-width"])} disabled={pending || !categorySelected || (!rule && !impact.previewId)}>
+      <button className={clsx(ui["button"], ui["primary"], ui["full-width"])} disabled={pending || (!rule && !impact.previewId)}>
         {rule ? t("save") : t("createTitle")} <Sparkles size={16} />
       </button>
       {rule && <DeleteButton label={t("deleteTitle")} disabled={pending} onClick={onDelete} />}

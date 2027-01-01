@@ -52,6 +52,10 @@ form .section p {
   font-size: var(--text-xs);
   line-height: 1.5;
 }
+.field-error {
+  color: var(--danger-text);
+  font-size: var(--text-sm);
+}
 .impact {
   min-height: 1.7em;
   font-size: var(--text-sm);
