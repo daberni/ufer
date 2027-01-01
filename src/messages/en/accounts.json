@@ -76,7 +76,8 @@
   },
   "actions": {
     "addTrade": "Add trade",
-    "addTransaction": "Add transaction"
+    "addTransaction": "Add transaction",
+    "importFile": "Import file"
   },
   "source": {
     "bank": "Bank",
@@ -140,6 +141,7 @@
   "menu": {
     "label": "Actions for {name}",
     "addTransaction": "Add transaction",
+    "importFile": "Import file",
     "edit": "Edit account",
     "reconnect": "Reconnect",
     "manageConnections": "Manage bank connections",

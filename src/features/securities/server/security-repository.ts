@@ -1,9 +1,9 @@
-import { and, asc, eq, inArray, isNull, max, ne, or, sql, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, max, notInArray, or, sql, isNotNull } from "drizzle-orm";
 import { union } from "drizzle-orm/sqlite-core";
 import { database, type Database, type DatabaseTransaction } from "@/server/database/connection";
 import { withRefusableTransaction } from "@/server/database/transaction";
 import { accounts, securities, securitySplits, securityTrades, securityTransfers, transactions } from "@/server/database/schema";
-import { manualEntryPrefix, tradeSettlementPrefix } from "@/lib/booking-references";
+import { tradeSettlementPrefix } from "@/lib/booking-references";
 import { derivedTransactionType } from "@/lib/transaction-types";
 import { bookableAccount } from "@/features/transactions/server/booking-accounts";
 import { notSplit, notSplitBooking } from "@/features/transactions/server/split-repository";
@@ -113,9 +113,9 @@ const bookingFacts = {
   date: transactions.date,
   amount_minor: transactions.amount_minor,
   currency: transactions.currency,
+  type: transactions.type,
   transfer_id: transactions.transfer_id,
   transfer_detected: transactions.transfer_detected,
-  suppressed_at: transactions.suppressed_at,
   provider_reference: transactions.provider_reference,
   trade_leg: tradeLeg,
   split: sql<number>`NOT ${notSplit}`.mapWith(Number)
@@ -125,7 +125,7 @@ export async function findSettlementBooking(executor: Executor, id: string) {
   return executor.select(bookingFacts).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(eq(transactions.id, id)).get();
 }
 
-/** Bank bookings that can be the cash side of a trade of `amount` on `date`: imported, visible, unlinked, not split and not already a trade's cash side. */
+/** Bookings that can be the cash side of a trade of `amount` on `date`, closest date first; mirrors `settlementRefusal`. */
 export async function readSettlementCandidates(currency: string, amount: number, date: string) {
   const db = await database();
   const window = sql`${transactions.date} BETWEEN date(${date},${`-${settlementWindowDays} days`}) AND date(${date},${`+${settlementWindowDays} days`})`;
@@ -138,8 +138,9 @@ export async function readSettlementCandidates(currency: string, amount: number,
     amount_minor: transactions.amount_minor,
     currency: transactions.currency,
     counterparty: sql<string>`COALESCE(${transactions.counterparty_override},${transactions.counterparty})`,
-    description: sql<string>`COALESCE(${transactions.description_override},${transactions.description})`
-  }).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(ne(accounts.provider, "manual"), bookableAccount, isNull(accounts.archived_at), eq(transactions.currency, currency), eq(transactions.amount_minor, amount), isNull(transactions.transfer_id), isNull(transactions.suppressed_at), sql`${transactions.provider_reference} NOT LIKE ${`${manualEntryPrefix}%`}`, notSplitBooking(transactions), notTradeLeg, window)).orderBy(asc(transactions.date), asc(transactions.id));
+    description: sql<string>`COALESCE(${transactions.description_override},${transactions.description})`,
+    hidden: sql`${transactions.suppressed_at} IS NOT NULL`.mapWith(Boolean)
+  }).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(bookableAccount, isNull(accounts.archived_at), eq(transactions.currency, currency), eq(transactions.amount_minor, amount), isNull(transactions.transfer_id), notInArray(transactions.type, ["opening_balance", "adjustment"]), notSplitBooking(transactions), notTradeLeg, window)).orderBy(sql`abs(julianday(${transactions.date})-julianday(${date}))`, asc(transactions.date), asc(transactions.id));
 }
 
 /**
@@ -279,13 +280,14 @@ export async function insertSettlementEntry(tx: DatabaseTransaction, entry: {
   });
 }
 
-/** Makes an imported bank booking the cash side of a trade; the manual type keeps later syncs and rules from changing it. */
+/** Makes an existing booking the cash side of a trade; the manual type keeps later syncs and rules from changing it, and an excluded booking counts again. */
 export async function markSettlementBooking(tx: DatabaseTransaction, id: string, type: TradeSide) {
   await tx.update(transactions).set({
     type,
     type_source: "manual",
     type_rule_id: null,
-    type_transfer_account_id: null
+    type_transfer_account_id: null,
+    suppressed_at: null
   }).where(eq(transactions.id, id));
 }
 
@@ -294,8 +296,10 @@ export async function findTrade(executor: Executor, id: string) {
     id: securityTrades.id,
     account_id: securityTrades.account_id,
     security_id: securityTrades.security_id,
+    date: securityTrades.date,
     side: securityTrades.side,
     sequence: securityTrades.sequence,
+    quantity_micros: securityTrades.quantity_micros,
     settlement_transaction_id: securityTrades.settlement_transaction_id
   }).from(securityTrades).where(eq(securityTrades.id, id)).get();
 }
@@ -335,17 +339,36 @@ export async function deleteTrade(tx: DatabaseTransaction, trade: NonNullable<Aw
     return;
   }
 
-  // An imported booking has its own reference, so this one identifies an entry the trade booked even after its account was connected to a bank.
+  // A linked booking has its own reference, so this one identifies an entry the trade booked even after its account was connected to a bank.
   if (booking.provider_reference.startsWith(tradeSettlementPrefix)) {
-    await tx.delete(transactions).where(eq(transactions.id, booking.id));
-
-    return;
+    await deleteSettlementEntry(tx, booking.id);
+  } else {
+    await releaseSettlementBooking(tx, booking);
   }
+}
 
+/** Deletes the cash entry a trade booked for itself. */
+export async function deleteSettlementEntry(tx: DatabaseTransaction, id: string) {
+  await tx.delete(transactions).where(eq(transactions.id, id));
+}
+
+/** Returns a linked booking to the type its delivery implies. */
+export async function releaseSettlementBooking(tx: DatabaseTransaction, booking: {
+  id: string;
+  amount_minor: number;
+  transfer_detected: number;
+}) {
   await tx.update(transactions).set({
     type: derivedTransactionType(booking.amount_minor, booking.transfer_detected === 1),
     type_source: "auto"
   }).where(eq(transactions.id, booking.id));
+}
+
+/** Names the booking that carries a trade's cash side. */
+export async function saveTradeSettlement(tx: DatabaseTransaction, id: string, settlementId: string) {
+  await tx.update(securityTrades).set({
+    settlement_transaction_id: settlementId
+  }).where(eq(securityTrades.id, id));
 }
 
 /** Every trade on a brokerage account with its security, in replay order. */

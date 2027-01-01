@@ -7,7 +7,8 @@ import { archiveAccount, deleteAccount } from "../src/features/accounts/server/a
 import { readCashFlow } from "../src/features/reports/server/cash-flow-query";
 import { enterManualTransaction, hideTransaction, readBooking, removeTransaction, updateTransactionDetails } from "../src/features/transactions/server/transaction-service";
 import { tradeCashAmount } from "../src/features/securities/trade-decisions";
-import { correctTrade, createBrokerageAccount, createSecurity, readBrokerageTrades, removeTrade, settlementCandidates } from "../src/features/securities/server/security-service";
+import { correctTrade, createBrokerageAccount, createSecurity, readBrokerageTrades, removeTrade } from "../src/features/securities/server/security-service";
+import { settlementCandidates } from "../src/features/securities/server/trade-settlement-service";
 import { monthPeriod } from "../src/lib/period";
 import { HttpError, ValidationError } from "../src/lib/errors";
 import { balanceOf, bookingsOf, depot, isolatedDatabase, now, rejectsWith, security, settlementAccount, syncBooking, trade } from "./fixtures/brokerage";

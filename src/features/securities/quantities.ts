@@ -19,3 +19,11 @@ export function parseMicros(value: string, label: string) {
 
   return micros;
 }
+
+/** A micro-unit value as exact decimal text, without floating-point division. */
+export function quantityText(micros: number) {
+  const whole = Math.trunc(micros / 1_000_000);
+  const fraction = String(micros % 1_000_000).padStart(6, "0").replace(/0+$/, "");
+
+  return fraction ? `${whole}.${fraction}` : String(whole);
+}

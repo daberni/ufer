@@ -1,8 +1,7 @@
 import { ValidationError } from "@/lib/errors";
-import { manualEntryPrefix } from "@/lib/booking-references";
 import type { TradeSide } from "./trade-sides";
 
-/** Days a bank booking may lie before or after its trade date to be its cash side, as for linking transfers. */
+/** Days a booking may lie before or after its trade date to be its cash side, as for linking transfers. */
 export const settlementWindowDays = 14;
 
 export type TradeAmounts = {
@@ -31,30 +30,28 @@ export function tradeCashAmount(trade: TradeAmounts) {
 }
 
 export type SettlementBooking = {
-  provider_reference: string;
-  account_provider: string;
+  type: string;
   account_kind: string;
   account_archived_at: string | null;
   date: string;
   amount_minor: number;
   currency: string;
   transfer_id: string | null;
-  suppressed_at: string | null;
   trade_leg: number;
   split: number;
 };
 
-export type SettlementRefusal = "not_bank_booking" | "archived_account" | "currency_mismatch" | "amount_mismatch" | "linked" | "hidden" | "split" | "outside_window";
+export type SettlementRefusal = "not_cash_booking" | "archived_account" | "currency_mismatch" | "amount_mismatch" | "linked" | "split" | "outside_window";
 
-/** Whether an imported bank booking can become the cash side of a trade; the bank booking stays the source of truth for its amount and date. */
+/** Why an existing booking cannot become the cash side of a trade, or null when it can; the booking stays the source of truth for its amount and date. An excluded booking is allowed, since linking counts it again in place of the trade's own entry. */
 export function settlementRefusal(booking: SettlementBooking, expected: {
   amount_minor: number;
   currency: string;
   daysApart: number;
 }): SettlementRefusal | null {
-  // Opening balances and adjustments entered on a bank-linked account are Ufer's own bookings, not bank cash.
-  if (booking.account_provider === "manual" || booking.account_kind === "brokerage" || booking.provider_reference.startsWith(manualEntryPrefix)) {
-    return "not_bank_booking";
+  // Opening balances and adjustments set an account's balance; they are no payments.
+  if (booking.account_kind === "brokerage" || booking.type === "opening_balance" || booking.type === "adjustment") {
+    return "not_cash_booking";
   }
 
   if (booking.account_archived_at !== null) {
@@ -71,10 +68,6 @@ export function settlementRefusal(booking: SettlementBooking, expected: {
 
   if (booking.transfer_id !== null || booking.trade_leg) {
     return "linked";
-  }
-
-  if (booking.suppressed_at !== null) {
-    return "hidden";
   }
 
   if (booking.split) {

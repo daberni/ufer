@@ -9,8 +9,11 @@ import { useTranslations } from "next-intl";
 
 /** Picks the file for an import; choosing one opens the import page with it, closing stays on the current view. */
 export function ImportFileDialog({
+  accountId = null,
   close
 }: {
+  /** The account the import preselects, such as the one whose page opened the dialog. */
+  accountId?: string | null;
   close: () => void;
 }) {
   const startImport = useStartFileImport();
@@ -24,7 +27,7 @@ export function ImportFileDialog({
           disabled={false}
           onFile={file => {
             if (file) {
-              startImport(file);
+              startImport(file, accountId);
             }
           }}
         />
