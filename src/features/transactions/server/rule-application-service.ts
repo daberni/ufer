@@ -1,10 +1,10 @@
 import { HttpError } from "@/lib/errors";
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { prepareRules, type Rule } from "@/features/categorization/server/rule-assignment";
-import { decideAdoptedTypes, decideReleasedRuleTransfers, decideRuleCategoryChanges, decideTransferReleases, decideRuleTypeChanges, decidedBy, decidedByStoredRule, type SelectRuleAssignments } from "@/features/categorization/server/rule-decisions";
+import { decideAdoptedTypes, decideRuleCategoryChanges, decideRuleTypeChanges, decidedBy, decidedByStoredRule, type SelectRuleAssignments } from "@/features/categorization/server/rule-decisions";
 import { RuleLimitReached, appendedPriority, readRules, removeRule, storeRule, storeRuleDetails, storeRuleEnabled, storeRuleOrder, type NewRule, type RuleDetails } from "@/features/categorization/server/rule-repository";
 import { inactiveConditionError, inactiveTargetError, parseRuleCreation, parseRuleEnabled, parseRuleOrder, parseRulePreview, parseRuleUpdate, ruleLimitError } from "@/features/categorization/server/categorization-service";
-import { adoptManualAssignments, adoptSourceTransaction, categorizeByRule, clearRuleReferences, findManualAssignments, findPreviewedTransactions, findRuleLinkedTransfers, findRuleTypeableTransactions, findUncorrectedTransactions, readManualCandidates, readSourceCandidates, readTypeableBookings, readLinkedCounterparts, readUncategorizedCandidates, storeRuleAssignments, storeRuleTypes, storeTransferReleases, withRuleReader, withRuleTransaction, type PreviewedTransaction } from "./rule-booking-repository";
+import { adoptManualAssignments, adoptSourceTransaction, categorizeByRule, clearRuleReferences, findManualAssignments, findPreviewedTransactions, findRuleTypeableTransactions, findUncorrectedTransactions, readManualCandidates, readSourceCandidates, readTypeableBookings, readUncategorizedCandidates, storeRuleAssignments, storeRuleTypes, withRuleReader, withRuleTransaction, type PreviewedTransaction } from "./rule-booking-repository";
 import { readActiveAccountIds } from "./booking-accounts";
 
 /** Manual assignments a rule takes over: the selector picks those the rule decides; the excluded transaction is handled separately. */
@@ -298,8 +298,7 @@ export async function previewRule(payload: unknown) {
 }
 
 /**
- * Re-applies the rules to rule-categorized bookings, then sets the types rules decide and pairs rule-set transfers. A rule-linked transfer whose rule now sets another
- * type or counter account is unlinked first, removing the counterpart Ufer created for it, so it moves to the new account. Recording which rule decides an unchanged category is
+ * Re-applies the rules to rule-categorized bookings, then sets the types rules decide and pairs rule-set transfers. Recording which rule decides an unchanged category is
  * not reported as an update.
  */
 export async function applyRulesToUncorrectedTransactions() {
@@ -310,11 +309,6 @@ export async function applyRulesToUncorrectedTransactions() {
     await storeRuleAssignments(tx, categoryChanges);
 
     const activeAccountIds = await readActiveAccountIds(tx);
-
-    const released = decideReleasedRuleTransfers(await findRuleLinkedTransfers(tx, activeAccountIds), rules);
-
-    await storeTransferReleases(tx, decideTransferReleases(released, await readLinkedCounterparts(tx, released)));
-
     const typeChanges = decideRuleTypeChanges(await findRuleTypeableTransactions(tx, activeAccountIds), rules);
 
     await storeRuleTypes(tx, typeChanges, activeAccountIds);

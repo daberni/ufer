@@ -5,7 +5,7 @@ import { transactions } from "@/server/database/schema";
 import { readActiveAccountIds } from "./booking-accounts";
 import { pairTransfers } from "./transfer-pairing-repository";
 import { notSplit } from "./split-repository";
-import { ruleLinkedTransfer, ruleTypeable } from "./rule-typeability";
+import { ruleTypeable } from "./rule-typeability";
 
 // Bounds the bound parameters of each update for both local SQLite and remote libSQL deployments.
 const assignmentChunkSize = 500;
@@ -224,68 +224,4 @@ export async function findRuleTypeableTransactions(tx: DatabaseTransaction, acti
     type_transfer_account_id: transactions.type_transfer_account_id,
     transfer_detected: transactions.transfer_detected
   }).from(transactions).where(and(onActiveAccount(activeAccountIds), ruleTypeable));
-}
-
-/** Transfers a rule typed and pairing linked automatically, on active accounts with active counterparts; a person's type or link excludes them. */
-export async function findRuleLinkedTransfers(tx: DatabaseTransaction, activeAccountIds: string[]) {
-  const rows = await tx.select({
-    ...ruleText,
-    amount_minor: transactions.amount_minor,
-    type: transactions.type,
-    type_rule_id: transactions.type_rule_id,
-    type_transfer_account_id: transactions.type_transfer_account_id,
-    transfer_detected: transactions.transfer_detected
-  }).from(transactions).where(and(onActiveAccount(activeAccountIds), ruleLinkedTransfer));
-
-  return rows.map(row => ({
-    ...row,
-    type_rule_id: String(row.type_rule_id)
-  }));
-}
-
-/** The other bookings linked with each given booking, with what deciding their release needs. */
-export async function readLinkedCounterparts(tx: DatabaseTransaction, ids: string[]) {
-  const found = [];
-
-  for (const chunk of chunks(ids)) {
-    found.push(...await tx.all<{
-      subject_id: string;
-      id: string;
-      provider_reference: string;
-      amount_minor: number;
-      type_source: string;
-      type_rule_id: string | null;
-      transfer_detected: number;
-    }>(sql`
-      SELECT subject.id AS subject_id,other.id,other.provider_reference,other.amount_minor,other.type_source,other.type_rule_id,other.transfer_detected
-      FROM transactions subject
-      JOIN transactions other ON other.transfer_id=subject.transfer_id AND other.id<>subject.id
-      WHERE subject.id IN (${sql.join(chunk.map(id => sql`${id}`), sql`,`)})
-    `));
-  }
-
-  return found;
-}
-
-/** Ends the given automatic links: unlinks the bookings, deletes created counterparts and gives released counterparts their new type. */
-export async function storeTransferReleases(tx: DatabaseTransaction, release: {
-  unlinked: string[];
-  deleted: string[];
-  retyped: Pick<Transaction, "id" | "type">[];
-}) {
-  for (const chunk of chunks(release.deleted)) {
-    await tx.delete(transactions).where(inArray(transactions.id, chunk));
-  }
-
-  for (const chunk of chunks(release.unlinked)) {
-    await tx.update(transactions).set({
-      transfer_id: null
-    }).where(inArray(transactions.id, chunk));
-  }
-
-  for (const entry of release.retyped) {
-    await tx.update(transactions).set({
-      type: entry.type
-    }).where(eq(transactions.id, entry.id));
-  }
 }

@@ -1,5 +1,4 @@
 import { derivedTransactionType, type TransactionType } from "@/lib/transaction-types";
-import { createdCounterpartPrefix } from "@/lib/booking-references";
 import { counterpartAccount, decidingRule, prepareRules, ruleAssignment, type PreparedRule, type Rule, type RuleText } from "@/features/categorization/server/rule-assignment";
 
 type RuleCandidate = RuleText & {
@@ -139,50 +138,4 @@ export function decideAdoptedTypes(rule: Pick<Rule, "id" | "transaction_type" | 
     type_rule_id: rule.id,
     type_transfer_account_id: type === "transfer" ? counterpartAccount(rule.transfer_account_id, entry.account_id) : null
   }));
-}
-
-/** A transfer a rule typed that pairing then linked automatically, as applying the rules sees it. */
-export type RuleLinkedTransfer = RuleTypeable & {
-  type_rule_id: string;
-};
-
-/**
- * The rule-linked transfers whose link no longer matches what the rules decide: a rule now sets another type or counter account, or no rule sets a type any more. Their
- * automatic link is ended so the rules can set the new type and pairing can link, or create, the counterpart on the new account.
- */
-export function decideReleasedRuleTransfers(entries: RuleLinkedTransfer[], rules: PreparedRule[]): string[] {
-  return entries.filter(entry => {
-    const assignment = ruleAssignment(entry, rules);
-
-    return assignment.type !== entry.type || assignment.transferAccountId !== entry.type_transfer_account_id;
-  }).map(entry => entry.id);
-}
-
-/** A booking linked with a released rule transfer. */
-export type LinkedCounterpart = {
-  subject_id: string;
-  id: string;
-  provider_reference: string;
-  amount_minor: number;
-  type_source: string;
-  type_rule_id: string | null;
-  transfer_detected: number;
-};
-
-/**
- * How ending the automatic links of the released bookings changes their counterparts: the counterpart Ufer created for a booking is deleted; another counterpart stays
- * and, unless a person or a rule set its type, returns to the type its amount implies, so the rules and pairing decide it again.
- */
-export function decideTransferReleases(releasedIds: string[], counterparts: LinkedCounterpart[]) {
-  const deleted = counterparts.filter(counterpart => counterpart.provider_reference === `${createdCounterpartPrefix}${counterpart.subject_id}`);
-  const kept = counterparts.filter(counterpart => !deleted.includes(counterpart));
-
-  return {
-    unlinked: [...releasedIds, ...kept.map(counterpart => counterpart.id)],
-    deleted: deleted.map(counterpart => counterpart.id),
-    retyped: kept.filter(counterpart => counterpart.type_source === "auto" && counterpart.type_rule_id === null).map(counterpart => ({
-      id: counterpart.id,
-      type: releasedType(counterpart)
-    }))
-  };
 }
