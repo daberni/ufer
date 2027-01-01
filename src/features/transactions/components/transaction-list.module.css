@@ -1,13 +1,15 @@
+/* The table fits its container rather than the viewport, since the sidebar and page layout change the space it gets. */
 .table-scroll {
   overflow-x: auto;
+  container-type: inline-size;
 }
 /* A fixed layout keeps column widths independent of the loaded rows; the payee column takes the remaining width. */
 .table {
   table-layout: fixed;
   border-collapse: collapse;
   width: 100%;
-  /* Fixed columns take 672px; this leaves the payee column about 240px before the table scrolls. */
-  min-width: 960px;
+  /* Narrow containers compact the fixed columns below, so the amount stays in view; scrolling remains only a last resort. */
+  min-width: 560px;
   text-align: left;
   white-space: nowrap;
 }
@@ -174,12 +176,45 @@
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
+/* Shown only when the date column folds into the account cell. */
+.account-date {
+  display: none;
+}
 .original-amount {
   display: block;
   margin-top: var(--space-1);
   font-size: var(--text-sm);
   font-weight: 400;
   color: var(--muted);
+}
+
+/* A narrower table drops the date column into the account cell and narrows the remaining fixed columns, keeping about 200px for the payee. Without the account column the table fits as it is. */
+@media (--above-mobile) {
+  @container (width < 960px) {
+    .with-account .date-column,
+    .with-account .date-heading,
+    .with-account .date {
+      display: none;
+    }
+    .account-date {
+      display: block;
+      margin-top: var(--space-1);
+      font-size: var(--text-xs);
+      font-weight: 400;
+      color: var(--muted);
+    }
+  }
+  @container (width < 760px) {
+    .with-account .category-column {
+      width: 184px;
+    }
+    .with-account .account-column {
+      width: 144px;
+    }
+    .with-account .amount-column {
+      width: 136px;
+    }
+  }
 }
 
 /* The card: account and date, payee and amount, the description, then the category. The payee cell spans the title and description rows through subgrid, so the description takes the card's full width below the amount. */

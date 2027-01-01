@@ -75,6 +75,7 @@ test("editing a row opens its dialog and restores focus without turning category
       current: null
     }
   }, createElement(TransactionList, {
+    showsAccount: true,
     transactions: [transfer],
     categories: [savings]
   }))));
@@ -119,6 +120,7 @@ for (const archived of [{
         current: null
       }
     }, createElement(TransactionList, {
+      showsAccount: true,
       transactions: [{
         ...transfer,
         ...archived
@@ -143,6 +145,7 @@ test("an uncategorized transfer shows its type instead of a category picker, sin
       current: null
     }
   }, createElement(TransactionList, {
+    showsAccount: true,
     transactions: [{
       ...transfer,
       category_id: null

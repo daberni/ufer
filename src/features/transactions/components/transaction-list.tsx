@@ -20,11 +20,15 @@ import { countedTransactionTypes } from "@/lib/transaction-types";
 
 type Props = {
   categories: Category[];
+  /** False on an account's own page, where every row belongs to that account; transfers then name their counter account below the category. */
+  showsAccount: boolean;
   transactions: Transaction[];
 };
 
 // Phones show each table row as a card; the explicit roles keep the table semantics that WebKit drops from table elements whose display changes.
-function TableHeader() {
+function TableHeader({ showsAccount }: {
+  showsAccount: boolean
+}) {
   const t = useTranslations("transactions.list");
 
   return (
@@ -32,7 +36,7 @@ function TableHeader() {
       <colgroup>
         <col />
         <col className={styles["category-column"]} />
-        <col className={styles["account-column"]} />
+        {showsAccount && <col className={styles["account-column"]} />}
         <col className={styles["date-column"]} />
         <col className={styles["amount-column"]} />
       </colgroup>
@@ -40,8 +44,8 @@ function TableHeader() {
         <tr role="row">
           <th role="columnheader" scope="col">{t("columns.payee")}</th>
           <th role="columnheader" scope="col">{t("columns.category")}</th>
-          <th role="columnheader" scope="col">{t("columns.account")}</th>
-          <th role="columnheader" scope="col">{t("columns.date")}</th>
+          {showsAccount && <th role="columnheader" scope="col">{t("columns.account")}</th>}
+          <th role="columnheader" scope="col" className={styles["date-heading"]}>{t("columns.date")}</th>
           <th role="columnheader" scope="col" className={styles["amount-heading"]}>{t("columns.amount")}</th>
         </tr>
       </thead>
@@ -63,9 +67,11 @@ function originalAmount(transaction: Transaction, locale: string) {
 
 function TransactionRow({
   categories,
+  showsAccount,
   transaction
 }: {
   categories: Category[];
+  showsAccount: boolean;
   transaction: Transaction;
 }) {
   const locale = useLocale();
@@ -77,6 +83,7 @@ function TransactionRow({
   // Without a payee the description is already the title, so it is not repeated below.
   const showsDescription = Boolean(transaction.counterparty) || !transaction.description;
   // Transfers, balance entries and trade legs never count in reports, so without a category they show their type rather than "Uncategorized".
+  const transfer = transaction.type === "transfer";
   const showsType = !countedTransactionTypes.includes(transaction.type) && transaction.category_id === null && !transaction.split;
 
   return (
@@ -114,11 +121,15 @@ function TransactionRow({
       <td role="cell" className={styles["category"]}>
         {showsType && <span className={styles["type-label"]}>{t(`types.${transaction.type}`)}</span>}
         {!showsType && (transaction.split ? <SplitTag transaction={transaction} split={transaction.split} /> : <TransactionCategory categories={categories} transaction={transaction} />)}
+        {!showsAccount && transfer && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
       </td>
-      <td role="cell" className={styles["account"]}>
-        {transaction.account_name}
-        {transaction.type === "transfer" && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
-      </td>
+      {showsAccount && (
+        <td role="cell" className={styles["account"]}>
+          {transaction.account_name}
+          {transfer && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
+          <span className={styles["account-date"]}><DateValue value={transaction.date} /></span>
+        </td>
+      )}
       <td role="cell" className={styles["date"]}>
         <DateValue value={transaction.date} />
       </td>
@@ -137,16 +148,24 @@ function TransactionRow({
 
 export function TransactionList({
   categories,
+  showsAccount,
   transactions
 }: Props) {
   const t = useTranslations("transactions.list");
 
   return (
     <div className={styles["table-scroll"]}>
-      <table role="table" className={styles["table"]} aria-label={t("label")}>
-        <TableHeader />
+      <table role="table" className={clsx(styles["table"], showsAccount && styles["with-account"])} aria-label={t("label")}>
+        <TableHeader showsAccount={showsAccount} />
         <tbody role="rowgroup">
-          {transactions.map(transaction => <TransactionRow key={transaction.id} categories={categories} transaction={transaction} />)}
+          {transactions.map(transaction => (
+            <TransactionRow
+              key={transaction.id}
+              categories={categories}
+              showsAccount={showsAccount}
+              transaction={transaction}
+            />
+          ))}
         </tbody>
       </table>
     </div>
@@ -158,8 +177,9 @@ const skeletonPayees = ["Grocery market", "Monthly rent payment", "Coffee shop",
 const skeletonDescriptions = ["Debit card purchase", "Standing order, reference 2025-01 rent", "Card payment", "Monthly salary payment from employer", "Direct debit"];
 
 /** The list's rows with placeholder content, for a list whose first results are loading. */
-export function TransactionListSkeleton({ rows }: {
-  rows: number
+export function TransactionListSkeleton({ rows, showsAccount }: {
+  rows: number;
+  showsAccount: boolean
 }) {
   const placeholders = Array.from({
     length: rows
@@ -170,8 +190,8 @@ export function TransactionListSkeleton({ rows }: {
 
   return (
     <div className={styles["table-scroll"]}>
-      <table className={styles["table"]}>
-        <TableHeader />
+      <table className={clsx(styles["table"], showsAccount && styles["with-account"])}>
+        <TableHeader showsAccount={showsAccount} />
         <tbody>
           {placeholders.map((placeholder, index) => (
             <tr key={index} className={styles["row"]}>
@@ -189,9 +209,11 @@ export function TransactionListSkeleton({ rows }: {
               <td className={styles["category"]}>
                 <TransactionCategorySkeleton />
               </td>
-              <td className={styles["account"]}>
-                <span className={ui["skeleton"]}>Everyday account</span>
-              </td>
+              {showsAccount && (
+                <td className={styles["account"]}>
+                  <span className={ui["skeleton"]}>Everyday account</span>
+                </td>
+              )}
               <td className={styles["date"]}>
                 <span className={ui["skeleton"]}>16 Nov</span>
               </td>
