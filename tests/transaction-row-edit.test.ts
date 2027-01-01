@@ -10,7 +10,7 @@ import { stubCssModules } from "./fixtures/css-modules";
 
 stubCssModules();
 
-// A categorized transfer keeps its category picker; an uncategorized one shows its type instead.
+// A categorized transfer keeps its category picker; an uncategorized one shows neither a picker nor its type there.
 const savings = {
   id: "synthetic-savings",
   name: "Synthetic savings goal",
@@ -197,7 +197,7 @@ for (const archived of [{
   });
 }
 
-test("an uncategorized transfer shows its type instead of a category picker, since it never counts in reports", async context => {
+test("an uncategorized transfer leaves the category cell empty and names its type once, since it never counts in reports", async context => {
   const environment = browser(context);
   const { TransactionList } = await import("../src/features/transactions/components/transaction-list");
   const { TransactionRuleProvider } = await import("../src/features/transactions/components/transaction-rule-provider");
@@ -216,9 +216,10 @@ test("an uncategorized transfer shows its type instead of a category picker, sin
   const row = screen.getAllByRole("row")[1];
 
   assert.equal(within(row).queryByRole("combobox"), null);
-  assert.ok(within(row).getByRole("cell", {
+  assert.equal(within(row).getAllByRole("cell")[0].textContent, "");
+  assert.equal(within(row).getAllByRole("img", {
     name: "Transfer"
-  }));
+  }).length, 1);
 });
 
 test("a transactions list filtered to one account keeps that account's signed leg and currency of a cross-currency transfer", async context => {

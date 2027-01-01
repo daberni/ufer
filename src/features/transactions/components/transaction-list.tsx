@@ -9,7 +9,6 @@ import { DateValue } from "@/components/ui/date-value";
 import { money, signedMoney } from "@/lib/money";
 import { TransactionCategory, TransactionCategorySkeleton } from "@/features/transactions/components/transaction-category";
 import { TransactionTypeIcon, TransferDirection, TransferRoute, transferPair } from "@/features/transactions/components/transaction-type";
-import { TransactionTypeLabel } from "@/features/transactions/components/transaction-type-label";
 import { formatQuantity } from "@/features/securities/components/holding-format";
 import { TransactionEditDialog } from "@/features/transactions/components/transaction-edit-dialog";
 import { SplitTag } from "@/features/transactions/components/transaction-split";
@@ -98,9 +97,9 @@ function TransactionRow({
   const detail = (trade ? tradeDetail : transaction.description) ?? "";
   // Without a payee the description is already the title, so it is not repeated below.
   const showsDescription = trade ? Boolean(tradeDetail) : Boolean(transaction.counterparty) || !transaction.description;
-  // Transfers, balance entries and trade legs never count in reports, so without a category they show their type rather than "Uncategorized".
   const transfer = transaction.type === "transfer";
-  const showsType = !countedTransactionTypes.includes(transaction.type) && transaction.category_id === null && !transaction.split;
+  // Transfers, balance entries and trade legs never count in reports, so they need no category and are not "Uncategorized": without one the cell stays empty, and the type icon alone names their type, as on every row.
+  const categorizable = countedTransactionTypes.includes(transaction.type) || transaction.category_id !== null;
 
   return (
     <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"])}>
@@ -135,9 +134,9 @@ function TransactionRow({
         {editing && <TransactionEditDialog transaction={transaction} close={() => setEditing(false)} />}
       </th>
       <td role="cell" className={styles["category"]}>
-        {showsType && <TransactionTypeLabel type={transaction.type} />}
-        {!showsType && (transaction.split ? <SplitTag transaction={transaction} split={transaction.split} /> : <TransactionCategory categories={categories} transaction={transaction} />)}
-        {/* Without the account column, a transfer names its route below the category. */}
+        {transaction.split && <SplitTag transaction={transaction} split={transaction.split} />}
+        {!transaction.split && categorizable && <TransactionCategory categories={categories} transaction={transaction} />}
+        {/* Without the account column, a transfer names its route here, below its category if it has one. */}
         {viewedAccountId !== "" && transfer && <span className={styles["counterpart"]}>{route ?? <TransferDirection transaction={transaction} />}</span>}
       </td>
       {viewedAccountId === "" && (
