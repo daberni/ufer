@@ -155,7 +155,7 @@ export function TransactionsPanel(props: Props) {
         <TransactionRuleProvider fallbackFocus={headingRef}>
           {list.status === "pending" || categories.status === "pending" ? (
             <AreaPlaceholder area={pendingTogether(list, categories)} failureTitle={t("loadFailed")}>
-              {view === "overview" ? <TransactionListSkeleton rows={recentTransactions} /> : <TransactionPageSkeleton />}
+              {view === "overview" ? <TransactionListSkeleton rows={recentTransactions} showsAccount /> : <TransactionPageSkeleton showsAccount={view !== "account"} />}
             </AreaPlaceholder>
           ) : (
             <TransactionPages
@@ -213,7 +213,7 @@ function TransactionPages({
   return (
     <>
       <div {...areaProps(list.status)}>
-        {visibleTransactions.length ? <TransactionList categories={categories} transactions={visibleTransactions} /> : noMatches && (emptyState ?? (hasTransactions ? <NoMatchingTransactions headingRef={headingRef} view={view} /> : firstUse))}
+        {visibleTransactions.length ? <TransactionList categories={categories} showsAccount={view !== "account"} transactions={visibleTransactions} /> : noMatches && (emptyState ?? (hasTransactions ? <NoMatchingTransactions headingRef={headingRef} view={view} /> : firstUse))}
       </div>
       {view !== "overview" && <TransactionPagination list={list} page={page} onPage={showPage} />}
     </>
@@ -257,12 +257,14 @@ export function TransactionPagination({
 }
 
 // Takes the place of a full page and its pagination; a period with fewer transactions ends earlier.
-function TransactionPageSkeleton() {
+function TransactionPageSkeleton({ showsAccount }: {
+  showsAccount: boolean
+}) {
   const t = useTranslations("transactions.panel");
 
   return (
     <>
-      <TransactionListSkeleton rows={transactionPageSize} />
+      <TransactionListSkeleton rows={transactionPageSize} showsAccount={showsAccount} />
       <div className={styles["pagination"]}>
         <span className={ui["skeleton"]}>1–50 of 120</span>
         <button className={clsx(styles["button"], ui["small"], ui["skeleton"])} type="button" disabled>{t("previous")}</button>

@@ -65,6 +65,7 @@ async function showBooking(context: TestContext, transaction = booking) {
       current: null
     }
   }, createElement(TransactionList, {
+    showsAccount: true,
     transactions: [transaction],
     categories: []
   }))));
