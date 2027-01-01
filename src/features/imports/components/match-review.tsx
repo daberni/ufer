@@ -300,7 +300,7 @@ function MatchRows({
               <ins><DateValue value={row?.date ?? null} /></ins>
             </span>
           ) : <DateValue value={row?.date ?? null} />}
-          {changes.has("replaces") && <span className={styles["note"]}>{t("review.replacesCreated")}</span>}
+          {changes.has("replaces") && <span className={clsx(styles["note"], styles["replaces"])}>{t("review.replacesCreated")}</span>}
         </td>
         <td className={styles["amount"]}>{row ? fileAmount(row.amount, currency, locale) : "—"}</td>
         <td>{field("payee", row?.payee ?? "", candidate.payee, candidate.payeeOverride)}</td>

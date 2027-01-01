@@ -110,6 +110,11 @@
 .note {
   color: var(--muted);
 }
+/* Its own line that wraps within the date column, which does not wrap otherwise. */
+.replaces {
+  display: block;
+  white-space: normal;
+}
 .warning {
   display: block;
   color: var(--gold-text);
