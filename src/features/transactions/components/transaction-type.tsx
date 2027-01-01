@@ -1,4 +1,6 @@
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CircleEqual, Flag, TrendingDown, TrendingUp } from "lucide-react";
+import styles from "./transfer-route.module.css";
+
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, ArrowLeftRight, CircleEqual, Flag, TrendingDown, TrendingUp } from "lucide-react";
 import { useTranslations } from "next-intl";
 import ui from "../../../components/ui/primitives.module.css";
 import type { TransactionType } from "@/lib/transaction-types";
@@ -51,22 +53,23 @@ export function transferPair(transaction: Transaction) {
   };
 }
 
-/** A linked transfer as "from → to", the same on both accounts' rows. */
+/** A linked transfer as its source account above its target account, the same on both accounts' rows. */
 export function TransferRoute({ from, to }: {
   from: string;
   to: string;
 }) {
   const t = useTranslations("transactions.transfer");
 
+  // Two lines, each cut off on its own, with the full names in their titles: the source muted, the target emphasised.
   return (
-    <>
-      {from}
-      {" "}
-      <span className={ui["visually-hidden"]}>{t("routeTo")}</span>
-      {/* A text arrow and a no-break space keep the arrow with the target account when the names wrap. */}
-      <span aria-hidden="true">{"→\u00a0"}</span>
-      {to}
-    </>
+    <span className={styles["route"]}>
+      <span className={styles["from"]} title={from}>{from}</span>
+      <span className={styles["to"]}>
+        <span className={ui["visually-hidden"]}>{` ${t("routeTo")} `}</span>
+        <ArrowRight className={styles["arrow"]} size={12} aria-hidden="true" />
+        <span className={styles["name"]} title={to}>{to}</span>
+      </span>
+    </span>
   );
 }
 

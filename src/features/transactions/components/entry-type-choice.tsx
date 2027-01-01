@@ -3,7 +3,6 @@
 import styles from "./entry-type-choice.module.css";
 
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Flag, Scale } from "lucide-react";
-import { clsx } from "clsx";
 import { useTranslations } from "next-intl";
 
 /** The everyday types; their amount is entered without a sign and takes its direction from the type. */
@@ -26,7 +25,7 @@ const icons = {
   adjustment: Scale
 };
 
-/** Expense, income or transfer as one segmented choice at the start of the entry form, with the balance types as a smaller second row. */
+/** Expense, income or transfer as one segmented choice at the start of the entry form, with the rarer balance types as small chips below; all five are one radio group. */
 export function EntryTypeChoice({
   value,
   onChange
@@ -36,11 +35,11 @@ export function EntryTypeChoice({
 }) {
   const t = useTranslations("transactions");
 
-  function option(type: NewEntryType) {
+  function option(type: NewEntryType, className: string) {
     const Icon = icons[type];
 
     return (
-      <label key={type} className={styles["option"]}>
+      <label key={type} className={styles[className]}>
         <input
           className={styles["input"]}
           type="radio"
@@ -49,7 +48,7 @@ export function EntryTypeChoice({
           checked={value === type}
           onChange={() => onChange(type)}
         />
-        <Icon size={16} aria-hidden="true" />
+        <Icon size={className === "chip" ? 14 : 16} aria-hidden="true" />
         {t(`types.${type}`)}
       </label>
     );
@@ -58,11 +57,11 @@ export function EntryTypeChoice({
   return (
     <fieldset className={styles["choice"]}>
       <legend className={styles["legend"]}>{t("manual.type")}</legend>
-      <div className={styles["options"]}>
-        {newEntryTypes.map(type => option(type))}
+      <div className={styles["segments"]}>
+        {newEntryTypes.map(type => option(type, "segment"))}
       </div>
-      <div className={clsx(styles["options"], styles["secondary"])}>
-        {balanceEntryTypes.map(type => option(type))}
+      <div className={styles["chips"]}>
+        {balanceEntryTypes.map(type => option(type, "chip"))}
       </div>
     </fieldset>
   );

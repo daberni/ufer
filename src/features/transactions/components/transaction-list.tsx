@@ -131,7 +131,7 @@ function TransactionRow({
       </td>
       {viewedAccountId === "" && (
         <td role="cell" className={styles["account"]}>
-          {route ? <span className={styles["route"]}>{route}</span> : transaction.account_name}
+          {route ?? transaction.account_name}
           {transfer && !route && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
           <span className={styles["account-date"]}><DateValue value={transaction.date} /></span>
         </td>

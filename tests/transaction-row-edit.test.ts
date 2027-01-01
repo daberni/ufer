@@ -106,8 +106,8 @@ test("editing a row opens its dialog and restores focus without turning category
   assert.ok(within(row).getByRole("img", {
     name: "Transfer"
   }));
-  // Listed once across accounts: both accounts as "from → to" and the moved amount without sign.
-  assert.match(within(row).getAllByRole("cell")[1].textContent ?? "", /^Synthetic checking to→\sSynthetic savings/);
+  // Listed once across accounts: both accounts as the route from one to the other and the moved amount without sign.
+  assert.match(within(row).getAllByRole("cell")[1].textContent ?? "", /^Synthetic checking to Synthetic savings/);
   assert.match(within(row).getAllByRole("cell").at(-1)?.textContent ?? "", /^€350\.00/);
 });
 
@@ -150,7 +150,7 @@ test("a linked transfer keeps its leg's sign on an account page and shows the ar
   const accountRow = accountPage.getAllByRole("row")[1];
 
   assert.match(within(accountRow).getAllByRole("cell").at(-1)?.textContent ?? "", /^\+€350\.00/);
-  assert.match(within(accountRow).getAllByRole("cell")[0].textContent ?? "", /Synthetic checking to→\sSynthetic savings$/);
+  assert.match(within(accountRow).getAllByRole("cell")[0].textContent ?? "", /Synthetic checking to Synthetic savings$/);
   accountPage.unmount();
 
   const crossAccount = render(withQueryClient(environment.queryClient, createElement(TransactionRuleProvider, {
@@ -257,5 +257,5 @@ test("a transactions list filtered to one account keeps that account's signed le
   assert.equal(screen.queryByRole("columnheader", {
     name: "Account"
   }), null);
-  assert.match(within(row).getAllByRole("cell")[0].textContent ?? "", /Synthetic checking to→\sSynthetic savings$/);
+  assert.match(within(row).getAllByRole("cell")[0].textContent ?? "", /Synthetic checking to Synthetic savings$/);
 });
