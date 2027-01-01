@@ -60,6 +60,14 @@ const transfer: Transaction = {
   }
 };
 
+const expense: Transaction = {
+  ...transfer,
+  id: "expense-row",
+  counterparty: "Synthetic market",
+  type: "expense",
+  counterpart: null
+};
+
 test("editing a row opens its dialog and restores focus without turning category interactions into editing", async context => {
   const environment = browser(context);
 
@@ -79,7 +87,7 @@ test("editing a row opens its dialog and restores focus without turning category
     }
   }, createElement(TransactionList, {
     viewedAccountId: "",
-    transactions: [transfer],
+    transactions: [transfer, expense],
     categories: [savings]
   }))));
   const row = screen.getAllByRole("row")[1];
@@ -87,7 +95,7 @@ test("editing a row opens its dialog and restores focus without turning category
     name: "Edit transaction: Synthetic savings"
   });
 
-  fireEvent.focus(within(row).getByRole("combobox"));
+  fireEvent.focus(within(screen.getAllByRole("row")[2]).getByRole("combobox"));
   assert.equal(screen.queryByRole("dialog"), null);
 
   edit.focus();
@@ -150,7 +158,7 @@ test("a linked transfer keeps its leg's sign on an account page and shows the ar
   const accountRow = accountPage.getAllByRole("row")[1];
 
   assert.match(within(accountRow).getAllByRole("cell").at(-1)?.textContent ?? "", /^\+€350\.00/);
-  assert.match(within(accountRow).getAllByRole("cell")[1].textContent ?? "", /^TransferSynthetic checking to Synthetic savings/);
+  assert.match(within(accountRow).getAllByRole("cell")[0].textContent ?? "", /^TransferSynthetic checking to Synthetic savings/);
   accountPage.unmount();
 
   const crossAccount = render(withQueryClient(environment.queryClient, createElement(TransactionRuleProvider, {
@@ -183,7 +191,7 @@ for (const archived of [{
     }, createElement(TransactionList, {
       viewedAccountId: "",
       transactions: [{
-        ...transfer,
+        ...expense,
         ...archived
       }],
       categories: [savings]
@@ -197,7 +205,7 @@ for (const archived of [{
   });
 }
 
-test("an uncategorized transfer leaves the category cell empty and names its type once, since it never counts in reports", async context => {
+test("a transfer leaves the category cell empty and names its type once, even with a category, since it never counts in reports", async context => {
   const environment = browser(context);
   const { TransactionList } = await import("../src/features/transactions/components/transaction-list");
   const { TransactionRuleProvider } = await import("../src/features/transactions/components/transaction-rule-provider");
@@ -207,10 +215,7 @@ test("an uncategorized transfer leaves the category cell empty and names its typ
     }
   }, createElement(TransactionList, {
     viewedAccountId: "",
-    transactions: [{
-      ...transfer,
-      category_id: null
-    }],
+    transactions: [transfer],
     categories: [savings]
   }))));
   const row = screen.getAllByRole("row")[1];
@@ -248,12 +253,20 @@ test("a transactions list filtered to one account keeps that account's signed le
     }
   }, createElement(TransactionList, {
     viewedAccountId: "savings",
-    transactions: [incoming],
+    transactions: [incoming, {
+      ...expense,
+      account_id: "savings",
+      account_name: "Synthetic savings"
+    }],
     categories: [savings]
   }))));
-  const row = screen.getAllByRole("row")[1];
+  const [, row, expenseRow] = screen.getAllByRole("row");
 
   assert.match(within(row).getAllByRole("cell").at(-1)?.textContent ?? "", /^\+\$400\.00$/);
-  // The type icon and the route stand in the account column, as in a list across accounts.
-  assert.match(within(row).getAllByRole("cell")[1].textContent ?? "", /^TransferSynthetic checking to Synthetic savings/);
+  // All rows belong to the filtered account, so one column holds the type icon with a transfer's route or the category instead of repeating the account.
+  assert.deepEqual(screen.getAllByRole("columnheader").map(header => header.textContent), ["Payee / description", "Category / account", "Date", "Amount"]);
+  assert.match(within(row).getAllByRole("cell")[0].textContent ?? "", /^TransferSynthetic checking to Synthetic savings/);
+  assert.equal(within(row).queryByRole("combobox"), null);
+  assert.ok(within(within(expenseRow).getAllByRole("cell")[0]).getByRole("combobox"));
+  assert.equal(within(expenseRow).queryByText("Synthetic savings"), null);
 });

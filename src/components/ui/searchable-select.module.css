@@ -21,6 +21,9 @@
   border-color: var(--inline-select-border, transparent);
   background: var(--inline-select-background, transparent);
 }
+.control.inline .toggle {
+  display: var(--inline-select-toggle, flex);
+}
 .control.inline .toggle svg {
   opacity: var(--inline-select-indicator-opacity, 0);
 }

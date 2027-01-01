@@ -21,29 +21,31 @@ import { countedTransactionTypes } from "@/lib/transaction-types";
 
 type Props = {
   categories: Category[];
-  /** The account whose bookings the list shows, on its page or through the account filter; empty for a list spanning accounts. A list of one account shows linked transfers as that account's own leg. */
+  /** The account whose bookings the list shows, on its page or through the account filter; empty for a list spanning accounts. A list of one account shows linked transfers as that account's own leg and the category in place of the account name, which every row would repeat. */
   viewedAccountId: string;
   transactions: Transaction[];
 };
 
 // Phones show each table row as a card; the explicit roles keep the table semantics that WebKit drops from table elements whose display changes.
-function TableHeader() {
+function TableHeader({ singleAccount }: {
+  singleAccount: boolean
+}) {
   const t = useTranslations("transactions.list");
 
   return (
     <>
       <colgroup>
         <col />
-        <col className={styles["category-column"]} />
-        <col className={styles["account-column"]} />
+        {!singleAccount && <col className={styles["category-column"]} />}
+        <col className={singleAccount ? styles["category-account-column"] : styles["account-column"]} />
         <col className={styles["date-column"]} />
         <col className={styles["amount-column"]} />
       </colgroup>
       <thead role="rowgroup" className={clsx(styles["header"], ui["visually-hidden-mobile"])}>
         <tr role="row">
           <th role="columnheader" scope="col">{t("columns.payee")}</th>
-          <th role="columnheader" scope="col">{t("columns.category")}</th>
-          <th role="columnheader" scope="col">{t("columns.account")}</th>
+          {!singleAccount && <th role="columnheader" scope="col">{t("columns.category")}</th>}
+          <th role="columnheader" scope="col">{t(singleAccount ? "columns.categoryAccount" : "columns.account")}</th>
           <th role="columnheader" scope="col" className={styles["date-heading"]}>{t("columns.date")}</th>
           <th role="columnheader" scope="col" className={styles["amount-heading"]}>{t("columns.amount")}</th>
         </tr>
@@ -77,8 +79,9 @@ function TransactionRow({
   const t = useTranslations("transactions");
   const [editing, setEditing] = useState(false);
   const pair = transferPair(transaction);
+  const singleAccount = viewedAccountId !== "";
   // Across accounts a linked pair is one row moving money between the user's own accounts, so its amount carries no sign or colour; a list of one account shows its leg with that account's sign and currency.
-  const neutral = pair !== null && viewedAccountId === "";
+  const neutral = pair !== null && !singleAccount;
   const incoming = !neutral && transaction.amount_minor > 0;
   const arriving = neutral && pair.to.currency !== pair.from.currency ? money(Math.abs(pair.to.amount_minor), pair.to.currency, locale) : null;
   const route = pair && <TransferRoute from={pair.from.account_name} to={pair.to.account_name} />;
@@ -96,8 +99,14 @@ function TransactionRow({
   // Without a payee the description is already the title, so it is not repeated below.
   const showsDescription = trade ? Boolean(tradeDetail) : Boolean(transaction.counterparty) || !transaction.description;
   const transfer = transaction.type === "transfer";
-  // Transfers, balance entries and trade legs never count in reports, so they need no category and are not "Uncategorized": without one the cell stays empty, and the type icon alone names their type, as on every row.
-  const categorizable = countedTransactionTypes.includes(transaction.type) || transaction.category_id !== null;
+  // Transfers, balance entries and trade legs never count in reports, so the list shows no category for them; the edit dialog still has it.
+  const categorized = countedTransactionTypes.includes(transaction.type);
+  const picker = categorized ? <TransactionCategory categories={categories} transaction={transaction} /> : null;
+  const date = <span className={styles["account-date"]}><DateValue value={transaction.date} /></span>;
+  const category = transaction.split ? <SplitTag transaction={transaction} split={transaction.split} /> : picker;
+
+  // A trade or balance entry in a list of one account has neither a route nor a category, so its date stands beside the icon.
+  const iconOnly = singleAccount && !transfer && category === null;
 
   return (
     <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"])}>
@@ -130,19 +139,18 @@ function TransactionRow({
         </div>
         {editing && <TransactionEditDialog transaction={transaction} close={() => setEditing(false)} />}
       </th>
-      <td role="cell" className={styles["category"]}>
-        {transaction.split && <SplitTag transaction={transaction} split={transaction.split} />}
-        {!transaction.split && categorizable && <TransactionCategory categories={categories} transaction={transaction} />}
-      </td>
+      {!singleAccount && <td role="cell" className={styles["category"]}>{category}</td>}
       <td role="cell" className={styles["account"]}>
-        <span className={styles["account-with-type"]}>
+        <div className={styles["account-with-type"]}>
           <span className={clsx(styles["transaction-icon"], incoming && styles["incoming"])}><TransactionTypeIcon type={transaction.type} /></span>
-          <span className={styles["account-lines"]}>
-            {route ?? <AccountName name={transaction.account_name} />}
+          <div className={styles["account-lines"]}>
+            {route ?? (!singleAccount && <AccountName name={transaction.account_name} />)}
             {transfer && !route && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
-          </span>
-        </span>
-        <span className={styles["account-date"]}><DateValue value={transaction.date} /></span>
+            {singleAccount && category && <div className={styles["folded-category"]}>{category}</div>}
+            {iconOnly && date}
+          </div>
+        </div>
+        {!iconOnly && date}
       </td>
       <td role="cell" className={styles["date"]}>
         <DateValue value={transaction.date} />
@@ -175,7 +183,7 @@ export function TransactionList({
   return (
     <div className={styles["table-scroll"]}>
       <table role="table" className={styles["table"]} aria-label={t("label")}>
-        <TableHeader />
+        <TableHeader singleAccount={viewedAccountId !== ""} />
         <tbody role="rowgroup">
           {transactions.map(transaction => (
             <TransactionRow
@@ -196,8 +204,9 @@ const skeletonPayees = ["Grocery market", "Monthly rent payment", "Coffee shop",
 const skeletonDescriptions = ["Debit card purchase", "Standing order, reference 2025-01 rent", "Card payment", "Monthly salary payment from employer", "Direct debit"];
 
 /** The list's rows with placeholder content, for a list whose first results are loading. */
-export function TransactionListSkeleton({ rows }: {
-  rows: number
+export function TransactionListSkeleton({ rows, singleAccount }: {
+  rows: number;
+  singleAccount: boolean
 }) {
   const placeholders = Array.from({
     length: rows
@@ -209,7 +218,7 @@ export function TransactionListSkeleton({ rows }: {
   return (
     <div className={styles["table-scroll"]}>
       <table className={styles["table"]}>
-        <TableHeader />
+        <TableHeader singleAccount={singleAccount} />
         <tbody>
           {placeholders.map((placeholder, index) => (
             <tr key={index} className={styles["row"]}>
@@ -223,16 +232,18 @@ export function TransactionListSkeleton({ rows }: {
                   </span>
                 </div>
               </th>
-              <td className={styles["category"]}>
-                <TransactionCategorySkeleton />
-              </td>
+              {!singleAccount && (
+                <td className={styles["category"]}>
+                  <TransactionCategorySkeleton />
+                </td>
+              )}
               <td className={styles["account"]}>
-                <span className={styles["account-with-type"]}>
+                <div className={styles["account-with-type"]}>
                   <span className={clsx(styles["transaction-icon"], ui["skeleton"])} />
-                  <span className={styles["account-lines"]}>
-                    <span className={ui["skeleton"]}>Everyday account</span>
-                  </span>
-                </span>
+                  <div className={styles["account-lines"]}>
+                    {singleAccount ? <TransactionCategorySkeleton /> : <span className={ui["skeleton"]}>Everyday account</span>}
+                  </div>
+                </div>
                 <span className={styles["account-date"]}>
                   <span className={ui["skeleton"]}>16 Nov</span>
                 </span>

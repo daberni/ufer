@@ -19,6 +19,10 @@
 .account-column {
   width: 220px;
 }
+/* A list of one account shows the category or transfer route beside the type icon. */
+.category-account-column {
+  width: 300px;
+}
 .date-column {
   width: 112px;
 }
@@ -84,6 +88,11 @@
   /* Long account names wrap inside their column instead of painting over the next one. */
   white-space: normal;
   overflow-wrap: anywhere;
+}
+/* The direction of an unlinked transfer stands alone where the account name is left out. */
+.account-lines > .counterpart:first-child {
+  margin-top: 0;
+  font-size: var(--text-sm);
 }
 .row > * {
   padding: var(--space-4);
@@ -169,6 +178,10 @@
 .account-lines {
   min-width: 0;
 }
+/* Draws the field's own inset into the gap, so the category lines up with the routes and dates of other rows. */
+.folded-category {
+  margin-left: calc(-1 * var(--space-2));
+}
 .date {
   color: var(--muted);
 }
@@ -205,6 +218,10 @@
       font-size: var(--text-xs);
       font-weight: 400;
       color: var(--muted);
+    }
+    .account-lines > .account-date {
+      margin-top: 0;
+      padding-left: 0;
     }
   }
   @container (width < 760px) {
@@ -350,6 +367,11 @@
     margin-top: var(--space-2);
     padding-top: var(--space-3);
     border-top: 1px solid var(--border);
+  }
+  /* Beside the date the category name needs the room of the idle dropdown arrow; touching the name opens the list. */
+  .folded-category {
+    --inline-select-toggle: none;
+    margin-right: calc(-1 * var(--space-3));
   }
   /* A card without a category ends with its description. */
   .category:empty {

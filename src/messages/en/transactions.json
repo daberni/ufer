@@ -22,6 +22,7 @@
       "payee": "Payee / description",
       "category": "Category",
       "account": "Account",
+      "categoryAccount": "Category / account",
       "date": "Date",
       "amount": "Amount"
     },

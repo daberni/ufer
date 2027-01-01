@@ -97,6 +97,7 @@ export function TransactionsPanel(props: Props) {
   const manualAccounts = bookableManualAccounts(activeAccounts(useAccounts().data ?? []));
   // An account that accepts no import (brokerage, archived) offers no drop target on its transaction table.
   const drop = useFileDropTarget(props.view === "account" ? props.importAccountId : null, props.view === "account" && props.importAccountId === null);
+  const viewedAccountId = useAccountFilter();
 
   return (
     <>
@@ -155,7 +156,7 @@ export function TransactionsPanel(props: Props) {
         <TransactionRuleProvider fallbackFocus={headingRef}>
           {list.status === "pending" || categories.status === "pending" ? (
             <AreaPlaceholder area={pendingTogether(list, categories)} failureTitle={t("loadFailed")}>
-              {view === "overview" ? <TransactionListSkeleton rows={recentTransactions} /> : <TransactionPageSkeleton />}
+              {view === "overview" ? <TransactionListSkeleton rows={recentTransactions} singleAccount={false} /> : <TransactionPageSkeleton singleAccount={viewedAccountId !== ""} />}
             </AreaPlaceholder>
           ) : (
             <TransactionPages
@@ -265,12 +266,14 @@ export function TransactionPagination({
 }
 
 // Takes the place of a full page and its pagination; a period with fewer transactions ends earlier.
-function TransactionPageSkeleton() {
+function TransactionPageSkeleton({ singleAccount }: {
+  singleAccount: boolean
+}) {
   const t = useTranslations("transactions.panel");
 
   return (
     <>
-      <TransactionListSkeleton rows={transactionPageSize} />
+      <TransactionListSkeleton rows={transactionPageSize} singleAccount={singleAccount} />
       <div className={styles["pagination"]}>
         <span className={ui["skeleton"]}>1–50 of 120</span>
         <button className={clsx(styles["button"], ui["small"], ui["skeleton"])} type="button" disabled>{t("previous")}</button>
