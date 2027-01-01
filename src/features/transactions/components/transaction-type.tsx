@@ -55,26 +55,17 @@ export function transferPair(transaction: Transaction) {
   };
 }
 
-/** A linked transfer as its source account above its target account, joined by the transfer icon, the same on both accounts' rows. */
-export function TransferRoute({ from, to, namesType }: {
+/** A linked transfer as its source account above its target account, the same on both accounts' rows; the transfer icon beside it shows the direction. */
+export function TransferRoute({ from, to }: {
   from: string;
   to: string;
-  /** True where the route stands in for the row's type icon, so its icon names the type. */
-  namesType: boolean;
 }) {
-  const t = useTranslations("transactions");
+  const t = useTranslations("transactions.transfer");
 
   return (
     <span className={styles["route"]}>
-      <TransferIcon
-        className={styles["bracket"]}
-        strokeWidth={1}
-        role={namesType ? "img" : undefined}
-        aria-label={namesType ? t("types.transfer") : undefined}
-        aria-hidden={namesType ? undefined : true}
-      />
       <span className={styles["from"]}><AccountName name={from} /></span>
-      <span className={ui["visually-hidden"]}>{` ${t("transfer.routeTo")} `}</span>
+      <span className={ui["visually-hidden"]}>{` ${t("routeTo")} `}</span>
       <span className={styles["to"]}><AccountName name={to} /></span>
     </span>
   );

@@ -90,6 +90,12 @@
   margin-top: 0;
   font-size: var(--text-sm);
 }
+.counterpart.counterpart-route {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-2);
+}
 .row > * {
   padding: var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
@@ -173,17 +179,13 @@
   color: var(--muted);
   margin-top: var(--space-1);
 }
-/* The transfer route's icon takes the same gutter as the type icon, so account names line up across rows. */
 .account {
-  --account-gutter: 32px;
-  --route-gutter: var(--account-gutter);
-  --route-gap: var(--space-3);
   color: var(--ink-soft);
   font-weight: 500;
 }
 .account-with-type {
   display: grid;
-  grid-template-columns: var(--account-gutter) minmax(0, 1fr);
+  grid-template-columns: 32px minmax(0, 1fr);
   align-items: center;
   column-gap: var(--space-3);
 }
@@ -222,7 +224,7 @@
     .account-date {
       display: block;
       margin-top: var(--space-1);
-      padding-left: calc(var(--account-gutter) + var(--space-3));
+      padding-left: calc(32px + var(--space-3));
       font-size: var(--text-xs);
       font-weight: 400;
       color: var(--muted);

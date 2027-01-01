@@ -1,24 +1,8 @@
-/* A linked transfer's accounts on two aligned lines. The transfer icon beside them is scaled so its dot sits at the source's line and its arrow at the target's. */
+/* A linked transfer's accounts on two aligned lines. */
 .route {
-  --route-line: 1.5em;
   display: grid;
-  grid-template-columns: var(--route-gutter, 2.25em) minmax(0, 1fr);
-  grid-auto-rows: var(--route-line);
-  column-gap: var(--route-gap, var(--space-2));
-  line-height: var(--route-line);
-}
-.bracket {
-  grid-row: 1 / span 2;
-  place-self: center;
-  /* The icon's dot and arrow are 14 of 24 units apart; this makes that distance one line. */
-  width: calc(var(--route-line) * 24 / 14);
-  height: calc(var(--route-line) * 24 / 14);
-  color: var(--muted);
-}
-.from,
-.to {
-  grid-column: 2;
-  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  line-height: 1.5;
 }
 .from {
   color: var(--muted);
