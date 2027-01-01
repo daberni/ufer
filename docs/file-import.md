@@ -25,6 +25,8 @@ Duplicates are rows the target account already holds. A row matches an earlier m
 
 A counterpart Ufer created for a transfer on a manual account names the other account instead of the bank's text, so it matches a row by amount and date without comparing texts ([#499](https://github.com/daberni/ufer/issues/499)); several such candidates are possible duplicates as usual. Updating it writes the row's payee, description and reference, so it becomes the imported booking: it keeps its date, transfer link, category, type and overrides, the account counts the movement once, unlinking keeps it and importing the file again finds it. The review marks such updates. Bookings typed in by hand (`manual:` references) keep comparing texts and are never rewritten.
 
+The settlement booking Ufer created for a trade on a manual cash account is replaced the same way ([#506](https://github.com/daberni/ufer/issues/506)): it names the trade instead of the bank's text, so it matches by amount and date without comparing texts, and the update makes it the imported booking while it stays the trade's settlement with its date, type and amount. The cash movement counts once, deleting the trade afterwards only unlinks the booking, and importing the file again finds it. Several created settlements in the window are possible duplicates.
+
 A later bank sync applies the same rule to rows a mapped import saved on that account: a matching row adopts the bank reference and provider data and keeps its category instead of a duplicate being inserted; ambiguous matches insert the bank booking.
 
 ### Matches and decisions

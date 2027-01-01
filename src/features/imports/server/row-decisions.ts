@@ -184,8 +184,12 @@ export function describeMatches(entries: MappedEntry[], found: Found) {
   };
 }
 
-/** A booking a person entered by hand holds their own text in its source fields, so an import never rewrites it; a created counterpart always becomes the imported booking. */
+/** A booking a person entered by hand holds their own text in its source fields, so an import never rewrites it; a created counterpart or trade settlement always becomes the imported booking. */
 function updatableChanges(booking: StoredBooking, entry: MappedEntry): SourceField[] {
+  if (booking.createdSettlement) {
+    return [...sourceChanges(booking, entry), "imported"];
+  }
+
   if (booking.reference.startsWith(manualEntryPrefix)) {
     return [];
   }

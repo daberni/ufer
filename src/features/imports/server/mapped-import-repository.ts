@@ -1,5 +1,6 @@
 import { keepBankOpeningBalanceFirst } from "@/features/transactions/server/opening-balance-repository";
 import { bookableAccount } from "@/features/transactions/server/booking-accounts";
+import { tradeLeg } from "@/features/transactions/server/trade-leg-rules";
 import type { ImportType } from "../import-rows";
 import { randomUUID } from "node:crypto";
 import { and, between, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
@@ -19,8 +20,11 @@ const referenceChunkSize = 500;
 
 const isTransfer = sql<boolean>`(${transactions.type} = 'transfer' OR ${transactions.transfer_id} IS NOT NULL)`.mapWith(value => Boolean(value));
 
-/** A type a person or rule set, a linked transfer's, a balance booking's or a split booking's, which stays income or expense: an update from the file leaves it. */
-const typeLocked = sql<boolean>`(${transactions.type_source} = 'manual' OR ${transactions.type_rule_id} IS NOT NULL OR ${transactions.transfer_id} IS NOT NULL OR ${transactions.type} IN ('opening_balance','adjustment') OR EXISTS (SELECT 1 FROM ${transactionSplits} WHERE "transaction_splits"."transaction_id" = "transactions"."id"))`.mapWith(value => Boolean(value));
+/** A settlement booking Ufer created for a trade; its text names the trade instead of the bank's, and the imported booking replaces it. */
+const createdSettlement = sql<boolean>`(${transactions.provider_reference} LIKE ${`${manualEntryPrefix}%`} AND ${tradeLeg})`.mapWith(value => Boolean(value));
+
+/** A type a person or rule set, a linked transfer's, a trade leg's, a balance booking's or a split booking's, which stays income or expense: an update from the file leaves it. */
+const typeLocked = sql<boolean>`(${transactions.type_source} = 'manual' OR ${tradeLeg} OR ${transactions.type_rule_id} IS NOT NULL OR ${transactions.transfer_id} IS NOT NULL OR ${transactions.type} IN ('opening_balance','adjustment') OR EXISTS (SELECT 1 FROM ${transactionSplits} WHERE "transaction_splits"."transaction_id" = "transactions"."id"))`.mapWith(value => Boolean(value));
 
 /** The columns duplicate matching and the review compare. */
 const storedBooking = {
@@ -32,6 +36,7 @@ const storedBooking = {
   counterparty: transactions.counterparty,
   description: transactions.description,
   transfer: isTransfer,
+  createdSettlement,
   type: transactions.type,
   typeLocked,
   payeeOverride: transactions.counterparty_override,
@@ -255,7 +260,7 @@ export async function keepOpeningBeforeImported(tx: DatabaseTransaction, account
 
 /**
  * Writes a matched row's payee and description, and its type when the file states one the booking may take, onto the source fields; overrides, category, splits and links are separate and stay.
- * With `imported`, a counterpart Ufer created takes the row's reference and so becomes the imported booking: unlinking keeps it and importing the file again finds it.
+ * With `imported`, a counterpart or trade settlement Ufer created takes the row's reference and so becomes the imported booking: unlinking keeps it and importing the file again finds it.
  */
 export async function updateSourceFields(tx: DatabaseTransaction, accountId: string, reference: string, entry: MappedEntry, withType: boolean, imported: boolean) {
   await tx.update(transactions).set({
