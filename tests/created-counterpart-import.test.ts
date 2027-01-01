@@ -9,6 +9,7 @@ import { initializeDatabase } from "../src/server/database/migrations";
 import * as schema from "../src/server/database/schema";
 import { listAccounts } from "../src/features/accounts/server/account-queries";
 import { importMappedRows } from "../src/features/imports/server/mapped-import-service";
+import { saveAccountSync } from "../src/features/banking/server/account-sync-service";
 import { createTransferCounterpart } from "../src/features/transactions/server/transfer-link-repository";
 import type { ImportRow } from "../src/features/imports/import-rows";
 
@@ -239,3 +240,62 @@ test("a booking whose text matches wins over a created counterpart of the same a
   assert.ok(bookings.some(booking => booking.provider_reference === "csv:other-export"));
 });
 
+
+/** Connects the savings account to a bank and delivers one booking of the transfer's amount. */
+async function syncSavings(db: Database, startedAt: string) {
+  await db.update(schema.accounts).set({
+    provider: "enable_banking"
+  }).where(eq(schema.accounts.id, "synthetic-savings"));
+
+  return saveAccountSync({
+    startedAt
+  }, "synthetic-savings", "EUR", [{
+    balance_type: "CLBD",
+    balance_amount: {
+      amount: "100.00",
+      currency: "EUR"
+    },
+    reference_date: "2024-03-03"
+  }], [{
+    reference: "bank:saving",
+    date: "2024-03-02",
+    amount: 10_000,
+    currency: "EUR",
+    counterparty: "Dauerauftrag Sparen",
+    description: ""
+  }], []);
+}
+
+test("the first sync of a connected account takes over the counterpart Ufer created, keeping its link and the person's intent, and syncing again changes nothing", async context => {
+  const db = await isolatedDatabase(context);
+
+  await enteredTransfer(db, "saving-march", "2024-03-01", 10_000);
+  const [created] = await savingsBookings(db);
+
+  assert.equal(await syncSavings(db, "2024-03-03T08:00:00.000Z"), 0);
+  assert.equal(await syncSavings(db, "2024-03-03T09:00:00.000Z"), 0);
+
+  const delivered = (await savingsBookings(db)).filter(booking => booking.type !== "opening_balance");
+  const [source] = await db.select().from(schema.transactions).where(eq(schema.transactions.id, "saving-march"));
+
+  assert.equal(delivered.length, 1);
+  const [adopted] = delivered;
+
+  assert.deepEqual([adopted.id, adopted.provider_reference, adopted.date, adopted.type, adopted.counterparty], [created.id, "bank:saving", "2024-03-02", "transfer", "Dauerauftrag Sparen"]);
+  assert.deepEqual([adopted.category_id, adopted.description_override], ["synthetic-category", "Kept by the person"]);
+  assert.notEqual(adopted.transfer_id, null);
+  assert.equal(adopted.transfer_id, source.transfer_id);
+  // The side entered by hand follows the bank's date, as for every transfer linked with an imported booking.
+  assert.deepEqual([source.date, source.amount_minor], ["2024-03-02", -10_000]);
+  assert.equal(await savingsBalance(), 10_000);
+});
+
+test("a sync leaves several created counterparts of the same amount untouched instead of guessing", async context => {
+  const db = await isolatedDatabase(context);
+
+  await enteredTransfer(db, "saving-one", "2024-03-01", 10_000);
+  await enteredTransfer(db, "saving-two", "2024-03-01", 10_000);
+
+  assert.equal(await syncSavings(db, "2024-03-03T08:00:00.000Z"), 1);
+  assert.equal((await savingsBookings(db)).filter(booking => booking.provider_reference.startsWith("transfer:")).length, 2);
+});
