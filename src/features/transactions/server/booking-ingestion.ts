@@ -1,7 +1,7 @@
-import { and, between, eq, inArray, isNotNull, like, ne } from "drizzle-orm";
+import { and, between, eq, inArray, isNotNull, like, ne, or } from "drizzle-orm";
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { transactions } from "@/server/database/schema";
-import { createdCounterpartPrefix, mappedReferencePrefix } from "@/lib/booking-references";
+import { createdCounterpartPrefix, mappedReferencePrefix, tradeSettlementPrefix } from "@/lib/booking-references";
 import { bookingDays, matchBooking, matchingWindow, prepareBooking, prepareBookings } from "@/lib/booking-matching";
 import { derivedTransactionType } from "@/lib/transaction-types";
 import type { CategorizedEntry } from "./transaction-entry";
@@ -14,6 +14,7 @@ const referenceChunkSize = 500;
 
 /**
  * Lets a bank delivery take over rows a mapped CSV import saved for the same bookings, matched by the import's duplicate rule. The row gets the bank reference, so the following upsert updates it with the provider data instead of inserting a duplicate; the returned entries carry the row's category, so it survives that upsert, and an income or expense type the file stated against the amount's direction (a refund), unless a rule decides the delivery's type.
+ * A manual account connected to a bank may also hold cash bookings trades created; the delivery takes those over without comparing texts, and each stays its trade's cash side.
  */
 export async function adoptImportedRows(tx: DatabaseTransaction, accountId: string, entries: CategorizedEntry[]) {
   if (entries.length === 0) {
@@ -33,7 +34,7 @@ export async function adoptImportedRows(tx: DatabaseTransaction, accountId: stri
     type: transactions.type,
     typeSource: transactions.type_source,
     typeRuleId: transactions.type_rule_id
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), like(transactions.provider_reference, `${mappedReferencePrefix}%`), between(transactions.date, window.from, window.to)));
+  }).from(transactions).where(and(eq(transactions.account_id, accountId), or(like(transactions.provider_reference, `${mappedReferencePrefix}%`), like(transactions.provider_reference, `${tradeSettlementPrefix}%`)), between(transactions.date, window.from, window.to)));
 
   if (imported.length === 0) {
     return entries;
@@ -58,8 +59,8 @@ export async function adoptImportedRows(tx: DatabaseTransaction, accountId: stri
   const adopted: CategorizedEntry[] = [];
 
   for (const entry of entries) {
-    const match = knownReferences.has(entry.reference) ? -1 : matchBooking(prepareBooking(entry), prepared, index => !used.has(imported[index].id));
-    // An ambiguous match inserts the bank booking rather than guessing which imported row it replaces.
+    const match = knownReferences.has(entry.reference) ? -1 : matchBooking(prepareBooking(entry), prepared, index => !used.has(imported[index].id), booking => booking.reference.startsWith(tradeSettlementPrefix));
+    // An ambiguous match inserts the bank booking rather than guessing which stored row it replaces.
     const row = typeof match === "number" && match >= 0 ? imported[match] : undefined;
 
     if (!row) {

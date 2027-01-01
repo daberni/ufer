@@ -205,6 +205,7 @@
     "sources": {
       "entered": "In Ufer erfasst",
       "counterpart": "Als Gegenbuchung angelegt",
+      "settlement": "Für einen Trade angelegt",
       "bank": "Banksynchronisierung",
       "file": "Dateiimport"
     }

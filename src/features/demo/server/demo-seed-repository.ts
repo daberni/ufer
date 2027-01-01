@@ -252,6 +252,7 @@ async function insertBrokerage(tx: DatabaseTransaction, rows: DemoBrokerageRows)
       id: legId,
       account_id: cash.id,
       date: trade.date,
+      trade_id: trade.id,
       amount_minor: tradeCashAmount({
         side: trade.side,
         gross_minor: trade.grossMinor,

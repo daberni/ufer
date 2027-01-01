@@ -1,5 +1,5 @@
 import { sourceChanges, type CandidateRef, type MatchedBooking, type RowDecision, type SentRowMatch, type SourceField } from "../reimport-decisions";
-import { createdCounterpartPrefix, manualEntryPrefix } from "@/lib/booking-references";
+import { isCounterBooking, manualEntryPrefix } from "@/lib/booking-references";
 import type { ExistingBooking, findDuplicates } from "./duplicate-matching";
 import type { MappedEntry } from "./mapped-import-repository";
 
@@ -184,17 +184,13 @@ export function describeMatches(entries: MappedEntry[], found: Found) {
   };
 }
 
-/** A booking a person entered by hand holds their own text in its source fields, so an import never rewrites it; a created counterpart or trade settlement always becomes the imported booking. */
+/** A booking a person entered by hand holds their own text in its source fields, so an import never rewrites it; a counter-booking Ufer created always becomes the imported booking. */
 function updatableChanges(booking: StoredBooking, entry: MappedEntry): SourceField[] {
-  if (booking.createdSettlement) {
-    return [...sourceChanges(booking, entry), "imported"];
-  }
-
   if (booking.reference.startsWith(manualEntryPrefix)) {
     return [];
   }
 
   const changes = sourceChanges(booking, entry);
 
-  return booking.reference.startsWith(createdCounterpartPrefix) ? [...changes, "imported"] : changes;
+  return isCounterBooking(booking.reference) ? [...changes, "imported"] : changes;
 }
