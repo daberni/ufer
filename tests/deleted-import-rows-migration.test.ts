@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { applyThrough, databaseBefore } from "./fixtures/changesets";
+
+const changeset = "0026_deleted_import_rows";
+
+test("changeset 0026 marks the file bookings a bank-linked opening balance was reduced by and changes no amount or date", async context => {
+  const client = await databaseBefore(context, changeset);
+
+  function booking(id: string, account: string, reference: string, date: string, arrived: string, {
+    type = "expense",
+    suppressed = null
+  }: {
+    type?: string;
+    suppressed?: string | null;
+  } = {}) {
+    return {
+      sql: "INSERT INTO transactions(id,account_id,provider_reference,date,amount_minor,currency,type,created_at,suppressed_at) VALUES(?,?,?,?,-100,'EUR',?,?,?)",
+      args: [id, account, reference, date, type, arrived, suppressed]
+    };
+  }
+
+  await client.batch([
+    "INSERT INTO accounts(id,name,kind,provider) VALUES('bank','Synthetic bank','checking','enable_banking')",
+    "INSERT INTO accounts(id,name,kind,provider) VALUES('manual','Synthetic cash','checking','manual')",
+    "INSERT INTO balance_snapshots(id,account_id,observed_at,amount_minor,source) VALUES('first','bank','2026-09-10',100000,'sync')",
+    // Imported while the account was still manual, so the opening balance was booked around it.
+    booking("before-connection", "bank", "csv:m:0", "2026-09-05", "2026-09-01T08:00:00.000Z"),
+    booking("synced", "bank", "bank:1", "2026-09-04", "2026-09-10T08:00:00.000Z"),
+    booking("opening", "bank", "manual:opening", "2026-08-09", "2026-09-10T08:00:01.000Z", {
+      type: "opening_balance"
+    }),
+    booking("absorbed", "bank", "csv:m:1", "2026-08-15", "2026-09-11T08:00:00.000Z"),
+    booking("excluded-by-import", "bank", "csv:m:2", "2026-08-15", "2026-09-11T08:00:00.000Z", {
+      suppressed: "2026-09-11T08:00:00.000Z"
+    }),
+    booking("synced-older", "bank", "bank:2", "2026-08-10", "2026-09-12T08:00:00.000Z"),
+    booking("added", "bank", "csv:m:3", "2026-08-20", "2026-09-13T08:00:00.000Z"),
+    booking("later", "bank", "csv:m:4", "2026-09-12", "2026-09-13T08:00:00.000Z"),
+    booking("manual-opening", "manual", "manual:cash", "2026-09-01", "2026-09-01T08:00:00.000Z", {
+      type: "opening_balance"
+    }),
+    booking("on-manual", "manual", "csv:m:5", "2026-08-01", "2026-09-02T08:00:00.000Z")
+  ], "write");
+
+  const query = "SELECT id,date,amount_minor,provider_reference,type,suppressed_at FROM transactions ORDER BY id";
+  const before = (await client.execute(query)).rows;
+
+  await applyThrough(client, changeset);
+
+  assert.deepEqual((await client.execute(query)).rows, before);
+  const marked = await client.execute("SELECT id FROM transactions WHERE in_opening_balance=1 ORDER BY id");
+
+  assert.deepEqual(marked.rows.map(row => row.id), ["absorbed", "before-connection"]);
+});

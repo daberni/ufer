@@ -211,6 +211,26 @@ test("on a bank-linked account deleted history returns to the opening balance, a
   assert.equal(await balanceOf("checking"), balance);
 });
 
+test("deleting a file booking reverses what it did to the opening balance, whatever history the bank delivers afterwards", async context => {
+  const db = await isolatedDatabase(context);
+
+  await syncBooking(db, "bank-1", "2026-09-10", -20_00);
+  const balance = await balanceOf("checking") ?? 0;
+
+  await importInto("checking", [importRow(2, "2026-08-15", "-300.00", "Old rent")]);
+  await syncBooking(db, "bank-2", "2026-08-10", -15_00);
+  assert.equal(await balanceOf("checking"), balance);
+
+  // The opening balance has moved before August 10 by now, so this row adds to the balance and leaves with it.
+  await importInto("checking", [importRow(3, "2026-08-20", "-40.00", "Old gas")]);
+  assert.equal(await balanceOf("checking"), balance - 40_00);
+
+  await removeTransaction((await bookingOf(db, "checking", "Old rent")).id);
+  assert.equal(await balanceOf("checking"), balance - 40_00);
+  await removeTransaction((await bookingOf(db, "checking", "Old gas")).id);
+  assert.equal(await balanceOf("checking"), balance);
+});
+
 test("deleting the account forgets its deleted rows", async context => {
   const db = await isolatedDatabase(context);
   const account = await settlementAccount();
