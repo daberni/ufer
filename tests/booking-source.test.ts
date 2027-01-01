@@ -59,7 +59,8 @@ async function seed(context: TestContext) {
     booking("imported-to-linked", "linked", "csv:m:abc"),
     booking("legacy-import", "linked", "csv:legacy-1"),
     booking("entered", "former-bank", "manual:1"),
-    booking("counterpart", "former-bank", "transfer:entered")
+    booking("counterpart", "former-bank", "transfer:entered"),
+    booking("settlement", "former-bank", "trade:1")
   ]);
 }
 
@@ -77,6 +78,7 @@ test("a booking's source follows its persisted reference, not its account's curr
     "imported-to-linked": "file",
     "legacy-import": "file",
     entered: "entered",
-    counterpart: "counterpart"
+    counterpart: "counterpart",
+    settlement: "settlement"
   });
 });

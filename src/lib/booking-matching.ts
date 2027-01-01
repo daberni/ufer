@@ -97,8 +97,8 @@ export function matchBooking<T extends Booking>(candidate: PreparedBooking<Booki
   const fits = textFits.length > 0 ? textFits : inWindow.filter(index => textFree(prepared.bookings[index]));
   const sharing = fits.filter(index => sameDay(prepared.bookings[index], candidate));
 
-  // Bookings on the very same date are interchangeable, so the first one matches; a date shared only through a bank booking date may belong to either booking.
-  if (sharing.length > 1 && sharing.some(index => prepared.bookings[index].date !== candidate.date)) {
+  // Bookings on the very same date are interchangeable, so the first one matches, unless one is a counter-booking, which belongs to its own transfer or trade; a date shared only through a bank booking date may belong to either booking.
+  if (sharing.length > 1 && sharing.some(index => textFree(prepared.bookings[index]) || prepared.bookings[index].date !== candidate.date)) {
     return "ambiguous";
   }
 

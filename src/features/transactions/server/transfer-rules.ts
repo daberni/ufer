@@ -1,6 +1,6 @@
 import { and, eq, ne, sql, type AnyColumn } from "drizzle-orm";
 import { accounts, transactions } from "@/server/database/schema";
-import { createdCounterpartPrefix, manualEntryPrefix } from "@/lib/booking-references";
+import { createdCounterpartPrefix, isCounterBooking, manualEntryPrefix } from "@/lib/booking-references";
 import { manualAccountTypes } from "@/lib/transaction-types";
 import { notSplit, notSplitBooking } from "./split-repository";
 import { manualLinkDays } from "./transfer-pairing";
@@ -43,7 +43,7 @@ export function createdCounterpart(booking: Pick<Subject, "provider_reference">)
   return booking.provider_reference.startsWith(createdCounterpartPrefix);
 }
 
-/** Whether a booking was entered in Ufer rather than imported from a bank or a CSV file: a manual entry or a created counterpart on a manual account, or a bank-linked account's opening balance or adjustment. */
+/** Whether a booking was entered in Ufer rather than imported from a bank or a CSV file: a manual entry, a created counterpart or a trade's cash booking on a manual account, or a bank-linked account's opening balance or adjustment. */
 export function enteredInUfer(booking: Pick<Subject, "account_provider" | "provider_reference" | "type">) {
   const reference = booking.provider_reference;
 
@@ -51,7 +51,7 @@ export function enteredInUfer(booking: Pick<Subject, "account_provider" | "provi
     return reference.startsWith(manualEntryPrefix) && manualAccountTypes.includes(booking.type);
   }
 
-  return reference.startsWith(manualEntryPrefix) || reference.startsWith(createdCounterpartPrefix);
+  return reference.startsWith(manualEntryPrefix) || isCounterBooking(reference);
 }
 
 /**

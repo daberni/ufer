@@ -1,5 +1,5 @@
 import type { DuplicateReason } from "../reimport-decisions";
-import { createdCounterpartPrefix } from "@/lib/booking-references";
+import { isCounterBooking } from "@/lib/booking-references";
 import { bookingDistance, matchBooking, sameDay, textsMatch, prepareBooking, prepareBookings, sameAmountInWindow, type Booking, type PreparedBooking, type PreparedBookings } from "@/lib/booking-matching";
 
 export type ImportCandidate = {
@@ -27,7 +27,7 @@ export type ExistingBooking = {
 /**
  * Finds the imported rows an account already contains. A row is a duplicate when the account has a booking with the same reference, or otherwise a booking `matchBooking` finds, whatever source saved it, including an earlier import of another file.
  * Rows with several matching bookings in the date window, or with a booking of the same amount that only the date or a transfer suggests, are returned as `possible` duplicates with their candidate bookings; the person decides what they do.
- * A counterpart Ufer created for a transfer names the other account instead of the bank's text, so it matches without comparing texts; updating it converts it into the imported booking.
+ * A counter-booking Ufer created for a transfer or trade names that movement instead of the bank's text, so it matches without comparing texts; updating it converts it into the imported booking.
  * Each existing booking absorbs at most one row. `consumed` lists the bookings earlier batches of this import matched or saved, so a batch never mistakes rows of its own file for duplicates, genuine repeats beyond the existing ones still import and a check reports what confirming saves.
  */
 export function findDuplicates<T extends ExistingBooking>(candidates: ImportCandidate[], existing: T[], consumed: ReadonlySet<string> = new Set(), expected: ReadonlyMap<number, string> = new Map(), created: ReadonlySet<number> = new Set()) {
@@ -62,7 +62,7 @@ export function findDuplicates<T extends ExistingBooking>(candidates: ImportCand
     }
 
     const prepared = prepareBooking(candidate);
-    const match = matchBooking(prepared, available, isFree, createdCounterpart);
+    const match = matchBooking(prepared, available, isFree, booking => isCounterBooking(booking.reference));
 
     if (match === "ambiguous" || (match < 0 && hasWeakMatch(prepared, available, isFree))) {
       possible.push(index);
@@ -115,8 +115,4 @@ function hasWeakMatch<T extends ExistingBooking>(candidate: PreparedBooking<Book
 
     return sameDay(booking, candidate) || booking.transfer;
   });
-}
-
-function createdCounterpart(booking: ExistingBooking) {
-  return booking.reference.startsWith(createdCounterpartPrefix);
 }
