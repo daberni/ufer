@@ -78,7 +78,6 @@ test("editing a row opens its dialog and restores focus without turning category
       current: null
     }
   }, createElement(TransactionList, {
-    showsAccount: true,
     viewedAccountId: "",
     transactions: [transfer],
     categories: [savings]
@@ -144,7 +143,6 @@ test("a linked transfer keeps its leg's sign on an account page and shows the ar
       current: null
     }
   }, createElement(TransactionList, {
-    showsAccount: false,
     viewedAccountId: "savings",
     transactions: [incoming],
     categories: [savings]
@@ -160,7 +158,6 @@ test("a linked transfer keeps its leg's sign on an account page and shows the ar
       current: null
     }
   }, createElement(TransactionList, {
-    showsAccount: true,
     viewedAccountId: "",
     transactions: [foreign],
     categories: [savings]
@@ -184,7 +181,6 @@ for (const archived of [{
         current: null
       }
     }, createElement(TransactionList, {
-      showsAccount: true,
       viewedAccountId: "",
       transactions: [{
         ...transfer,
@@ -210,7 +206,6 @@ test("an uncategorized transfer shows its type instead of a category picker, sin
       current: null
     }
   }, createElement(TransactionList, {
-    showsAccount: true,
     viewedAccountId: "",
     transactions: [{
       ...transfer,
@@ -251,7 +246,6 @@ test("a transactions list filtered to one account keeps that account's signed le
       current: null
     }
   }, createElement(TransactionList, {
-    showsAccount: true,
     viewedAccountId: "savings",
     transactions: [incoming],
     categories: [savings]
@@ -259,5 +253,9 @@ test("a transactions list filtered to one account keeps that account's signed le
   const row = screen.getAllByRole("row")[1];
 
   assert.match(within(row).getAllByRole("cell").at(-1)?.textContent ?? "", /^\+\$400\.00$/);
-  assert.match(within(row).getAllByRole("cell")[1].textContent ?? "", /^Synthetic checking to→\sSynthetic savings/);
+  // All rows belong to the filtered account, so the account column is left out and the route sits below the category.
+  assert.equal(screen.queryByRole("columnheader", {
+    name: "Account"
+  }), null);
+  assert.match(within(row).getAllByRole("cell")[0].textContent ?? "", /Synthetic checking to→\sSynthetic savings$/);
 });

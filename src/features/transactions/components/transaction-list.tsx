@@ -20,9 +20,7 @@ import { countedTransactionTypes } from "@/lib/transaction-types";
 
 type Props = {
   categories: Category[];
-  /** False on an account's own page, where every row belongs to that account; transfers then name their counter account below the category. */
-  showsAccount: boolean;
-  /** The account whose bookings the list shows, on its page or through the account filter; empty for a list spanning accounts. */
+  /** The account whose bookings the list shows, on its page or through the account filter; empty for a list spanning accounts. With one account every row belongs to it, so the account column is left out and transfers name their route below the category. */
   viewedAccountId: string;
   transactions: Transaction[];
 };
@@ -162,11 +160,11 @@ function TransactionRow({
 
 export function TransactionList({
   categories,
-  showsAccount,
   viewedAccountId,
   transactions
 }: Props) {
   const t = useTranslations("transactions.list");
+  const showsAccount = viewedAccountId === "";
 
   return (
     <div className={styles["table-scroll"]}>
