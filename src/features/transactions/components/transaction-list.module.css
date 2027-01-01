@@ -75,10 +75,6 @@
   --inline-select-indicator-opacity: 1;
   background: var(--surface-muted);
 }
-.type-label {
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
 .counterpart {
   display: block;
   margin-top: var(--space-1);

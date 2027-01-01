@@ -70,7 +70,7 @@ export function TransferRoute({ from, to }: {
   );
 }
 
-const typeIcons: Record<TransactionType, typeof Flag> = {
+export const typeIcons: Record<TransactionType, typeof Flag> = {
   income: ArrowDownLeft,
   expense: ArrowUpRight,
   transfer: ArrowLeftRight,

@@ -25,6 +25,7 @@
       "date": "Date",
       "amount": "Amount"
     },
+    "trade": "{side, select, buy {Buy} other {Sell}} {quantity} × {security}",
     "originalAmount": "{amount} original",
     "edit": "Edit transaction: {subject}",
     "noDescription": "No description",
