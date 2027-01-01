@@ -996,3 +996,34 @@ test("an edit preview counts bookings whose category stays but whose type the ed
   assert.deepEqual([retyped.matched, retyped.changing, retyped.transactions[0]?.type_changes], [1, 1, true]);
   assert.equal((await stored(db, "bank:atm")).type, "expense");
 });
+
+test("an edit preview counts bookings the edited rule no longer matches, which saving releases", async context => {
+  const db = await isolatedDatabase(context);
+  const withdrawal = await rule({
+    pattern: "CASH WITHDRAWAL",
+    transaction_type: "transfer"
+  });
+
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+
+  const narrowed = {
+    name: withdrawal.name,
+    pattern: "NO SUCH PAYEE",
+    mode: withdrawal.mode,
+    category_id: withdrawal.category_id,
+    transaction_type: "transfer"
+  };
+  const preview = await previewRule({
+    ...narrowed,
+    rule_id: withdrawal.id
+  });
+
+  assert.deepEqual([preview.matched, preview.released, preview.changing], [0, 1, 1]);
+  assert.deepEqual(preview.transactions.map(transaction => [transaction.released, transaction.type_changes]), [[true, true]]);
+
+  await updateRuleDetails(withdrawal.id, narrowed);
+
+  const booking = await stored(db, "bank:atm");
+
+  assert.deepEqual([booking.category_id, booking.type, booking.type_rule_id], [null, "expense", null]);
+});

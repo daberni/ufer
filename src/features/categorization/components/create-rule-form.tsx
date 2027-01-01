@@ -105,7 +105,7 @@ function useRuleImpact(fields: RulePreviewDraft) {
     };
   }
 
-  const total = preview.data.matched + preview.data.manual;
+  const total = preview.data.matched + preview.data.manual + preview.data.released;
 
   if (total === 0) {
     return {

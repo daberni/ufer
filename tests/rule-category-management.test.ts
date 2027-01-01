@@ -252,6 +252,7 @@ test("previewing an edit counts the edited rule in place of its stored version",
     matched_same_category: 0,
     manual: 0,
     manual_same_category: 0,
+    released: 0,
     changing: 0,
     transactions: []
   });
@@ -274,6 +275,7 @@ test("previewing an edit counts the edited rule in place of its stored version",
     matched_same_category: 0,
     manual: 1,
     manual_same_category: 0,
+    released: 0,
     changing: 2
   });
   await assert.rejects(previewRule({
@@ -427,7 +429,8 @@ test("a preview lists the newest transactions it counts, marking manual assignme
     description: "",
     category_id: "groceries",
     manual: true,
-    type_changes: false
+    type_changes: false,
+    released: false
   });
 });
 
@@ -448,6 +451,7 @@ test("an edit preview of a disabled rule decides nothing, as applying the saved 
     matched_same_category: 0,
     manual: 0,
     manual_same_category: 0,
+    released: 0,
     changing: 0,
     transactions: []
   });

@@ -42,7 +42,9 @@ export type RulePreview = {
   manual: number;
   /** Those of them that already have the previewed category. */
   manual_same_category: number;
-  /** Matched transactions whose category, type or counter account would change. */
+  /** Transactions an edited rule decided before and no longer matches; saving returns them to the other rules or to no category. */
+  released: number;
+  /** Matched and released transactions whose category, type or counter account would change. */
   changing: number;
   /** The newest of the matched and manual transactions, at most 50; the counts cover all of them. */
   transactions: RulePreviewTransaction[];
@@ -60,6 +62,8 @@ export type RulePreviewTransaction = {
   manual: boolean;
   /** Whether the rule would change the transaction's type or counter account. */
   type_changes: boolean;
+  /** A transaction the edited rule no longer matches. */
+  released: boolean;
 };
 
 export type RulePreviewDraft = {

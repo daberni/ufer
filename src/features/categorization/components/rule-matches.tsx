@@ -26,6 +26,10 @@ type Outcome = "changes" | "overrides" | "same" | "manual";
 
 /** What saving the rule would do to a listed transaction's category, type or counter account. */
 function outcomeOf(transaction: RulePreviewTransaction, categoryId: string | null, adoptManual: boolean): Outcome {
+  if (transaction.released) {
+    return "changes";
+  }
+
   if (transaction.manual && !adoptManual) {
     return "manual";
   }
@@ -78,7 +82,7 @@ export function RuleMatches({
           const category = categories.find(candidate => candidate.id === transaction.category_id);
           const outcome = outcomeOf(transaction, categoryId, adoptManual);
           const ruleCategory = categories.find(candidate => candidate.id === categoryId);
-          const changing = (outcome === "changes" || outcome === "overrides") && ruleCategory !== undefined && transaction.category_id !== categoryId;
+          const changing = (outcome === "changes" || outcome === "overrides") && ruleCategory !== undefined && transaction.category_id !== categoryId && !transaction.released;
 
           return (
             <li key={transaction.id} className={styles["match"]}>

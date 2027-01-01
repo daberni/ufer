@@ -279,7 +279,7 @@ function byNewest(first: Dated, second: Dated) {
   return second.date.localeCompare(first.date) || first.id.localeCompare(second.id);
 }
 
-function previewedTransaction(transaction: PreviewedTransaction, retyped: ReadonlySet<string>) {
+function previewedTransaction(transaction: PreviewedTransaction, retyped: ReadonlySet<string>, released: ReadonlySet<string>) {
   return {
     id: transaction.id,
     date: transaction.date,
@@ -289,7 +289,8 @@ function previewedTransaction(transaction: PreviewedTransaction, retyped: Readon
     description: transaction.description,
     category_id: transaction.category_id,
     manual: transaction.category_source === "manual",
-    type_changes: retyped.has(transaction.id)
+    type_changes: retyped.has(transaction.id),
+    released: released.has(transaction.id)
   };
 }
 
@@ -305,6 +306,16 @@ async function findEditTypeChanges(reader: Parameters<typeof findRuleTypeableTra
   return new Set(visible.map(change => change.id));
 }
 
+/** Bookings the edited rule decided before but no longer decides, whose category or type saving the edit changes, as saving applies it. */
+function releasedByEdit(draft: Rule, storedRules: Rule[], uncorrected: Awaited<ReturnType<typeof findUncorrectedTransactions>>, decided: Pick<Rule, "id">[], retyped: ReadonlySet<string>) {
+  const rules = prepareRules([...storedRules.filter(rule => rule.id !== draft.id), draft]);
+  const decidedIds = new Set(decided.map(entry => entry.id));
+  const formerly = concerningRule(uncorrected, rules, draft.id, entry => entry.category_rule_id).filter(entry => !decidedIds.has(entry.id));
+  const recategorized = decideRuleCategoryChanges(formerly, rules).filter(change => change.recategorized).map(change => change.id);
+
+  return new Set([...recategorized, ...[...retyped].filter(id => !decidedIds.has(id))]);
+}
+
 /**
  * Counts the transactions a new rule, or an edited rule in its stored enabled state, would categorize, without storing it. A disabled rule decides nothing. Manual
  * assignments are counted separately: they only follow the rule when a person chooses to return them to automatic categorization.
@@ -318,12 +329,15 @@ export async function previewRule(payload: unknown) {
     editing
   } = await parseRulePreview(payload);
   const enabled = draft.enabled;
-  const decided = enabled ? decidedBy(draft, storedRules, await withRuleReader(findUncorrectedTransactions)) : [];
+  const uncorrected = enabled ? await withRuleReader(findUncorrectedTransactions) : [];
+  const decided = decidedBy(draft, storedRules, uncorrected);
   const manualAssignments = enabled ? (await withRuleReader(findManualAssignments)).filter(entry => entry.id !== sourceTransactionId) : [];
   const decidedManual = decidedBy(draft, storedRules, manualAssignments);
   const retyped = enabled && editing ? await withRuleReader(reader => findEditTypeChanges(reader, draft, storedRules)) : new Set<string>();
-  const changing = decided.filter(entry => entry.category_id !== categoryId || retyped.has(entry.id)).length;
-  const listed = [...decided, ...decidedManual].sort(byNewest).slice(0, previewListLimit);
+  const released = editing ? releasedByEdit(draft, storedRules, uncorrected, decided, retyped) : new Set<string>();
+  const releasedEntries = uncorrected.filter(entry => released.has(entry.id));
+  const changing = decided.filter(entry => entry.category_id !== categoryId || retyped.has(entry.id)).length + released.size;
+  const listed = [...decided, ...decidedManual, ...releasedEntries].sort(byNewest).slice(0, previewListLimit);
   const transactions = await findPreviewedTransactions(listed.map(entry => entry.id));
 
   return {
@@ -334,8 +348,9 @@ export async function previewRule(payload: unknown) {
     matched_same_category: decided.filter(entry => categoryId !== undefined && entry.category_id === categoryId).length,
     manual: decidedManual.length,
     manual_same_category: decidedManual.filter(entry => categoryId !== undefined && entry.category_id === categoryId).length,
+    released: released.size,
     changing,
-    transactions: transactions.map(transaction => previewedTransaction(transaction, retyped))
+    transactions: transactions.map(transaction => previewedTransaction(transaction, retyped, released))
   };
 }
 
