@@ -248,3 +248,32 @@ test("the review shows a replacement even when the row repeats the created count
   assert.deepEqual(moved.matches.map(match => match.candidates[0]?.changes), [["description", "date", "replaces"]]);
 });
 
+
+test("in a multi-account import the entered leg moves only after every account was classified", async context => {
+  const db = await isolatedDatabase(context);
+
+  await enteredTransfer(db, "saving-march", "2024-03-01", 10_000);
+  const result = await importMappedRows({
+    import_id: importId,
+    rows: [{
+      ...row(2, "2024-03-04", "100.00", "Dauerauftrag Sparen"),
+      source: "Savings"
+    }, {
+      ...row(3, "2024-03-05", "-100.00", "Savings"),
+      description: "Monthly saving",
+      source: "Checking"
+    }],
+    targets: [{
+      source: "Savings",
+      account_id: "synthetic-savings"
+    }, {
+      source: "Checking",
+      account_id: "synthetic-checking"
+    }],
+    confirm: true
+  }, now);
+  const checking = await db.select().from(schema.transactions).where(eq(schema.transactions.account_id, "synthetic-checking"));
+
+  assert.equal(result.newRows, 1);
+  assert.deepEqual(checking.map(booking => booking.date).sort(), ["2024-03-04", "2024-03-05"]);
+});

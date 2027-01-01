@@ -85,9 +85,15 @@ export async function saveMappedBatch(accountRows: MappedAccountRows[], newCateg
       }));
     };
     const results = [];
+    const replacedIds: string[] = [];
 
     for (const rows of accountRows) {
-      results.push(await saveAccountRows(tx, rows, ensureCategories));
+      results.push(await saveAccountRows(tx, rows, ensureCategories, replacedIds));
+    }
+
+    // Only after every account was classified, so a leg moved on another target account cannot turn a row reviewed as new into a duplicate.
+    for (const id of replacedIds) {
+      await alignOtherLeg(tx, id);
     }
 
     return {
@@ -108,7 +114,7 @@ async function saveAccountRows(tx: DatabaseTransaction, {
   consumed = new Set(),
   opening = null,
   decisions = new Map()
-}: MappedAccountRows, ensureCategories: (entries: MappedEntry[]) => Promise<MappedEntry[]>) {
+}: MappedAccountRows, ensureCategories: (entries: MappedEntry[]) => Promise<MappedEntry[]>, replacedIds: string[]) {
   if (newAccount) {
     // Its balance is the sum of its transactions, including any opening balance.
     await insertImportAccount(tx, accountId, newAccount);
@@ -128,7 +134,12 @@ async function saveAccountRows(tx: DatabaseTransaction, {
 
   for (const update of plan.updates) {
     if (update.changes.includes("replaces")) {
-      await replaceCounterpart(tx, accountId, update.reference, entries[update.index]);
+      const id = await replaceCreatedCounterpart(tx, accountId, update.reference, entries[update.index]);
+
+      if (id) {
+        replacedIds.push(id);
+      }
+
       replaced.set(update.reference, {
         reference: entries[update.index].reference,
         date: entries[update.index].date
@@ -167,10 +178,9 @@ async function saveAccountRows(tx: DatabaseTransaction, {
   };
 }
 
-/** Replaces a created counterpart with the row's booking; the other leg follows the imported date where `followsImportedDate` says so. */
-async function replaceCounterpart(tx: DatabaseTransaction, accountId: string, reference: string, entry: MappedEntry) {
-  const id = await replaceCreatedCounterpart(tx, accountId, reference, entry);
-  const imported = id ? await findSubject(tx, id) : undefined;
+/** The other leg of a booking that replaced a created counterpart follows its date where `followsImportedDate` says so. */
+async function alignOtherLeg(tx: DatabaseTransaction, id: string) {
+  const imported = await findSubject(tx, id);
   const leg = imported ? await findCounterpart(tx, imported) : undefined;
 
   if (imported && leg && followsImportedDate(leg)) {
