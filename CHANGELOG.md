@@ -4,6 +4,34 @@ All notable changes to Ufer are documented here. Versions follow [Semantic Versi
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-01
+
+### Transfers
+
+- A linked transfer appears once, as a "from → to" row, in lists across accounts; account pages keep that account's signed amount.
+- Importing a file replaces a transfer counterpart Ufer created with the real booking, keeping its link, category and overrides.
+- Saving an edited rule applies its category, type and counter account right away, and the rule dialog previews type and counter-account changes; existing transfer links stay unchanged.
+
+### Transactions
+
+- Filter transactions by the same periods as Insights instead of a single month.
+- Amounts accept the decimal comma or point of the chosen number format, and new entries pick expense or income explicitly.
+- Empty results explain why, and "Uncategorized" is limited to income and expenses.
+- "Hide" is now "Exclude", since excluded transactions stay visible but no longer count.
+- New rules start without a preselected category.
+- Dialogs close with Back and ask before discarding changes.
+
+### Overview and insights
+
+- The overview's income and expenses panel shows a fixed six-month window.
+- The insights "By category" panel fits its content, and transaction tables keep the amount visible at medium widths.
+
+### Fixes
+
+- Bank syncs ignore zero-amount account notices, and a migration removes those already imported unless they were edited.
+- Sessions of the installed app are renewed on use, so it no longer signs out within a week of regular use.
+- Dependency updates, including Better Auth, next-intl and security fixes for ws, minimatch and cross-spawn.
+
 ## [0.5.1] - 2026-12-12
 
 ### Fixes
@@ -169,7 +197,8 @@ First release of Ufer, a self-hosted personal finance overview for one household
 - Deployment on Vercel with a Turso (libSQL) database, versioned SQL migrations, Docker and Compose for self-hosting.
 - Preview deployments for pull requests with a shared synthetic demo dataset (`npm run demo:seed`) and a sandbox bank connection.
 
-[Unreleased]: https://github.com/daberni/ufer/compare/0.5.1...main
+[Unreleased]: https://github.com/daberni/ufer/compare/0.6.0...main
+[0.6.0]: https://github.com/daberni/ufer/releases/tag/0.6.0
 [0.5.1]: https://github.com/daberni/ufer/releases/tag/0.5.1
 [0.5.0]: https://github.com/daberni/ufer/releases/tag/0.5.0
 [0.4.0]: https://github.com/daberni/ufer/releases/tag/0.4.0
