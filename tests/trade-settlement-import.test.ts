@@ -8,7 +8,7 @@ import { removeTrade } from "../src/features/securities/server/security-service"
 import type { ImportRow } from "../src/features/imports/import-rows";
 import { balanceOf, depot, isolatedDatabase, now, security, settlementAccount, trade } from "./fixtures/brokerage";
 
-const importId = "00000000-0000-4000-8000-000000000506";
+const importId = "00000000-0000-4000-8000-000000000509";
 
 function row(line: number, date: string, amount: string, payee: string): ImportRow {
   return {
