@@ -206,6 +206,7 @@
     "sources": {
       "entered": "Entered in Ufer",
       "counterpart": "Created as transfer counterpart",
+      "settlement": "Created for a trade",
       "bank": "Bank sync",
       "file": "File import"
     }

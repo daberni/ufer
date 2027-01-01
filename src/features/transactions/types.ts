@@ -18,7 +18,7 @@ export type TransactionSplit = {
 };
 
 /** Where a booking came from: entered in Ufer, created by Ufer as a transfer counterpart, synced from a bank or imported from a file. */
-export type BookingSource = "entered" | "counterpart" | "bank" | "file";
+export type BookingSource = "entered" | "counterpart" | "settlement" | "bank" | "file";
 
 export type Transaction = {
   id: string;

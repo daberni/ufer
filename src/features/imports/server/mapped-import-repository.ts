@@ -255,7 +255,7 @@ export async function keepOpeningBeforeImported(tx: DatabaseTransaction, account
 
 /**
  * Writes a matched row's payee and description, and its type when the file states one the booking may take, onto the source fields; overrides, category, splits and links are separate and stay.
- * With `imported`, a counterpart Ufer created takes the row's reference and so becomes the imported booking: unlinking keeps it and importing the file again finds it.
+ * With `imported`, a counter-booking Ufer created for a transfer or trade takes the row's reference and so becomes the imported booking: unlinking keeps it and importing the file again finds it.
  */
 export async function updateSourceFields(tx: DatabaseTransaction, accountId: string, reference: string, entry: MappedEntry, withType: boolean, imported: boolean) {
   await tx.update(transactions).set({

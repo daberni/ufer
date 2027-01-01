@@ -58,6 +58,8 @@ export type MappedImportSummary = {
   undecided: number[];
   matches: RowMatch[];
   errors: RowError[];
+  /** Rows of exactly 0, which move no money and are left out. */
+  zeroAmountLines: number[];
   unknownCategories: string[];
   createdCategories: string[];
   toleranceDays: number;
@@ -122,6 +124,7 @@ export function useMappedImport() {
         undecided: [],
         matches: [],
         errors: [...rowErrors],
+        zeroAmountLines: [],
         unknownCategories: [],
         createdCategories: [],
         toleranceDays: 0
@@ -173,6 +176,7 @@ export function useMappedImport() {
         summary.undecided.push(...result.undecided);
         summary.matches.push(...joinMatches(result.matches, result.bookings));
         summary.errors.push(...result.errors);
+        summary.zeroAmountLines.push(...result.zeroAmountLines);
         summary.unknownCategories = [...new Set([...summary.unknownCategories, ...result.unknownCategories])].sort();
         summary.createdCategories = [...new Set([...summary.createdCategories, ...result.createdCategories])].sort();
         summary.toleranceDays = result.toleranceDays;

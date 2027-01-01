@@ -3,7 +3,7 @@ import { union } from "drizzle-orm/sqlite-core";
 import { database, type Database, type DatabaseTransaction } from "@/server/database/connection";
 import { withRefusableTransaction } from "@/server/database/transaction";
 import { accounts, securities, securitySplits, securityTrades, securityTransfers, transactions } from "@/server/database/schema";
-import { manualEntryPrefix } from "@/lib/booking-references";
+import { manualEntryPrefix, tradeSettlementPrefix } from "@/lib/booking-references";
 import { derivedTransactionType } from "@/lib/transaction-types";
 import { bookableAccount } from "@/features/transactions/server/booking-accounts";
 import { notSplit, notSplitBooking } from "@/features/transactions/server/split-repository";
@@ -255,6 +255,7 @@ export async function insertTrade(tx: DatabaseTransaction, trade: NewTrade) {
 /** Books the cash side of a trade on a manual settlement account as an entry that belongs to the trade. */
 export async function insertSettlementEntry(tx: DatabaseTransaction, entry: {
   id: string;
+  trade_id: string;
   account_id: string;
   date: string;
   amount_minor: number;
@@ -266,7 +267,7 @@ export async function insertSettlementEntry(tx: DatabaseTransaction, entry: {
   await tx.insert(transactions).values({
     id: entry.id,
     account_id: entry.account_id,
-    provider_reference: `${manualEntryPrefix}${entry.id}`,
+    provider_reference: `${tradeSettlementPrefix}${entry.trade_id}`,
     date: entry.date,
     amount_minor: entry.amount_minor,
     currency: entry.currency,
@@ -334,8 +335,8 @@ export async function deleteTrade(tx: DatabaseTransaction, trade: NonNullable<Aw
     return;
   }
 
-  // Linked bank bookings are never Ufer entries, so the reference identifies an entry the trade booked even after its account was connected to a bank.
-  if (booking.provider_reference.startsWith(manualEntryPrefix)) {
+  // An imported booking has its own reference, so this one identifies an entry the trade booked even after its account was connected to a bank.
+  if (booking.provider_reference.startsWith(tradeSettlementPrefix)) {
     await tx.delete(transactions).where(eq(transactions.id, booking.id));
 
     return;

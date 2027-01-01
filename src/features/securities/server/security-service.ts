@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Temporal } from "temporal-polyfill";
 import { HttpError, ValidationError } from "@/lib/errors";
 import { minorUnits } from "@/lib/money";
-import { manualEntryPrefix } from "@/lib/booking-references";
+import { tradeSettlementPrefix } from "@/lib/booking-references";
 import { today } from "@/lib/time";
 import { syncLease, withLease } from "@/server/jobs/lease";
 import { refuse } from "@/server/database/transaction";
@@ -198,6 +198,7 @@ export async function recordTrade(accountId: string, payload: unknown, now = Tem
       settlementId = randomUUID();
       await insertSettlementEntry(tx, {
         id: settlementId,
+        trade_id: id,
         account_id: settlement.id,
         date: input.date,
         amount_minor: cash,
@@ -317,7 +318,7 @@ export async function correctTrade(id: string, payload: unknown, now = Temporal.
       throw new HttpError(409, archivedAccountMessage);
     }
 
-    if (booking && booking.provider_reference.startsWith(manualEntryPrefix)) {
+    if (booking && booking.provider_reference.startsWith(tradeSettlementPrefix)) {
       await saveSettlementEntry(tx, booking.id, {
         date: input.date,
         amount_minor: cash,

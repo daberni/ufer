@@ -181,7 +181,7 @@ test("re-running the demo seed replaces only demo rows and keeps bank-connected 
   assert.equal(seeded.length, expected + balanceBookings.length);
   assert.equal(balanceBookings.filter(row => row.type === "opening_balance").length, 11);
   // Counterparts the seed creates on a manual account carry their source booking in the reference, as when a person creates them; balances are booked as a person enters them.
-  assert.ok(seeded.every(row => ["demo:", "bank:demo:", "transfer:", "manual:"].some(prefix => row.provider_reference.startsWith(prefix))));
+  assert.ok(seeded.every(row => ["demo:", "bank:demo:", "transfer:", "trade:", "manual:"].some(prefix => row.provider_reference.startsWith(prefix))));
   assert.equal(demoAccounts.length, 12);
   // The demo brokerage is valued from its trades and synthetic weekly prices, none missing.
   const depot = (await listAccounts(secondRunInstant)).find(account => account.id === "demo-brokerage");
