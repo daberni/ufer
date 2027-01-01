@@ -1,27 +1,31 @@
-/* A linked transfer's accounts on two lines; each line is cut off with an ellipsis so both stay within their column or card. */
+/* A linked transfer's accounts on separate lines, left-aligned, with a small arrow line between them. */
 .route {
   display: grid;
-  gap: 2px;
+  justify-items: start;
   min-width: 0;
-  white-space: nowrap;
+  max-width: 100%;
 }
-.from,
+/* Shrunk to the text and raised above the row's edit overlay, so the full-name tooltip appears only over the name. */
 .name {
+  position: relative;
+  z-index: var(--layer-raised);
+  display: block;
+  width: fit-content;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .from {
   color: var(--muted);
   font-weight: 400;
 }
 .to {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
   color: var(--ink);
 }
 .arrow {
-  flex-shrink: 0;
+  display: flex;
+  height: 14px;
+  align-items: center;
   color: var(--muted);
 }

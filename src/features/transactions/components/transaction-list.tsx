@@ -8,7 +8,7 @@ import { useState } from "react";
 import { DateValue } from "@/components/ui/date-value";
 import { money, signedMoney } from "@/lib/money";
 import { TransactionCategory, TransactionCategorySkeleton } from "@/features/transactions/components/transaction-category";
-import { TransactionTypeIcon, TransferDirection, TransferRoute, transferPair } from "@/features/transactions/components/transaction-type";
+import { AccountName, TransactionTypeIcon, TransferDirection, TransferRoute, transferPair } from "@/features/transactions/components/transaction-type";
 import { TransactionEditDialog } from "@/features/transactions/components/transaction-edit-dialog";
 import { SplitTag } from "@/features/transactions/components/transaction-split";
 import type { Category } from "@/features/categorization/types";
@@ -131,7 +131,7 @@ function TransactionRow({
       </td>
       {viewedAccountId === "" && (
         <td role="cell" className={styles["account"]}>
-          {route ?? transaction.account_name}
+          {route ?? <AccountName name={transaction.account_name} />}
           {transfer && !route && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
           <span className={styles["account-date"]}><DateValue value={transaction.date} /></span>
         </td>

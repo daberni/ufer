@@ -219,7 +219,7 @@
   }
 }
 
-/* The card: account and date, payee and amount, the description, then the category. The payee cell spans the title and description rows through subgrid, so the description takes the card's full width below the amount. */
+/* The card: type icon, account and date, payee and amount, the description, then the category. The payee cell spans the header, title and description rows through subgrid, placing its icon in the header, so the description takes the card's full width below the amount. */
 @media (--mobile) {
   .table {
     display: block;
@@ -274,17 +274,20 @@
     padding: 0;
     border-bottom: 0;
   }
+  /* Centred on the type icon beside them. */
   .account,
   .date {
     grid-row: 1;
+    align-self: center;
     line-height: 1.6;
     color: var(--ink-soft);
   }
+  /* Leaves room for the type icon, which sits in the card's header to the left of the account. */
   .account {
     grid-column: 1;
     min-width: 0;
+    padding-left: calc(32px + var(--space-3));
     overflow: visible;
-    overflow-wrap: anywhere;
   }
   .date {
     grid-column: 2;
@@ -292,7 +295,7 @@
     white-space: nowrap;
   }
   .payee {
-    grid-row: 2 / span 2;
+    grid-row: 1 / span 3;
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: subgrid;
@@ -304,8 +307,7 @@
   .transaction-icon {
     grid-column: 1;
     grid-row: 1;
-    align-self: start;
-    margin-top: var(--space-3);
+    align-self: center;
   }
   .name-preview {
     display: block;
@@ -315,9 +317,8 @@
   }
   .name,
   .title-only .name {
-    padding-left: calc(32px + var(--space-3));
     grid-column: 1;
-    grid-row: 1;
+    grid-row: 2;
     align-self: start;
     max-width: none;
     margin-top: var(--space-3);
@@ -330,7 +331,7 @@
   .description {
     position: static;
     grid-column: 1 / -1;
-    grid-row: 2;
+    grid-row: 3;
     margin-top: var(--space-1);
   }
   .amount {

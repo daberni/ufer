@@ -1,8 +1,10 @@
 import styles from "./transfer-route.module.css";
 
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, ArrowLeftRight, CircleEqual, Flag, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowDown, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CircleEqual, Flag, TrendingDown, TrendingUp } from "lucide-react";
+import { clsx } from "clsx";
 import { useTranslations } from "next-intl";
 import ui from "../../../components/ui/primitives.module.css";
+import { Tooltip } from "@/components/ui/tooltip";
 import type { TransactionType } from "@/lib/transaction-types";
 import type { Transaction } from "@/features/transactions/types";
 
@@ -53,23 +55,35 @@ export function transferPair(transaction: Transaction) {
   };
 }
 
-/** A linked transfer as its source account above its target account, the same on both accounts' rows. */
+/** A linked transfer as its source account above its target account, joined by a downward arrow, the same on both accounts' rows. */
 export function TransferRoute({ from, to }: {
   from: string;
   to: string;
 }) {
   const t = useTranslations("transactions.transfer");
 
-  // Two lines, each cut off on its own, with the full names in their titles: the source muted, the target emphasised.
+  // The names stay aligned with a small arrow line between them; each is cut off on its own and shows the full name as a tooltip.
   return (
     <span className={styles["route"]}>
-      <span className={styles["from"]} title={from}>{from}</span>
-      <span className={styles["to"]}>
+      <AccountName name={from} className={styles["from"]} />
+      <span className={styles["arrow"]}>
         <span className={ui["visually-hidden"]}>{` ${t("routeTo")} `}</span>
-        <ArrowRight className={styles["arrow"]} size={12} aria-hidden="true" />
-        <span className={styles["name"]} title={to}>{to}</span>
+        <ArrowDown size={12} aria-hidden="true" />
       </span>
+      <AccountName name={to} className={styles["to"]} />
     </span>
+  );
+}
+
+/** An account name cut off with an ellipsis where its column is too narrow, with the full name as a tooltip. */
+export function AccountName({ name, className }: {
+  name: string;
+  className?: string;
+}) {
+  return (
+    <Tooltip text={name} describes={false} onlyWhenTruncated>
+      {trigger => <span {...trigger} className={clsx(styles["name"], className)}>{name}</span>}
+    </Tooltip>
   );
 }
 
