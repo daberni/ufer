@@ -111,7 +111,7 @@
   color: var(--muted);
 }
 /* Its own line that wraps within the date column, which does not wrap otherwise. */
-.replaces {
+.imported {
   display: block;
   white-space: normal;
 }

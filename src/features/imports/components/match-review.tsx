@@ -293,14 +293,8 @@ function MatchRows({
           </Select>
         </td>
         <td className={styles["nowrap"]}>
-          {changes.has("date") ? (
-            <span className={styles["change"]}>
-              <del><DateValue value={candidate.date} /></del>
-              <span aria-hidden="true"> → </span>
-              <ins><DateValue value={row?.date ?? null} /></ins>
-            </span>
-          ) : <DateValue value={row?.date ?? null} />}
-          {changes.has("replaces") && <span className={clsx(styles["note"], styles["replaces"])}>{t("review.replacesCreated")}</span>}
+          <DateValue value={row?.date ?? null} />
+          {changes.has("imported") && <span className={clsx(styles["note"], styles["imported"])}>{t("review.becomesImported")}</span>}
         </td>
         <td className={styles["amount"]}>{row ? fileAmount(row.amount, currency, locale) : "—"}</td>
         <td>{field("payee", row?.payee ?? "", candidate.payee, candidate.payeeOverride)}</td>

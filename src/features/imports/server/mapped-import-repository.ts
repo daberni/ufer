@@ -253,33 +253,22 @@ export async function keepOpeningBeforeImported(tx: DatabaseTransaction, account
   await keepBankOpeningBalanceFirst(tx, accountId, insertedIds.length ? inArray(transactions.id, insertedIds) : undefined);
 }
 
-/** Writes a matched row's payee and description, and its type when the file states one the booking may take, onto the source fields; overrides, category, splits and links are separate and stay. */
-export async function updateSourceFields(tx: DatabaseTransaction, accountId: string, reference: string, entry: MappedEntry, withType: boolean) {
+/**
+ * Writes a matched row's payee and description, and its type when the file states one the booking may take, onto the source fields; overrides, category, splits and links are separate and stay.
+ * With `imported`, a counterpart Ufer created takes the row's reference and so becomes the imported booking: unlinking keeps it and importing the file again finds it.
+ */
+export async function updateSourceFields(tx: DatabaseTransaction, accountId: string, reference: string, entry: MappedEntry, withType: boolean, imported: boolean) {
   await tx.update(transactions).set({
     counterparty: entry.counterparty,
     description: entry.description,
+    ...(imported ? {
+      provider_reference: entry.reference
+    } : {}),
     ...(withType && entry.fileType ? {
       type: entry.fileType,
       transfer_detected: entry.fileType === "transfer" ? 1 : 0
     } : {})
   }).where(and(eq(transactions.account_id, accountId), eq(transactions.provider_reference, reference)));
-}
-
-/**
- * Turns a counterpart Ufer created for a transfer into the real booking a row delivers: it takes the row's reference, date and source text, so unlinking keeps it and importing the file again finds it.
- * Its transfer link, category, type, payee and description overrides and hidden state stay, and its amount already equals the row's, as matching requires. Returns the booking's ID.
- */
-export async function replaceCreatedCounterpart(tx: DatabaseTransaction, accountId: string, reference: string, entry: MappedEntry) {
-  const [replaced] = await tx.update(transactions).set({
-    provider_reference: entry.reference,
-    date: entry.date,
-    counterparty: entry.counterparty,
-    description: entry.description
-  }).where(and(eq(transactions.account_id, accountId), eq(transactions.provider_reference, reference))).returning({
-    id: transactions.id
-  });
-
-  return replaced?.id;
 }
 
 /** Saves the parts of the split bookings just inserted; a booking that already existed keeps whatever split it has, so importing again adds no parts. */

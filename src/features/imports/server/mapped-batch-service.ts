@@ -1,11 +1,8 @@
 import { assertWritableAccount } from "@/features/transactions/server/booking-accounts";
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { withTransaction } from "@/server/database/transaction";
-import { alignEnteredLeg } from "@/features/transactions/server/transfer-link-repository";
-import { followsImportedDate } from "@/features/transactions/server/transfer-rules";
-import { findCounterpart, findSubject } from "@/features/transactions/server/transfer-subjects";
 import { findDuplicates } from "./duplicate-matching";
-import { createImportCategory, findCandidateBookings, insertEntries, insertImportAccount, keepOpeningBeforeImported, readOpeningOthers, replaceCreatedCounterpart, saveOpeningBalance, updateSourceFields, type MappedEntry, type NewImportAccount, type NewImportCategory, type OpeningBalance } from "./mapped-import-repository";
+import { createImportCategory, findCandidateBookings, insertEntries, insertImportAccount, keepOpeningBeforeImported, readOpeningOthers, saveOpeningBalance, updateSourceFields, type MappedEntry, type NewImportAccount, type NewImportCategory, type OpeningBalance } from "./mapped-import-repository";
 import { openingBookingAmount } from "./opening-balance-decisions";
 import { describeMatches, planRows, type Decision } from "./row-decisions";
 
@@ -85,24 +82,9 @@ export async function saveMappedBatch(accountRows: MappedAccountRows[], newCateg
       }));
     };
     const results = [];
-    const replacedIds: string[] = [];
 
     for (const rows of accountRows) {
-      results.push(await saveAccountRows(tx, rows, ensureCategories, replacedIds));
-    }
-
-    // Only after every account was classified, so a leg moved on another target account cannot turn a row reviewed as new into a duplicate.
-    for (const id of replacedIds) {
-      const moved = await alignOtherLeg(tx, id);
-      const position = moved ? accountRows.findIndex(rows => rows.accountId === moved.accountId) : -1;
-
-      // A moved leg this batch matched is reported with its new date, so later batches keep it while it can still match.
-      if (moved && position >= 0) {
-        results[position].matched = results[position].matched.map(booking => booking.reference === moved.reference ? {
-          ...booking,
-          date: moved.date
-        } : booking);
-      }
+      results.push(await saveAccountRows(tx, rows, ensureCategories));
     }
 
     return {
@@ -123,7 +105,7 @@ async function saveAccountRows(tx: DatabaseTransaction, {
   consumed = new Set(),
   opening = null,
   decisions = new Map()
-}: MappedAccountRows, ensureCategories: (entries: MappedEntry[]) => Promise<MappedEntry[]>, replacedIds: string[]) {
+}: MappedAccountRows, ensureCategories: (entries: MappedEntry[]) => Promise<MappedEntry[]>) {
   if (newAccount) {
     // Its balance is the sum of its transactions, including any opening balance.
     await insertImportAccount(tx, accountId, newAccount);
@@ -136,33 +118,25 @@ async function saveAccountRows(tx: DatabaseTransaction, {
   // Later batches of this import pass the saved rows back as consumed, so rows of the same file never match each other by content.
   const saved = await insertEntries(tx, accountId, fresh);
 
-  const replaced = new Map<string, {
-    reference: string;
-    date: string;
-  }>();
+  // A converted counterpart carries the row's reference from now on, which later batches must see as matched.
+  const converted = new Map<string, string>();
 
   for (const update of plan.updates) {
-    if (update.changes.includes("replaces")) {
-      const id = await replaceCreatedCounterpart(tx, accountId, update.reference, entries[update.index]);
+    const imported = update.changes.includes("imported");
 
-      if (id) {
-        replacedIds.push(id);
-      }
+    await updateSourceFields(tx, accountId, update.reference, entries[update.index], update.changes.includes("type"), imported);
 
-      replaced.set(update.reference, {
-        reference: entries[update.index].reference,
-        date: entries[update.index].date
-      });
-    } else {
-      await updateSourceFields(tx, accountId, update.reference, entries[update.index], update.changes.includes("type"));
+    if (imported) {
+      converted.set(update.reference, entries[update.index].reference);
     }
   }
 
-  // A replaced counterpart now carries the row's reference and date, which later batches must see as matched.
-  const current = (booking: {
+  const current = <T extends {
     reference: string;
-    date: string;
-  }) => replaced.get(booking.reference) ?? booking;
+  }>(booking: T) => ({
+    ...booking,
+    reference: converted.get(booking.reference) ?? booking.reference
+  });
 
   await keepOpeningBeforeImported(tx, accountId, saved.map(row => row.id));
 
@@ -184,24 +158,6 @@ async function saveAccountRows(tx: DatabaseTransaction, {
     undecided: plan.undecided,
     updated: plan.updates.map(update => update.index),
     inserted: saved.length
-  };
-}
-
-/** The other leg of a booking that replaced a created counterpart follows its date where `followsImportedDate` says so; returns the moved leg. */
-async function alignOtherLeg(tx: DatabaseTransaction, id: string) {
-  const imported = await findSubject(tx, id);
-  const leg = imported ? await findCounterpart(tx, imported) : undefined;
-
-  if (!imported || !leg || !followsImportedDate(leg)) {
-    return undefined;
-  }
-
-  await alignEnteredLeg(tx, leg, imported);
-
-  return {
-    accountId: leg.account_id,
-    reference: leg.provider_reference,
-    date: imported.date
   };
 }
 

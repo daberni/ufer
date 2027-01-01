@@ -202,7 +202,7 @@
     "type": "Type",
     "more": "Show {shown, number} more of {remaining, number}",
     "editStays": " (your edit stays shown)",
-    "replacesCreated": "Replaces the counterpart Ufer created",
+    "becomesImported": "Becomes the imported booking",
     "decisionFor": "Decision for row {line, number}",
     "conflictTitle": "Another row already updates this booking. Choose another booking or decision.",
     "choose": "Choose …",

@@ -28,7 +28,7 @@ export type RowUpdate = {
 
 /**
  * What each classified row does: new rows are inserted; a confident match updates its booking's source fields unless the person skips it or, for a content match, creates it anyway; a possible duplicate does only what the person decided and is otherwise left out as `undecided`.
- * One booking takes the update of at most one row; an update without changes writes nothing. A created counterpart always changes, since the row replaces it.
+ * One booking takes the update of at most one row; an update without changes writes nothing.
  */
 export function planRows(entries: MappedEntry[], found: Found, decisions: ReadonlyMap<number, Decision>) {
   const inserts: number[] = [];
@@ -184,15 +184,13 @@ export function describeMatches(entries: MappedEntry[], found: Found) {
   };
 }
 
-/** A booking a person entered by hand holds their own text in its source fields, so an import never rewrites it; a created counterpart is replaced by the row, date included. */
+/** A booking a person entered by hand holds their own text in its source fields, so an import never rewrites it; a created counterpart always becomes the imported booking. */
 function updatableChanges(booking: StoredBooking, entry: MappedEntry): SourceField[] {
   if (booking.reference.startsWith(manualEntryPrefix)) {
     return [];
   }
 
-  if (!booking.reference.startsWith(createdCounterpartPrefix)) {
-    return sourceChanges(booking, entry);
-  }
+  const changes = sourceChanges(booking, entry);
 
-  return [...sourceChanges(booking, entry), ...(booking.date === entry.date ? [] : ["date" as const]), "replaces"];
+  return booking.reference.startsWith(createdCounterpartPrefix) ? [...changes, "imported"] : changes;
 }

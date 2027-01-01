@@ -89,10 +89,10 @@ export function prepareBooking<T extends Booking>(booking: T): PreparedBooking<T
 
 /**
  * The booking that records the same movement as `candidate`: exactly the same amount and matching text, sharing a recorded date (see `bookingDays`), or else the only such booking at most `duplicateDateToleranceDays` apart.
- * Several bookings within the window are "ambiguous" and match none; -1 means no match.
+ * Several bookings within the window are "ambiguous" and match none; -1 means no match. Bookings `textFree` names match without comparing texts.
  */
-export function matchBooking<T extends Booking>(candidate: PreparedBooking<Booking>, prepared: PreparedBookings<T>, available: (index: number) => boolean): number | "ambiguous" {
-  const fits = sameAmountInWindow(candidate, prepared, available).filter(index => textsMatch(prepared.bookings[index], candidate));
+export function matchBooking<T extends Booking>(candidate: PreparedBooking<Booking>, prepared: PreparedBookings<T>, available: (index: number) => boolean, textFree: (booking: T) => boolean = () => false): number | "ambiguous" {
+  const fits = sameAmountInWindow(candidate, prepared, available).filter(index => textFree(prepared.bookings[index]) || textsMatch(prepared.bookings[index], candidate));
   const sharing = fits.filter(index => sameDay(prepared.bookings[index], candidate));
 
   // Bookings on the very same date are interchangeable, so the first one matches; a date shared only through a bank booking date may belong to either booking.
