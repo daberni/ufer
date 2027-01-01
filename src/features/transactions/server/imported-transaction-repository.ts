@@ -1,4 +1,5 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import type { DatabaseTransaction } from "@/server/database/connection";
 import { deletedImportRows, transactions } from "@/server/database/schema";
 import { fileReferencePrefix, mappedReferencePrefix } from "@/lib/booking-references";
 import { contentReference } from "@/lib/import-reference";
@@ -7,13 +8,33 @@ import { returnToBankOpeningBalance } from "./opening-balance-repository";
 import { dissolveLink } from "./transfer-link-repository";
 import { findSubject, touchesArchivedAccount, type Subject } from "./transfer-subjects";
 
-/** The reference an import derives for the booking's row; the retired fixed-column import's own references never recur, so its bookings are recognized by content. */
-function rowReference(subject: Subject) {
+/**
+ * The reference an import derives for the booking's row. The retired fixed-column import's own references never recur, so its bookings are recognized by content.
+ * Identical rows differ by their occurrence, so each deleted twin takes the first one no other booking or deleted row has.
+ */
+async function rowReference(tx: DatabaseTransaction, subject: Subject) {
   if (subject.provider_reference.startsWith(mappedReferencePrefix)) {
     return subject.provider_reference;
   }
 
-  return contentReference(subject.date, subject.amount_minor, subject.counterparty, subject.description, 0);
+  for (let occurrence = 0; ; occurrence++) {
+    const reference = contentReference(subject.date, subject.amount_minor, subject.counterparty, subject.description, occurrence);
+
+    if (!await isReferenceTaken(tx, subject.account_id, reference)) {
+      return reference;
+    }
+  }
+}
+
+async function isReferenceTaken(tx: DatabaseTransaction, accountId: string, reference: string) {
+  const deleted = await tx.select({
+    reference: deletedImportRows.reference
+  }).from(deletedImportRows).where(and(eq(deletedImportRows.account_id, accountId), eq(deletedImportRows.reference, reference))).get();
+  const booked = await tx.select({
+    id: transactions.id
+  }).from(transactions).where(and(eq(transactions.account_id, accountId), eq(transactions.provider_reference, reference))).get();
+
+  return Boolean(deleted ?? booked);
 }
 
 /**
@@ -46,7 +67,7 @@ export async function deleteImportedTransaction(id: string) {
 
     await tx.insert(deletedImportRows).values({
       account_id: subject.account_id,
-      reference: rowReference(subject)
+      reference: await rowReference(tx, subject)
     }).onConflictDoNothing();
     await returnToBankOpeningBalance(tx, subject.account_id, eq(transactions.id, id));
     await tx.delete(transactions).where(eq(transactions.id, id));

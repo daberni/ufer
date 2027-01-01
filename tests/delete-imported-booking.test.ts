@@ -125,6 +125,37 @@ test("a booking of the retired importer is recognized by its content after delet
   assert.equal(again.newRows, 0);
 });
 
+test("identical bookings of the retired importer are each remembered when deleted", async context => {
+  const db = await isolatedDatabase(context);
+  const account = await settlementAccount();
+
+  for (const id of ["legacy-1", "legacy-2"]) {
+    await db.insert(schema.transactions).values({
+      id,
+      account_id: account,
+      provider_reference: `csv:${id}`,
+      date: "2026-09-10",
+      amount_minor: -12_00,
+      currency: "EUR",
+      counterparty: "Synthetic Bakery",
+      type: "expense"
+    });
+  }
+
+  const rows = [importRow(2, "2026-09-10", "-12.00", "Synthetic Bakery"), importRow(3, "2026-09-10", "-12.00", "Synthetic Bakery", {
+    occurrence: 1
+  })];
+
+  await removeTransaction("legacy-1");
+  assert.equal((await importInto(account, rows)).newRows, 0);
+  await removeTransaction("legacy-2");
+
+  const again = await importInto(account, rows);
+
+  assert.deepEqual(again.deletedLines, [2, 3]);
+  assert.equal(again.newRows, 0);
+});
+
 test("deleting one side of a transfer keeps an imported other side and removes the counterpart Ufer created", async context => {
   const db = await isolatedDatabase(context);
   const account = await settlementAccount();
