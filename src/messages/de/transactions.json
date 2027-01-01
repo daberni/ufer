@@ -64,6 +64,7 @@
     "deleteEffect": "Das lässt sich nicht rückgängig machen.",
     "deleteEffectKeepsLinked": "Die Buchung auf {account} bleibt bestehen. Das lässt sich nicht rückgängig machen.",
     "deleteEffectLinked": "Löscht auch die Buchung auf {account}. Das lässt sich nicht rückgängig machen.",
+    "deleteEffectImported": "Spätere Importe überspringen diese Zeile. {linked, select, entered {Beendet die Verknüpfung mit {account}; eine dort von Ufer für diese Umbuchung angelegte Buchung wird mitgelöscht. } imported {Die Buchung auf {account} bleibt bestehen. } other {}}Das lässt sich nicht rückgängig machen.",
     "type": "Typ",
     "typeByRule": "Typ von einer Regel gesetzt.",
     "category": "Kategorie",

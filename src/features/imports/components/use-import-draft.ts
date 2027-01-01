@@ -604,11 +604,11 @@ function withTypeChoices(base: TypeValues, choices: Map<string, ImportType | nul
   return values;
 }
 
-/** Lines the check found new: neither matched, failed nor left out for a zero amount. */
+/** Lines the check found new: neither matched, failed, deleted earlier nor left out for a zero amount. */
 function newLines(rows: {
   line: number
 }[], summary: MappedImportSummary) {
-  const reviewed = new Set([...summary.matches.map(match => match.line), ...summary.errors.map(error => error.line), ...summary.zeroAmountLines]);
+  const reviewed = new Set([...summary.matches.map(match => match.line), ...summary.errors.map(error => error.line), ...summary.zeroAmountLines, ...summary.deletedLines]);
 
   return rows.map(row => row.line).filter(line => !reviewed.has(line));
 }

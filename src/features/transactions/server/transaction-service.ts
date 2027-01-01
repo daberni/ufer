@@ -11,6 +11,7 @@ import { categoryExists } from "@/features/categorization/server/category-reposi
 import { listRules } from "@/features/categorization/server/rule-repository";
 import { entryTransactionTypes } from "@/lib/transaction-types";
 import { createManualTransaction, deleteManualTransaction, findEntryAccount, updateManualTransaction, type ManualEntryResult } from "./manual-transaction-repository";
+import { deleteImportedTransaction } from "./imported-transaction-repository";
 import { returnTransactionToRules, saveTransactionDetails, setTransactionCategory, setTransactionHidden } from "./transaction-repository";
 import { isSplit, type SplitChange } from "./split-repository";
 import { splitDecision, splitInput } from "./split-service";
@@ -106,6 +107,7 @@ const typeFailures: Record<Exclude<ManualEntryResult, "saved" | "not_found" | "h
   zero_amount: "A booking without an amount cannot be a transfer to another account.",
   created_counterpart: "Ufer created this booking for the transfer of its linked booking. Change where the transfer goes on that booking, or remove this one.",
   not_entered: "Only transactions entered in Ufer on a manual account can be edited or deleted this way.",
+  not_deletable: "A synced transaction cannot be deleted, since the bank would deliver it again. Exclude it instead.",
   follows_import: "This booking is linked with an imported booking and keeps its date and amount. Unlink it to change them.",
   entered: "This transaction was entered in Ufer. Edit or delete it instead.",
   split: "Remove the split before changing this transaction to another type.",
@@ -284,8 +286,18 @@ async function withBankSyncLease(bankLinked: boolean, write: () => Promise<Manua
   return withLease(syncLease, "A sync is running. Change the booking after it has finished.", write);
 }
 
-export async function removeManualTransaction(id: string) {
+/** Deletes a transaction entered in Ufer or imported from a file; later imports skip a deleted file row. */
+export async function removeTransaction(id: string) {
   const account = await findEntryAccount(id);
+
+  // Imports and syncs decide on the stored file bookings, so deleting one waits for both.
+  if (account && !account.entered) {
+    await requireSaved(await withLease(syncLease, "A sync or import is running. Delete the transaction after it has finished.", () => deleteImportedTransaction(id)));
+
+    return {
+      ok: true
+    };
+  }
 
   await requireSaved(await withBankSyncLease(account?.bankLinked ?? false, () => deleteManualTransaction(id, account?.bankLinked ?? false)));
 

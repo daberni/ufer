@@ -37,6 +37,7 @@ export function planRows(entries: MappedEntry[], found: Found, decisions: Readon
   /** Bookings a possible duplicate updates, which later batches treat as matched. */
   const adopted: Pick<StoredBooking, "reference" | "date">[] = [];
   const claimed = new Set<string>();
+  const deleted = new Set(found.deleted);
   /** Bookings a confident match found but a stale decision rejected; they are not reported as matched. */
   const released = new Set<string>();
   const update = (index: number, booking: StoredBooking) => {
@@ -62,6 +63,11 @@ export function planRows(entries: MappedEntry[], found: Found, decisions: Readon
   const order = entries.map((_entry, index) => index).toSorted((left, right) => Number(!found.duplicates.has(left)) - Number(!found.duplicates.has(right)));
 
   order.forEach(index => {
+    // No decision brings back a row whose booking a person deleted.
+    if (deleted.has(index)) {
+      return;
+    }
+
     const decision = decisions.get(index);
     const reason = found.duplicates.get(index);
     const booking = found.matches.get(index);

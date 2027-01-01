@@ -12,7 +12,7 @@ import { createManualAccount, updateManualValuation } from "../src/features/acco
 import { listAccounts } from "../src/features/accounts/server/account-queries";
 import { saveAccountSync } from "../src/features/banking/server/account-sync-service";
 import { readCashFlow } from "../src/features/reports/server/cash-flow-query";
-import { editManualTransaction, enterManualTransaction, removeManualTransaction, updateTransactionCategory, updateTransactionDetails } from "../src/features/transactions/server/transaction-service";
+import { editManualTransaction, enterManualTransaction, removeTransaction, updateTransactionCategory, updateTransactionDetails } from "../src/features/transactions/server/transaction-service";
 import { splitTransaction } from "../src/features/transactions/server/split-service";
 import { pairAllTransfers } from "../src/features/transactions/server/transfer-pairing-repository";
 import { readSyncRunTransactionPage } from "../src/features/banking/server/banking-queries";
@@ -245,10 +245,10 @@ test("an entered transaction can be edited and deleted; imported bookings and fu
     amount: "-1.00",
     type: "expense"
   }), ValidationError);
-  await assert.rejects(removeManualTransaction(synced.id), ValidationError);
-  await assert.rejects(removeManualTransaction("missing"), HttpError);
+  await assert.rejects(removeTransaction(synced.id), ValidationError);
+  await assert.rejects(removeTransaction("missing"), HttpError);
 
-  await removeManualTransaction(id);
+  await removeTransaction(id);
   assert.equal(await row(db, id), undefined);
   assert.equal(await balanceOf(cash), 10000);
   assert.ok(await row(db, synced.id));
@@ -423,13 +423,13 @@ test("removing a manual transfer from either side removes both sides; leaving it
 
   const first = await transfer();
 
-  await removeManualTransaction(first.created);
+  await removeTransaction(first.created);
   assert.equal(await row(db, first.source), undefined);
   assert.equal(await row(db, first.created), undefined);
 
   const second = await transfer();
 
-  await removeManualTransaction(second.source);
+  await removeTransaction(second.source);
   assert.equal(await row(db, second.created), undefined);
 
   // Choosing no other account on the created side keeps it as a transfer to an untracked account and removes the source; it becomes an ordinary entry.
@@ -487,7 +487,7 @@ test("an entered booking linked with a synced booking follows its date and amoun
   assert.equal((await row(db, id))?.description, "Withdrawal");
 
   // Deleting the entered side leaves the synced booking a transfer without a counterpart.
-  await removeManualTransaction(id);
+  await removeTransaction(id);
   assert.deepEqual([(await row(db, withdrawal.id))?.type, (await row(db, withdrawal.id))?.transfer_id], ["transfer", null]);
 
   // A counterpart Ufer created for a synced booking follows it: it cannot be edited as an entry, only removed.
@@ -512,7 +512,7 @@ test("an entered booking linked with a synced booking follows its date and amoun
       account_id: "checking"
     }
   }), ValidationError);
-  await removeManualTransaction(created.id);
+  await removeTransaction(created.id);
   assert.deepEqual([(await row(db, purchase.id))?.type, (await row(db, purchase.id))?.transfer_id], ["transfer", null]);
 });
 

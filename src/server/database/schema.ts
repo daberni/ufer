@@ -215,6 +215,19 @@ export const importTemplates = sqliteTable("import_templates", {
   uniqueIndex("import_templates_name_key").on(table.name_key)
 ]);
 
+/** Rows of file imports whose bookings a person deleted, by the reference the row derives; later imports into the account skip them. */
+export const deletedImportRows = sqliteTable("deleted_import_rows", {
+  account_id: text("account_id").notNull().references(() => accounts.id, {
+    onDelete: "cascade"
+  }),
+  reference: text("reference").notNull(),
+  deleted_at: text("deleted_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`)
+}, table => [
+  primaryKey({
+    columns: [table.account_id, table.reference]
+  })
+]);
+
 export { authUsers, authSessions, authAccounts, authVerifications, authRateLimits, workspaces, memberships } from "./auth-schema";
 
 /** A security shared by every account holding it; a provider symbol (for example `VWCE.XETRA`) names the listing whose daily closes value it. */

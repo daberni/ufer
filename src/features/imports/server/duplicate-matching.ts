@@ -29,11 +29,14 @@ export type ExistingBooking = {
  * Rows with several matching bookings in the date window, or with a booking of the same amount that only the date or a transfer suggests, are returned as `possible` duplicates with their candidate bookings; the person decides what they do.
  * A counter-booking Ufer created for a transfer or trade names that movement instead of the bank's text, so it matches without comparing texts; updating it converts it into the imported booking.
  * Each existing booking absorbs at most one row. `consumed` lists the bookings earlier batches of this import matched or saved, so a batch never mistakes rows of its own file for duplicates, genuine repeats beyond the existing ones still import and a check reports what confirming saves.
+ * A row whose booking a person deleted (`deletedReferences`) is returned as `deleted` and compared with no other booking, so it neither returns nor rewrites a similar one.
  */
-export function findDuplicates<T extends ExistingBooking>(candidates: ImportCandidate[], existing: T[], consumed: ReadonlySet<string> = new Set(), expected: ReadonlyMap<number, string> = new Map(), created: ReadonlySet<number> = new Set()) {
+export function findDuplicates<T extends ExistingBooking>(candidates: ImportCandidate[], existing: T[], consumed: ReadonlySet<string> = new Set(), expected: ReadonlyMap<number, string> = new Map(), created: ReadonlySet<number> = new Set(), deletedReferences: ReadonlySet<string> = new Set()) {
   const duplicates = new Map<number, DuplicateReason>();
   const matched: Pick<ExistingBooking, "reference" | "date">[] = [];
   const possible: number[] = [];
+  /** Rows whose booking a person deleted. */
+  const deleted: number[] = [];
   /** Rows whose content match is not the booking their decision names. */
   const stale: number[] = [];
   /** The booking each duplicate row matched. */
@@ -57,6 +60,12 @@ export function findDuplicates<T extends ExistingBooking>(candidates: ImportCand
         reference: candidate.reference,
         date: imported.date
       });
+
+      return;
+    }
+
+    if (deletedReferences.has(candidate.reference)) {
+      deleted.push(index);
 
       return;
     }
@@ -88,6 +97,7 @@ export function findDuplicates<T extends ExistingBooking>(candidates: ImportCand
     duplicates,
     matched,
     possible,
+    deleted,
     stale,
     matches,
     candidatesOf

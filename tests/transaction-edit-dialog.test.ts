@@ -881,3 +881,46 @@ test("an imported booking on an archived account links only with an existing boo
     }
   });
 });
+
+test("a synced booking offers excluding but no deletion, since the bank would deliver it again", async context => {
+  const { screen } = await renderDialog(context, outgoing);
+
+  assert.ok(screen.getByRole("button", {
+    name: "Exclude transaction"
+  }));
+  assert.equal(screen.queryByRole("button", {
+    name: "Delete transaction"
+  }), null);
+});
+
+test("a booking from a file can be deleted after a confirmation that names the later imports", async context => {
+  const {
+    requests,
+    closed,
+    screen
+  } = await renderDialog(context, {
+    ...outgoing,
+    source: "file"
+  });
+
+  act(() => {
+    fireEvent.click(screen.getByRole("button", {
+      name: "Delete transaction"
+    }));
+  });
+  assert.ok(screen.getByText("Later imports will skip this row. This cannot be undone."));
+  act(() => {
+    fireEvent.click(screen.getByRole("button", {
+      name: "Delete"
+    }));
+  });
+  await wait(0);
+
+  const [request] = requests("transactions/out");
+
+  assert.equal(request.method, "DELETE");
+  await respond(request, Response.json({
+    ok: true
+  }));
+  assert.deepEqual(closed, [true]);
+});

@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, isNull, lt, lte, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, isNull, lt, lte, ne, not, notLike, sql, type SQL } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import type { DatabaseTransaction } from "@/server/database/connection";
-import { accounts, transactions } from "@/server/database/schema";
-import { manualEntryPrefix } from "@/lib/booking-references";
+import { accounts, balanceSnapshots, transactions } from "@/server/database/schema";
+import { createdCounterpartPrefix, fileReferencePrefix, manualEntryPrefix, tradeSettlementPrefix } from "@/lib/booking-references";
 
 /** A balance the bank reported for the end of a date. */
 export type ReportedBalance = {
@@ -50,6 +50,58 @@ export async function keepBankOpeningBalanceFirst(tx: DatabaseTransaction, accou
   if (opening) {
     await moveBefore(tx, accountId, opening, arrived);
   }
+}
+
+/** Bookings a bank delivered, by exclusion, since banks choose their own references. */
+const fromBank = and(...[manualEntryPrefix, createdCounterpartPrefix, tradeSettlementPrefix, fileReferencePrefix].map(prefix => notLike(transactions.provider_reference, `${prefix}%`)));
+
+/**
+ * Reverses `keepBankOpeningBalanceFirst` for file bookings about to be deleted (`leaving`), inside the caller's write transaction: those older than what the bank delivered reduced the opening balance when they were imported, so they return to it and the current balance stays the same.
+ * The opening balance then moves to the day before the oldest remaining booking, so importing the history again is absorbed again. Later bookings were added on top of the bank's and simply leave the balance; manual accounts are left as they are.
+ */
+export async function returnToBankOpeningBalance(tx: DatabaseTransaction, accountId: string, leaving: SQL) {
+  const opening = await tx.select({
+    id: transactions.id,
+    date: transactions.date,
+    amount: transactions.amount_minor
+  }).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(eq(transactions.account_id, accountId), eq(transactions.type, "opening_balance"), ne(accounts.provider, "manual"))).orderBy(asc(transactions.date)).get();
+
+  if (!opening) {
+    return;
+  }
+
+  const ofAccount = and(eq(transactions.account_id, accountId), ne(transactions.id, opening.id));
+  const delivered = await tx.select({
+    oldest: sql<string | null>`MIN(${transactions.date})`
+  }).from(transactions).where(and(ofAccount, fromBank)).get();
+  const reported = await tx.select({
+    oldest: sql<string | null>`MIN(${balanceSnapshots.observed_at})`
+  }).from(balanceSnapshots).where(and(eq(balanceSnapshots.account_id, accountId), eq(balanceSnapshots.source, "sync"))).get();
+  // The date the opening balance was first booked on: before the bank's oldest booking, or without any, the first reported balance's date.
+  const anchored = [delivered?.oldest ? dayBefore(delivered.oldest) : null, reported?.oldest].filter((date): date is string => Boolean(date)).sort()[0];
+
+  if (!anchored) {
+    return;
+  }
+
+  const returning = await tx.select({
+    count: sql<number>`COUNT(*)`.mapWith(Number),
+    visible: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.suppressed_at} IS NULL THEN ${transactions.amount_minor} ELSE 0 END),0)`.mapWith(Number)
+  }).from(transactions).where(and(ofAccount, leaving, lte(transactions.date, anchored))).get();
+
+  if (!returning?.count) {
+    return;
+  }
+
+  const remaining = await tx.select({
+    oldest: sql<string | null>`MIN(${transactions.date})`
+  }).from(transactions).where(and(ofAccount, not(leaving))).get();
+  const beforeRemaining = remaining?.oldest ? dayBefore(remaining.oldest) : anchored;
+
+  await tx.update(transactions).set({
+    date: beforeRemaining < anchored ? beforeRemaining : anchored,
+    amount_minor: opening.amount + returning.visible
+  }).where(eq(transactions.id, opening.id));
 }
 
 async function moveBefore(tx: DatabaseTransaction, accountId: string, opening: {

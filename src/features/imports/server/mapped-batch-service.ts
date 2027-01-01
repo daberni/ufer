@@ -2,16 +2,17 @@ import { assertWritableAccount } from "@/features/transactions/server/booking-ac
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { withTransaction } from "@/server/database/transaction";
 import { findDuplicates } from "./duplicate-matching";
-import { createImportCategory, findCandidateBookings, insertEntries, insertImportAccount, keepOpeningBeforeImported, readOpeningOthers, saveOpeningBalance, updateSourceFields, type MappedEntry, type NewImportAccount, type NewImportCategory, type OpeningBalance } from "./mapped-import-repository";
+import { createImportCategory, findCandidateBookings, findDeletedReferences, insertEntries, insertImportAccount, keepOpeningBeforeImported, readOpeningOthers, saveOpeningBalance, updateSourceFields, type MappedEntry, type NewImportAccount, type NewImportCategory, type OpeningBalance } from "./mapped-import-repository";
 import { openingBookingAmount } from "./opening-balance-decisions";
 import { describeMatches, planRows, type Decision } from "./row-decisions";
 
 async function classify(accountId: string, entries: MappedEntry[], consumed: ReadonlySet<string>, decisions: ReadonlyMap<number, Decision>, tx?: DatabaseTransaction) {
   const existing = await findCandidateBookings(accountId, entries, tx);
+  const deleted = await findDeletedReferences(accountId, entries, tx);
   const expected = new Map([...decisions].flatMap(([index, decision]) => decision.action !== "create" && decision.booking ? [[index, decision.booking] as const] : []));
   const created = new Set([...decisions].flatMap(([index, decision]) => decision.action === "create" ? [index] : []));
 
-  return findDuplicates(entries, existing, consumed, expected, created);
+  return findDuplicates(entries, existing, consumed, expected, created, deleted);
 }
 
 /** Classifies rows against the account's bookings and plans the person's decisions without writing anything. */
@@ -22,6 +23,7 @@ export async function checkMappedEntries(accountId: string, entries: MappedEntry
   return {
     duplicates: found.duplicates,
     possible: found.possible,
+    deleted: found.deleted,
     matched: [...found.matched.filter(booking => !plan.released.has(booking.reference)), ...plan.adopted],
     ...matchesOf(entries, found),
     undecided: plan.undecided,
@@ -150,6 +152,7 @@ async function saveAccountRows(tx: DatabaseTransaction, {
   return {
     duplicates: found.duplicates,
     possible: found.possible,
+    deleted: found.deleted,
     matched: [...found.matched.filter(booking => !plan.released.has(booking.reference)).map(current), ...plan.adopted.map(current), ...saved.map(row => ({
       reference: row.reference,
       date: row.date

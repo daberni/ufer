@@ -166,6 +166,7 @@
     "errors": "Errors",
     "skipped": "{count, plural, one {# row of skipped accounts is left out.} other {# rows of skipped accounts are left out.}}",
     "zeroAmount": "{count, plural, one {# row of 0.00 moves no money and is left out.} other {# rows of 0.00 move no money and are left out.}}",
+    "deletedRows": "{count, plural, one {# row is skipped because its transaction was deleted in Ufer.} other {# rows are skipped because their transactions were deleted in Ufer.}}",
     "newCategories": "New categories: {categories}.",
     "decideFirst": "Decide what {count, plural, one {the possible duplicate does} other {the # possible duplicates do}} under Rows before importing.",
     "showAll": "Show all rows",
@@ -181,7 +182,7 @@
     "hint": "Updates write the file's payee, description and type to the booking in Ufer; your own edits, categories, type corrections, splits and links stay. Possible duplicates need a decision.",
     "unchanged": "{count, plural, one {# matched row changes nothing and is not listed.} other {# matched rows change nothing and are not listed.}}",
     "show": "Show",
-    "group": "{group, select, undecided {Possible duplicates} updates {Updates} new {New} other {Errors}} ({count, number})",
+    "group": "{group, select, undecided {Possible duplicates} updates {Updates} new {New} deleted {Skipped} other {Errors}} ({count, number})",
     "decideAll": "Decide for all {group, select, undecided {possible duplicates} other {updates}}",
     "decisions": {
       "update": "Update",

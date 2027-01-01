@@ -75,6 +75,11 @@ export function ImportSummaryBar({
           count: summary.zeroAmountLines.length
         })}</p>
       )}
+      {summary && summary.deletedLines.length > 0 && (
+        <p className={ui["form-hint"]}>{t("deletedRows", {
+          count: summary.deletedLines.length
+        })}</p>
+      )}
       {summary && summary.createdCategories.length > 0 && (
         <p className={ui["form-hint"]}>{t("newCategories", {
           categories: summary.createdCategories.join(", ")

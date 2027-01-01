@@ -4,7 +4,7 @@ import type { ImportType } from "../import-rows";
 import { randomUUID } from "node:crypto";
 import { and, between, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
 import { database, type DatabaseTransaction } from "@/server/database/connection";
-import { accounts, categories, transactionSplits, transactions } from "@/server/database/schema";
+import { accounts, categories, deletedImportRows, transactionSplits, transactions } from "@/server/database/schema";
 import type { AccountKind } from "@/features/accounts/account-kinds";
 import { manualEntryPrefix } from "@/lib/booking-references";
 import { newCategoryColor } from "@/features/categorization/category-color-suggestions";
@@ -182,6 +182,25 @@ async function bookingsWithReferences(executor: Executor, accountId: string, ref
     const chunk = references.slice(offset, offset + referenceChunkSize);
 
     found.push(...await executor.select(storedBooking).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, chunk))));
+  }
+
+  return found;
+}
+
+/** The rows' references whose bookings a person deleted from the account. */
+export async function findDeletedReferences(accountId: string, entries: MappedEntry[], tx?: DatabaseTransaction) {
+  const executor: Executor = tx ?? await database();
+  const found = new Set<string>();
+
+  for (let offset = 0; offset < entries.length; offset += referenceChunkSize) {
+    const chunk = entries.slice(offset, offset + referenceChunkSize).map(entry => entry.reference);
+    const rows = await executor.select({
+      reference: deletedImportRows.reference
+    }).from(deletedImportRows).where(and(eq(deletedImportRows.account_id, accountId), inArray(deletedImportRows.reference, chunk)));
+
+    for (const row of rows) {
+      found.add(row.reference);
+    }
   }
 
   return found;

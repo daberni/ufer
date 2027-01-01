@@ -166,6 +166,7 @@
     "errors": "Fehler",
     "skipped": "{count, plural, one {# Zeile übersprungener Konten wird ausgelassen.} other {# Zeilen übersprungener Konten werden ausgelassen.}}",
     "zeroAmount": "{count, plural, one {# Zeile über 0,00 bewegt kein Geld und wird ausgelassen.} other {# Zeilen über 0,00 bewegen kein Geld und werden ausgelassen.}}",
+    "deletedRows": "{count, plural, one {# Zeile wird übersprungen, weil ihre Buchung in Ufer gelöscht wurde.} other {# Zeilen werden übersprungen, weil ihre Buchungen in Ufer gelöscht wurden.}}",
     "newCategories": "Neue Kategorien: {categories}.",
     "decideFirst": "Entscheide vor dem Import unter „Zeilen“, was mit {count, plural, one {dem möglichen Duplikat} other {den # möglichen Duplikaten}} passiert.",
     "showAll": "Alle Zeilen anzeigen",
@@ -181,7 +182,7 @@
     "hint": "Aktualisierungen schreiben Empfänger, Beschreibung und Art aus der Datei in die Buchung in Ufer; deine eigenen Änderungen, Kategorien, Art-Korrekturen, Aufteilungen und Verknüpfungen bleiben. Mögliche Duplikate brauchen eine Entscheidung.",
     "unchanged": "{count, plural, one {# zugeordnete Zeile ändert nichts und wird nicht aufgeführt.} other {# zugeordnete Zeilen ändern nichts und werden nicht aufgeführt.}}",
     "show": "Anzeigen",
-    "group": "{group, select, undecided {Mögliche Duplikate} updates {Aktualisierungen} new {Neu} other {Fehler}} ({count, number})",
+    "group": "{group, select, undecided {Mögliche Duplikate} updates {Aktualisierungen} new {Neu} deleted {Übersprungen} other {Fehler}} ({count, number})",
     "decideAll": "Für alle {group, select, undecided {möglichen Duplikate} other {Aktualisierungen}} entscheiden",
     "decisions": {
       "update": "Aktualisieren",
