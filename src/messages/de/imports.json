@@ -165,6 +165,7 @@
     "undecided": "Offene Duplikate",
     "errors": "Fehler",
     "skipped": "{count, plural, one {# Zeile übersprungener Konten wird ausgelassen.} other {# Zeilen übersprungener Konten werden ausgelassen.}}",
+    "zeroAmount": "{count, plural, one {# Zeile über 0,00 bewegt kein Geld und wird ausgelassen.} other {# Zeilen über 0,00 bewegen kein Geld und werden ausgelassen.}}",
     "newCategories": "Neue Kategorien: {categories}.",
     "decideFirst": "Entscheide vor dem Import unter „Zeilen“, was mit {count, plural, one {dem möglichen Duplikat} other {den # möglichen Duplikaten}} passiert.",
     "showAll": "Alle Zeilen anzeigen",

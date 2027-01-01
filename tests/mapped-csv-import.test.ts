@@ -2356,3 +2356,109 @@ test("a confirmed import that fails releases the sync lease, so the next import 
   assert.equal((await importMappedRows(payload, now)).newRows, 1);
   assert.equal((await db.select().from(schema.leases)).length, 0);
 });
+
+test("skips rows of exactly 0 from a CSV, such as interest notices, and reports them as left out", async context => {
+  const db = await isolatedDatabase(context);
+  const account = await manualAccount("Synthetic depot");
+  const settings: CsvSettings = {
+    encoding: "utf-8",
+    delimiter: ";",
+    decimal: ",",
+    dateFormat: "DD.MM.YYYY"
+  };
+  const { rows } = mapRows([["31.03.2026", "Zinsabschluss 01.01.2026 -31.03.2026", "0,00"], ["17.01.2026", "Thesaurierung", "-160,40"], ["02.01.2026", "Zinsabschluss 01.10.2025 -31.12.2025", "-0,00"]], {
+    ...emptyMapping,
+    date: 0,
+    description: 1,
+    amount: 2
+  }, settings, importMessages);
+  const payload = {
+    import_id: importId,
+    rows: assignOccurrences(rows, () => account.id),
+    targets: [{
+      source: "",
+      account_id: account.id
+    }]
+  };
+  const checked = await importMappedRows({
+    ...payload,
+    confirm: false
+  }, now);
+
+  assert.equal(checked.newRows, 1);
+  assert.deepEqual(checked.zeroAmountLines, [2, 4]);
+  assert.deepEqual(checked.errors, []);
+
+  const confirmed = await importMappedRows({
+    ...payload,
+    confirm: true
+  }, now);
+  const saved = await db.select().from(schema.transactions);
+
+  assert.equal(confirmed.newRows, 1);
+  assert.deepEqual(confirmed.zeroAmountLines, [2, 4]);
+  assert.deepEqual(saved.map(transaction => transaction.amount_minor), [-16040]);
+});
+
+test("a new account whose rows are all exactly 0 is created with its opening balance, next to an account with bookings", async context => {
+  const db = await isolatedDatabase(context);
+  const newAccount = (source: string, name: string, amount: string) => ({
+    source,
+    new_account: {
+      name,
+      kind: "checking",
+      currency: "EUR",
+      opening: {
+        kind: "current",
+        amount,
+        date: "2024-05-01"
+      }
+    }
+  });
+  const payload = {
+    import_id: importId,
+    targets: [newAccount("used", "Used wallet", "100.00"), newAccount("idle", "Idle wallet", "250.00")],
+    rows: [{
+      ...mappedRow(2, "2024-05-01", "-10.00", "Shop"),
+      source: "used"
+    }, {
+      ...mappedRow(3, "2024-05-01", "0.00", "Interest notice"),
+      source: "idle"
+    }]
+  };
+
+  await importMappedRows({
+    ...payload,
+    confirm: true
+  }, now);
+  // A retried confirmation changes nothing.
+  await importMappedRows({
+    ...payload,
+    confirm: true
+  }, now);
+
+  assert.deepEqual((await listAccounts()).map(account => [account.name, account.balance_minor]).sort(), [["Idle wallet", 25_000], ["Used wallet", 10_000]]);
+  const openings = await db.select().from(schema.transactions).where(eq(schema.transactions.type, "opening_balance"));
+
+  assert.deepEqual(openings.map(opening => opening.amount_minor).sort((left, right) => left - right), [11_000, 25_000]);
+});
+
+test("a new account whose only row is rejected is not created", async context => {
+  await isolatedDatabase(context);
+  const result = await importMappedRows({
+    import_id: importId,
+    targets: [{
+      source: "",
+      new_account: {
+        name: "Rejected wallet",
+        kind: "checking",
+        currency: "EUR"
+      }
+    }],
+    rows: [mappedRow(2, "2999-01-01", "0.00", "Future notice")],
+    confirm: true
+  }, now);
+
+  assert.equal(result.errors.length, 1);
+  assert.equal((await listAccounts()).length, 0);
+});
