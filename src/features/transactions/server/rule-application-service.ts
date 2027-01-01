@@ -144,10 +144,7 @@ export async function updateRule(id: string, details: RuleDetails, manual?: Manu
   return withRuleTransaction(async tx => {
     const result = await storeRuleDetails(tx, id, details, new Set(await readActiveAccountIds(tx)));
 
-    if (result === "saved") {
-      await applyEditedRule(tx, id);
-    }
-
+    // Adopted manual assignments take the rule's category before applying the rule pairs transfers, so a created counterpart copies that category.
     if (result === "saved" && manual) {
       const rule = {
         id,
@@ -157,6 +154,10 @@ export async function updateRule(id: string, details: RuleDetails, manual?: Manu
       };
 
       await applyRuleType(tx, rule, await adoptManual(tx, rule, await readRules(tx), manual));
+    }
+
+    if (result === "saved") {
+      await applyEditedRule(tx, id);
     }
 
     return result;

@@ -1136,3 +1136,33 @@ test("saving a rule without a type that no longer matches gives its bookings the
   assert.ok(counterpart);
   assert.equal(counterpart.transfer_id, booking.transfer_id);
 });
+
+test("saving an edit that adopts a manual booking as a transfer gives its created counterpart the rule's category", async context => {
+  const db = await isolatedDatabase(context);
+  const withdrawal = await rule({
+    pattern: "CASH WITHDRAWAL",
+    transaction_type: "expense"
+  });
+
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+  await updateTransactionCategory((await stored(db, "bank:atm")).id, {
+    category_id: "leisure"
+  });
+  await updateRuleDetails(withdrawal.id, {
+    name: withdrawal.name,
+    pattern: withdrawal.pattern,
+    mode: withdrawal.mode,
+    category_id: withdrawal.category_id,
+    transaction_type: "transfer",
+    transfer_account_id: "cash",
+    adopt_manual: true
+  });
+
+  const booking = await stored(db, "bank:atm");
+  const [counterpart] = await db.select().from(schema.transactions).where(eq(schema.transactions.account_id, "cash"));
+
+  assert.deepEqual([booking.category_id, booking.type], [withdrawal.category_id, "transfer"]);
+  assert.ok(counterpart);
+  assert.equal(counterpart.category_id, withdrawal.category_id);
+  assert.equal(counterpart.transfer_id, booking.transfer_id);
+});
