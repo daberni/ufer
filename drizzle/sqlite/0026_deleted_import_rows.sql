@@ -25,7 +25,7 @@ WHERE provider_reference LIKE 'csv:%'
         SELECT 1 FROM transactions b
         WHERE b.account_id=transactions.account_id AND b.type<>'opening_balance' AND b.date<=transactions.date AND b.created_at<transactions.created_at
           AND NOT (b.provider_reference LIKE 'csv:%' AND (julianday(transactions.created_at)-julianday(b.created_at))*86400<10)
-          AND NOT (b.suppressed_at<o.created_at AND b.created_at<o.created_at AND NOT EXISTS (
+          AND NOT (b.suppressed_at IS NOT NULL AND b.suppressed_at<o.created_at AND b.created_at<o.created_at AND NOT EXISTS (
             SELECT 1 FROM sync_runs r WHERE r.started_at>o.created_at AND r.started_at<transactions.created_at
           ))
       ) END
