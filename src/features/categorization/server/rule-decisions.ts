@@ -139,3 +139,8 @@ export function decideAdoptedTypes(rule: Pick<Rule, "id" | "transaction_type" | 
     type_transfer_account_id: type === "transfer" ? counterpartAccount(rule.transfer_account_id, entry.account_id) : null
   }));
 }
+
+/** The entries a saved rule concerns: those it decides now and those it decided before the edit, as recorded by `recordedRuleId`. */
+export function concerningRule<Entry extends RuleText>(entries: Entry[], rules: PreparedRule[], ruleId: string, recordedRuleId: (entry: Entry) => string | null) {
+  return entries.filter(entry => recordedRuleId(entry) === ruleId || decidingRule(entry, rules)?.id === ruleId);
+}

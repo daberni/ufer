@@ -42,6 +42,8 @@ export type RulePreview = {
   manual: number;
   /** Those of them that already have the previewed category. */
   manual_same_category: number;
+  /** Matched transactions whose category, type or counter account would change. */
+  changing: number;
   /** The newest of the matched and manual transactions, at most 50; the counts cover all of them. */
   transactions: RulePreviewTransaction[];
 };
@@ -56,6 +58,8 @@ export type RulePreviewTransaction = {
   category_id: string | null;
   /** A manual assignment, which only follows the rule when a person chooses to adopt it. */
   manual: boolean;
+  /** Whether the rule would change the transaction's type or counter account. */
+  type_changes: boolean;
 };
 
 export type RulePreviewDraft = {
@@ -65,6 +69,9 @@ export type RulePreviewDraft = {
   accountId: string | null;
   /** The stored rule an edit replaces; null previews a new rule. */
   ruleId: string | null;
+  /** The type the rule sets, null for the automatic type, and for a transfer the own account on the other side. */
+  transactionType: RuleTransactionType | null;
+  transferAccountId: string | null;
   /** The chosen category, compared with the categories of matching manual assignments; null while none is chosen. */
   categoryId: string | null;
   /** The manual assignment a rule is created from, which is not counted among the other manual assignments. */

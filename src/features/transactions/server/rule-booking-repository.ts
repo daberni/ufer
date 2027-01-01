@@ -215,8 +215,8 @@ export async function storeRuleAssignments(tx: DatabaseTransaction, entries: Pic
 }
 
 /** Bookings whose type rules may set, with the text rules match and the rule that set their current type. */
-export async function findRuleTypeableTransactions(tx: DatabaseTransaction, activeAccountIds: string[]) {
-  return tx.select({
+export async function findRuleTypeableTransactions(reader: Reader, activeAccountIds: string[]) {
+  return reader.select({
     ...ruleText,
     amount_minor: transactions.amount_minor,
     type: transactions.type,

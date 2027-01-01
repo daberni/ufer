@@ -215,7 +215,8 @@ test("a rule preview counts the transactions the new rule would decide, without 
     uncategorized: 4,
     matched_same_category: 0,
     manual: 2,
-    manual_same_category: 0
+    manual_same_category: 0,
+    changing: 5
   });
   assert.deepEqual(await previewCounts({
     pattern: "Example Market",
@@ -226,7 +227,8 @@ test("a rule preview counts the transactions the new rule would decide, without 
     uncategorized: 5,
     matched_same_category: 0,
     manual: 2,
-    manual_same_category: 0
+    manual_same_category: 0,
+    changing: 6
   });
   assert.deepEqual(await previewCounts({
     pattern: "No such payee",
@@ -237,7 +239,8 @@ test("a rule preview counts the transactions the new rule would decide, without 
     uncategorized: 0,
     matched_same_category: 0,
     manual: 0,
-    manual_same_category: 0
+    manual_same_category: 0,
+    changing: 0
   });
   await assert.rejects(previewRule({
     pattern: "   ",

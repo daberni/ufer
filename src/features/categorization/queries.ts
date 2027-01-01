@@ -47,6 +47,12 @@ export function useRulePreview(draft: RulePreviewDraft | null) {
       ...(draft.categoryId === null ? {} : {
         category_id: draft.categoryId
       }),
+      ...(draft.transactionType === null ? {} : {
+        transaction_type: draft.transactionType
+      }),
+      ...(draft.transferAccountId === null ? {} : {
+        transfer_account_id: draft.transferAccountId
+      }),
       ...(draft.sourceTransactionId === undefined ? {} : {
         source_transaction_id: draft.sourceTransactionId
       })

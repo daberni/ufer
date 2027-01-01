@@ -276,14 +276,18 @@ test("a settled category assignment refreshes an open rule preview and invalidat
     mode: "keyword" as const,
     accountId: null,
     ruleId: null,
-    categoryId: null
+    categoryId: null,
+    transactionType: null,
+    transferAccountId: null
   };
   const inactiveDraft = {
     pattern: "Example Bakery",
     mode: "keyword" as const,
     accountId: null,
     ruleId: null,
-    categoryId: null
+    categoryId: null,
+    transactionType: null,
+    transferAccountId: null
   };
 
   queryClient.setQueryData(queryKeys.rulePreview(draft), {

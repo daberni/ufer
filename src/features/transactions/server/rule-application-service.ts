@@ -1,7 +1,7 @@
 import { HttpError } from "@/lib/errors";
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { prepareRules, type Rule } from "@/features/categorization/server/rule-assignment";
-import { decideAdoptedTypes, decideRuleCategoryChanges, decideRuleTypeChanges, decidedBy, decidedByStoredRule, type SelectRuleAssignments } from "@/features/categorization/server/rule-decisions";
+import { concerningRule, decideAdoptedTypes, decideRuleCategoryChanges, decideRuleTypeChanges, decidedBy, decidedByStoredRule, type SelectRuleAssignments } from "@/features/categorization/server/rule-decisions";
 import { RuleLimitReached, appendedPriority, readRules, removeRule, storeRule, storeRuleDetails, storeRuleEnabled, storeRuleOrder, type NewRule, type RuleDetails } from "@/features/categorization/server/rule-repository";
 import { inactiveConditionError, inactiveTargetError, parseRuleCreation, parseRuleEnabled, parseRuleOrder, parseRulePreview, parseRuleUpdate, ruleLimitError } from "@/features/categorization/server/categorization-service";
 import { adoptManualAssignments, adoptSourceTransaction, categorizeByRule, clearRuleReferences, findManualAssignments, findPreviewedTransactions, findRuleTypeableTransactions, findUncorrectedTransactions, readManualCandidates, readSourceCandidates, readTypeableBookings, readUncategorizedCandidates, storeRuleAssignments, storeRuleTypes, withRuleReader, withRuleTransaction, type PreviewedTransaction } from "./rule-booking-repository";
@@ -108,10 +108,35 @@ export async function appendRule(rule: Omit<NewRule, "priority">, assignments: R
   });
 }
 
-/** Updates the rule's details; chosen manual assignments the updated rule decides are returned to it in the same write transaction. */
+/**
+ * Re-applies an edited, enabled rule to the bookings it decides now or decided before: their category, type and counter account follow the rules, as applying the rules
+ * does. Manual corrections and existing transfer links stay unchanged; a booking that becomes a transfer links to, or creates, its counterpart.
+ */
+async function applyEditedRule(tx: DatabaseTransaction, id: string) {
+  const stored = await readRules(tx);
+
+  if (!stored.some(rule => rule.id === id && rule.enabled)) {
+    return;
+  }
+
+  const rules = prepareRules(stored);
+
+  await storeRuleAssignments(tx, decideRuleCategoryChanges(concerningRule(await findUncorrectedTransactions(tx), rules, id, entry => entry.category_rule_id), rules));
+
+  const activeAccountIds = await readActiveAccountIds(tx);
+  const typeable = concerningRule(await findRuleTypeableTransactions(tx, activeAccountIds), rules, id, entry => entry.type_rule_id);
+
+  await storeRuleTypes(tx, decideRuleTypeChanges(typeable, rules), activeAccountIds);
+}
+
+/** Updates the rule's details and re-applies it to the bookings it decides; chosen manual assignments the updated rule decides are returned to it in the same write transaction. */
 export async function updateRule(id: string, details: RuleDetails, manual?: ManualAdoption) {
   return withRuleTransaction(async tx => {
     const result = await storeRuleDetails(tx, id, details, new Set(await readActiveAccountIds(tx)));
+
+    if (result === "saved") {
+      await applyEditedRule(tx, id);
+    }
 
     if (result === "saved" && manual) {
       const rule = {
@@ -168,7 +193,7 @@ export async function createRule(payload: unknown) {
   }
 }
 
-/** Existing assignments only change for the manual assignments a person chose to hand to the rule. */
+/** Rule-decided bookings follow the edited rule; manual assignments only change when a person chose to hand them to the rule. */
 export async function updateRuleDetails(id: string, payload: unknown) {
   const {
     details,
@@ -254,7 +279,7 @@ function byNewest(first: Dated, second: Dated) {
   return second.date.localeCompare(first.date) || first.id.localeCompare(second.id);
 }
 
-function previewedTransaction(transaction: PreviewedTransaction) {
+function previewedTransaction(transaction: PreviewedTransaction, retyped: ReadonlySet<string>) {
   return {
     id: transaction.id,
     date: transaction.date,
@@ -263,8 +288,21 @@ function previewedTransaction(transaction: PreviewedTransaction) {
     payee: transaction.payee,
     description: transaction.description,
     category_id: transaction.category_id,
-    manual: transaction.category_source === "manual"
+    manual: transaction.category_source === "manual",
+    type_changes: retyped.has(transaction.id)
   };
+}
+
+/** The bookings whose type or counter account saving the edited rule would change, as saving applies it. */
+async function findEditTypeChanges(reader: Parameters<typeof findRuleTypeableTransactions>[0], draft: Rule, storedRules: Rule[]) {
+  const rules = prepareRules([...storedRules.filter(rule => rule.id !== draft.id), draft]);
+  const typeable = concerningRule(await findRuleTypeableTransactions(reader, await readActiveAccountIds(reader)), rules, draft.id, entry => entry.type_rule_id);
+
+  const accounts = new Map(typeable.map(entry => [entry.id, entry.type_transfer_account_id]));
+  // A change of only the recorded rule is not one a person would see.
+  const visible = decideRuleTypeChanges(typeable, rules).filter(change => change.changed || change.type_transfer_account_id !== accounts.get(change.id));
+
+  return new Set(visible.map(change => change.id));
 }
 
 /**
@@ -276,12 +314,15 @@ export async function previewRule(payload: unknown) {
     draft,
     storedRules,
     categoryId,
-    sourceTransactionId
+    sourceTransactionId,
+    editing
   } = await parseRulePreview(payload);
   const enabled = draft.enabled;
   const decided = enabled ? decidedBy(draft, storedRules, await withRuleReader(findUncorrectedTransactions)) : [];
   const manualAssignments = enabled ? (await withRuleReader(findManualAssignments)).filter(entry => entry.id !== sourceTransactionId) : [];
   const decidedManual = decidedBy(draft, storedRules, manualAssignments);
+  const retyped = enabled && editing ? await withRuleReader(reader => findEditTypeChanges(reader, draft, storedRules)) : new Set<string>();
+  const changing = decided.filter(entry => entry.category_id !== categoryId || retyped.has(entry.id)).length;
   const listed = [...decided, ...decidedManual].sort(byNewest).slice(0, previewListLimit);
   const transactions = await findPreviewedTransactions(listed.map(entry => entry.id));
 
@@ -293,7 +334,8 @@ export async function previewRule(payload: unknown) {
     matched_same_category: decided.filter(entry => categoryId !== undefined && entry.category_id === categoryId).length,
     manual: decidedManual.length,
     manual_same_category: decidedManual.filter(entry => categoryId !== undefined && entry.category_id === categoryId).length,
-    transactions: transactions.map(previewedTransaction)
+    changing,
+    transactions: transactions.map(transaction => previewedTransaction(transaction, retyped))
   };
 }
 

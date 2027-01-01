@@ -8,7 +8,7 @@ import type { Database } from "../src/server/database/connection";
 import { initializeDatabase } from "../src/server/database/migrations";
 import * as schema from "../src/server/database/schema";
 import { HttpError, ValidationError } from "../src/lib/errors";
-import { applyRulesToUncorrectedTransactions, updateRuleDetails, updateRuleEnabled } from "../src/features/transactions/server/rule-application-service";
+import { updateRuleDetails, updateRuleEnabled } from "../src/features/transactions/server/rule-application-service";
 import { listRuleSummaries } from "../src/features/categorization/server/categorization-queries";
 
 const editedDetails = {
@@ -135,7 +135,7 @@ test("invalid rule edits and missing categories leave the rule unchanged", async
   await assert.rejects(updateRuleDetails("missing-rule", editedDetails), (error: unknown) => error instanceof HttpError && error.status === 404);
 });
 
-test("an edited rule affects existing automatic assignments only after an explicit apply and keeps manual corrections", async context => {
+test("saving an enabled rule re-applies it to the bookings it decides and keeps manual corrections", async context => {
   const db = await ruleDatabase(context);
 
   await updateRuleEnabled("edited-rule", {
@@ -143,8 +143,6 @@ test("an edited rule affects existing automatic assignments only after an explic
   });
   await updateRuleDetails("edited-rule", editedDetails);
   assert.equal((await storedRule(db))?.enabled, 1);
-  assert.equal((await db.select().from(schema.transactions).where(eq(schema.transactions.id, "booking-rule")).get())?.category_id, "groceries");
-  await applyRulesToUncorrectedTransactions();
   assert.equal((await db.select().from(schema.transactions).where(eq(schema.transactions.id, "booking-rule")).get())?.category_id, "leisure");
   assert.equal((await db.select().from(schema.transactions).where(eq(schema.transactions.id, "booking-manual")).get())?.category_id, "groceries");
 });
