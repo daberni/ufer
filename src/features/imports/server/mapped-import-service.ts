@@ -144,6 +144,8 @@ export type MappedImportResult = {
   errors: RowError[];
   /** Rows of exactly 0, which move no money and are left out. */
   zeroAmountLines: number[];
+  /** Source accounts whose new account this batch creates, also when all of their rows are left out as zero amounts. */
+  newAccounts: string[];
   /** CSV category names without a matching category or choice; their rows are categorized by rules. */
   unknownCategories: string[];
   /** Categories created for "create" choices; with `confirmed` they were saved. */
@@ -172,6 +174,7 @@ async function checkAndImport(input: z.infer<typeof mappedImportInput>, now: Tem
   const latestDate = today(now);
   const repeatedIds = repeatedIdLines(input.rows, targets);
   const zeroAmountLines: number[] = [];
+  const acceptedSources = new Set<string>();
 
   for (const item of input.rows) {
     const destination = targets.get(item.source);
@@ -185,6 +188,8 @@ async function checkAndImport(input: z.infer<typeof mappedImportInput>, now: Tem
 
       continue;
     }
+
+    acceptedSources.add(item.source);
 
     const resolveCategory = (value: string) => {
       const category = categories.resolve(value);
@@ -235,6 +240,8 @@ async function checkAndImport(input: z.infer<typeof mappedImportInput>, now: Tem
     });
   }
 
+  const newAccounts = [...targets].flatMap(([source, target]) => target.newAccount && acceptedSources.has(source) ? [source] : []);
+
   // Checking and confirming classify rows with the same function on the same data; confirming does it inside the write transaction.
   const {
     duplicates,
@@ -246,7 +253,7 @@ async function checkAndImport(input: z.infer<typeof mappedImportInput>, now: Tem
     matches,
     bookings,
     createdCategories
-  } = await classifyAndSave(planned, targets, input.consumed, input.decisions, input.confirm, categories.created);
+  } = await classifyAndSave(planned, targets, newAccounts, input.consumed, input.decisions, input.confirm, categories.created);
 
   // Pairing sees every account this import touched at once, so a transfer with candidates in two of them stays ambiguous.
   if (input.confirm && input.final) {
@@ -268,6 +275,7 @@ async function checkAndImport(input: z.infer<typeof mappedImportInput>, now: Tem
     })).sort((left, right) => left.line - right.line),
     errors,
     zeroAmountLines,
+    newAccounts,
     unknownCategories: [...unknownCategories].sort(),
     createdCategories,
     toleranceDays: duplicateDateToleranceDays
@@ -543,7 +551,7 @@ function importReference(date: string, amount: number, payee: string, descriptio
   return `${mappedReferencePrefix}${createHash("sha256").update(content).digest("hex").slice(0, 32)}`;
 }
 
-async function classifyAndSave(planned: PlannedRow[], targets: Map<string, Target>, consumed: z.infer<typeof matchedBooking>[], decisions: z.infer<typeof decision>[], confirm: boolean, newCategories: NewImportCategory[]) {
+async function classifyAndSave(planned: PlannedRow[], targets: Map<string, Target>, newSources: string[], consumed: z.infer<typeof matchedBooking>[], decisions: z.infer<typeof decision>[], confirm: boolean, newCategories: NewImportCategory[]) {
   const duplicates = new Map<number, DuplicateReason>();
   const matched: z.infer<typeof matchedBooking>[] = [];
   const possible: number[] = [];
@@ -563,7 +571,8 @@ async function classifyAndSave(planned: PlannedRow[], targets: Map<string, Targe
   const rules = confirm ? await listRules() : [];
   const newAccounts = new Map([...targets.values()].flatMap(target => target.accountId && target.newAccount ? [[target.accountId, target.newAccount] as const] : []));
   const openings = new Map([...targets.values()].flatMap(target => target.accountId && target.opening ? [[target.accountId, target.opening] as const] : []));
-  const accountIds = [...new Set(planned.flatMap(item => item.accountId ? [item.accountId] : []))];
+  // A new account is saved with its opening balance even when none of its rows is a booking.
+  const accountIds = [...new Set([...planned.map(item => item.accountId), ...newSources.map(source => targets.get(source)?.accountId)].flatMap(accountId => accountId ? [accountId] : []))];
   const rowsOf = new Map(accountIds.map(accountId => [accountId, planned.filter(item => item.accountId === accountId)]));
   const absorbedOf = (accountId: string) => new Set(consumed.filter(item => item.account_id === accountId).map(item => item.reference));
   let newRows = planned.filter(item => item.accountId === null).length;

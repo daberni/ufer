@@ -2399,3 +2399,75 @@ test("skips rows of exactly 0 from a CSV, such as interest notices, and reports 
   assert.deepEqual(confirmed.zeroAmountLines, [2, 4]);
   assert.deepEqual(saved.map(transaction => transaction.amount_minor), [-16040]);
 });
+
+test("a new account whose rows are all exactly 0 is created with its opening balance, next to an account with bookings", async context => {
+  const db = await isolatedDatabase(context);
+  const newAccount = (source: string, name: string, amount: string) => ({
+    source,
+    new_account: {
+      name,
+      kind: "checking",
+      currency: "EUR",
+      opening: {
+        kind: "current",
+        amount,
+        date: "2024-05-01"
+      }
+    }
+  });
+  const payload = {
+    import_id: importId,
+    targets: [newAccount("used", "Used wallet", "100.00"), newAccount("idle", "Idle wallet", "250.00")],
+    rows: [{
+      ...mappedRow(2, "2024-05-01", "-10.00", "Shop"),
+      source: "used"
+    }, {
+      ...mappedRow(3, "2024-05-01", "0.00", "Interest notice"),
+      source: "idle"
+    }]
+  };
+  const checked = await importMappedRows({
+    ...payload,
+    confirm: false
+  }, now);
+
+  assert.deepEqual(checked.newAccounts, ["used", "idle"]);
+  assert.equal((await listAccounts()).length, 0);
+
+  await importMappedRows({
+    ...payload,
+    confirm: true
+  }, now);
+  // A retried confirmation changes nothing.
+  const retried = await importMappedRows({
+    ...payload,
+    confirm: true
+  }, now);
+
+  assert.deepEqual(retried.newAccounts, []);
+  assert.deepEqual((await listAccounts()).map(account => [account.name, account.balance_minor]).sort(), [["Idle wallet", 25_000], ["Used wallet", 10_000]]);
+  const openings = await db.select().from(schema.transactions).where(eq(schema.transactions.type, "opening_balance"));
+
+  assert.deepEqual(openings.map(opening => opening.amount_minor).sort((left, right) => left - right), [11_000, 25_000]);
+});
+
+test("a new account whose only row is rejected is not created", async context => {
+  await isolatedDatabase(context);
+  const result = await importMappedRows({
+    import_id: importId,
+    targets: [{
+      source: "",
+      new_account: {
+        name: "Rejected wallet",
+        kind: "checking",
+        currency: "EUR"
+      }
+    }],
+    rows: [mappedRow(2, "2999-01-01", "0.00", "Future notice")],
+    confirm: true
+  }, now);
+
+  assert.equal(result.errors.length, 1);
+  assert.deepEqual(result.newAccounts, []);
+  assert.equal((await listAccounts()).length, 0);
+});

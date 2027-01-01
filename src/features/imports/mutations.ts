@@ -60,6 +60,8 @@ export type MappedImportSummary = {
   errors: RowError[];
   /** Rows of exactly 0, which move no money and are left out. */
   zeroAmountLines: number[];
+  /** Source accounts whose new account the import creates. */
+  newAccounts: string[];
   unknownCategories: string[];
   createdCategories: string[];
   toleranceDays: number;
@@ -125,6 +127,7 @@ export function useMappedImport() {
         matches: [],
         errors: [...rowErrors],
         zeroAmountLines: [],
+        newAccounts: [],
         unknownCategories: [],
         createdCategories: [],
         toleranceDays: 0
@@ -177,6 +180,8 @@ export function useMappedImport() {
         summary.matches.push(...joinMatches(result.matches, result.bookings));
         summary.errors.push(...result.errors);
         summary.zeroAmountLines.push(...result.zeroAmountLines);
+        // Every checked batch names the account again, since checking creates nothing.
+        summary.newAccounts = [...new Set([...summary.newAccounts, ...result.newAccounts])];
         summary.unknownCategories = [...new Set([...summary.unknownCategories, ...result.unknownCategories])].sort();
         summary.createdCategories = [...new Set([...summary.createdCategories, ...result.createdCategories])].sort();
         summary.toleranceDays = result.toleranceDays;
