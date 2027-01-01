@@ -92,7 +92,7 @@ function TransactionRow({
   const showsType = !countedTransactionTypes.includes(transaction.type) && transaction.category_id === null && !transaction.split;
 
   return (
-    <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"])}>
+    <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"], neutral && styles["routed"])}>
       <th role="rowheader" scope="row" className={styles["payee"]}>
         <div className={clsx(styles["transaction-name"], !showsDescription && styles["title-only"])}>
           <span className={clsx(styles["transaction-icon"], incoming && styles["incoming"])}><TransactionTypeIcon type={transaction.type} /></span>

@@ -55,14 +55,14 @@ export function transferPair(transaction: Transaction) {
   };
 }
 
-/** A linked transfer as its source account above its target account, joined by a route rail, the same on both accounts' rows. */
+/** A linked transfer as its source account above its target account, joined by a bracket in the gutter, the same on both accounts' rows. */
 export function TransferRoute({ from, to }: {
   from: string;
   to: string;
 }) {
   const t = useTranslations("transactions.transfer");
 
-  // A route rail: a hollow dot for the source and a filled dot for the target, joined by a line, keeps both names aligned without an arrow.
+  // A bracket in the gutter leads from the source to the target, so both names stay aligned.
   return (
     <span className={styles["route"]}>
       <span className={clsx(styles["stop"], styles["from"])}><AccountName name={from} /></span>

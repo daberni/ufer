@@ -289,6 +289,13 @@
     padding-left: calc(32px + var(--space-3));
     overflow: visible;
   }
+  /* A linked pair's route bracket already says "transfer", so its card header leaves out the type icon. */
+  .routed .transaction-icon {
+    display: none;
+  }
+  .routed .account {
+    padding-left: 0;
+  }
   .date {
     grid-column: 2;
     justify-self: end;
