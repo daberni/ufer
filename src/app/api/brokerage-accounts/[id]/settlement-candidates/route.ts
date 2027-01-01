@@ -1,5 +1,5 @@
 import { respond } from "@/server/http/respond";
-import { settlementCandidates } from "@/features/securities/server/security-service";
+import { settlementCandidates } from "@/features/securities/server/trade-settlement-service";
 
 export const runtime = "nodejs";
 

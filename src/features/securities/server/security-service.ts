@@ -5,7 +5,6 @@ import { minorUnits } from "@/lib/money";
 import { tradeSettlementPrefix } from "@/lib/booking-references";
 import { today } from "@/lib/time";
 import { syncLease, withLease } from "@/server/jobs/lease";
-import { refuse } from "@/server/database/transaction";
 import { archivedAccountMessage } from "@/features/transactions/server/booking-accounts";
 import { amountMinor, averageCostMicros, closesAfterSplits, positionOn, saleGains, type PositionTrade } from "../holdings";
 import { checkSecurityChange } from "./security-history";
@@ -16,26 +15,16 @@ import { changeSummary, valueHoldings } from "../valuation";
 import { performanceSeries, totalReturn } from "../performance";
 import { readHoldingInputs } from "./valuation-repository";
 import { readPriceHistory, readSplits } from "./price-repository";
-import { settlementRefusal, settlementWindowDays, tradeCashAmount, type SettlementRefusal } from "../trade-decisions";
-import { brokerageAccountInput, securityInput, settlementCandidatesQuery, tradeCorrectionInput, tradeInput } from "./security-schema";
-import { deleteTrade, findBrokerageAccount, findSecurity, findSettlementAccount, findSettlementBooking, findTrade, insertBrokerageAccount, insertSecurity, insertSettlementEntry, insertTrade, listAllBrokerageAccounts, listSecurities, markSettlementBooking, nextTradeSequence, readAccountTrades, readSettlementCandidates, isEarliestTrade, markSplitsUnchecked, saveSettlementEntry, saveTradeCorrection, withSecurityTransaction, findOrInsertSecurity } from "./security-repository";
+import { settlementWindowDays, tradeCashAmount } from "../trade-decisions";
+import { brokerageAccountInput, securityInput, tradeCorrectionInput, tradeInput } from "./security-schema";
+import { attachSettlementBooking, settlementFailures, tradeDescription } from "./trade-settlement-service";
+import { deleteTrade, findBrokerageAccount, findSecurity, findSettlementAccount, findSettlementBooking, findTrade, insertBrokerageAccount, insertSecurity, insertSettlementEntry, insertTrade, listAllBrokerageAccounts, listSecurities, nextTradeSequence, readAccountTrades, isEarliestTrade, markSplitsUnchecked, saveSettlementEntry, saveTradeCorrection, withSecurityTransaction, findOrInsertSecurity } from "./security-repository";
 import { database, type DatabaseTransaction } from "@/server/database/connection";
 
 /** Replays every trade so a sale never exceeds what was held at that point, now or after a change. */
 const replayEnd = "9999-12-31";
 
 const tradeLeaseMessage = "A sync is running. Record the trade after it has finished.";
-
-const settlementFailures: Record<SettlementRefusal, string> = {
-  not_bank_booking: "Choose a booking imported from a bank on a current or savings account.",
-  archived_account: archivedAccountMessage,
-  currency_mismatch: "The booking must be in the security's currency.",
-  amount_mismatch: "The booking's amount must equal the trade's cash amount.",
-  linked: "This booking is already linked with another booking or trade.",
-  hidden: "This booking is hidden. Show it first.",
-  split: "Remove the booking's split first.",
-  outside_window: `The booking must be at most ${settlementWindowDays} days from the trade date.`
-};
 
 export async function createSecurity(payload: unknown) {
   const input = securityInput.parse(payload);
@@ -102,13 +91,9 @@ async function requireBrokerageAccount(id: string) {
   return account;
 }
 
-function tradeDescription(side: "buy" | "sell", quantity: string, security: string) {
-  return `${side === "buy" ? "Buy" : "Sell"} ${quantity.trim()} ${security}`;
-}
-
 /**
- * Records a buy or sale on a brokerage account with its cash side: a new entry on a manual settlement account, or an existing bank booking that becomes the trade's cash side.
- * Holds the sync lease because a bank booking's type changes, and refuses a sale beyond the quantity held at any point.
+ * Records a buy or sale on a brokerage account with its cash side: a new entry on a manual settlement account, or an existing booking that becomes the trade's cash side.
+ * Holds the sync lease because an existing booking's type changes, and refuses a sale beyond the quantity held at any point.
  */
 export async function recordTrade(accountId: string, payload: unknown, now = Temporal.Now.instant()) {
   const input = tradeInput.parse(payload);
@@ -208,24 +193,12 @@ export async function recordTrade(accountId: string, payload: unknown, now = Tem
         description: tradeDescription(input.side, input.quantity, security.name)
       });
     } else {
-      const booking = await findSettlementBooking(tx, input.settlement.transaction_id);
-
-      if (!booking) {
-        throw new ValidationError("The selected booking does not exist.");
-      }
-
-      const refusal = settlementRefusal(booking, {
-        amount_minor: cash,
-        currency: security.currency,
-        daysApart: Temporal.PlainDate.from(input.date).until(Temporal.PlainDate.from(booking.date)).days
+      settlementId = await attachSettlementBooking(tx, input.settlement.transaction_id, {
+        side: input.side,
+        date: input.date,
+        cash_minor: cash,
+        currency: security.currency
       });
-
-      if (refusal) {
-        refuse(refusal);
-      }
-
-      settlementId = booking.id;
-      await markSettlementBooking(tx, booking.id, input.side);
     }
 
     await insertTrade(tx, {
@@ -246,13 +219,7 @@ export async function recordTrade(accountId: string, payload: unknown, now = Tem
     return {
       id
     };
-  })).then(result => {
-    if (typeof result === "string") {
-      throw new ValidationError(settlementFailures[result]);
-    }
-
-    return result;
-  });
+  }));
 }
 
 function nonNegative(amount: number, label: string) {
@@ -264,7 +231,7 @@ function nonNegative(amount: number, label: string) {
 }
 
 /**
- * Corrects a recorded trade's date, shares, price, fees and taxes. A trade linked to a bank booking must still match the booking's amount and lie within the settlement window; a trade's own cash entry follows the correction.
+ * Corrects a recorded trade's date, shares, price, fees and taxes. A trade linked to an existing booking must still match the booking's amount and lie within the settlement window; a trade's own cash entry follows the correction.
  * Every change replays the security's trades, so no sale exceeds the quantity held.
  */
 export async function correctTrade(id: string, payload: unknown, now = Temporal.Now.instant()) {
@@ -325,7 +292,7 @@ export async function correctTrade(id: string, payload: unknown, now = Temporal.
         description: tradeDescription(trade.side, input.quantity, security.name)
       });
     } else if (booking) {
-      // The bank booking stays the source of truth for the cash; the corrected trade must still match it.
+      // The linked booking stays the source of truth for the cash; the corrected trade must still match it.
       if (booking.amount_minor !== cash) {
         throw new ValidationError(settlementFailures.amount_mismatch);
       }
@@ -526,14 +493,6 @@ export async function readCombinedBrokeragePerformance(now = Temporal.Now.instan
       };
     })
   };
-}
-
-/** Bank bookings that could be the cash side of a trade of the given signed amount on a date. */
-export async function settlementCandidates(accountId: string, query: URLSearchParams) {
-  const input = settlementCandidatesQuery.parse(Object.fromEntries(query));
-  const account = await requireBrokerageAccount(accountId);
-
-  return readSettlementCandidates(account.currency, input.amount_minor, input.date);
 }
 
 /** Whether the brokerage account still holds any security; read inside the caller's write transaction, since a trade may be recorded meanwhile. */

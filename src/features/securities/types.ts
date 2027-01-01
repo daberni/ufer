@@ -155,4 +155,6 @@ export type SettlementCandidate = {
   currency: string;
   counterparty: string;
   description: string;
+  /** Whether the booking is excluded; linking it counts it again. */
+  hidden: boolean;
 };
