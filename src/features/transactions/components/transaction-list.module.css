@@ -85,11 +85,6 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* The route of a transfer without a category is the cell's only line. */
-.category > .counterpart:first-child {
-  margin-top: 0;
-  font-size: var(--text-sm);
-}
 .row > * {
   padding: var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
@@ -102,20 +97,11 @@
 }
 .transaction-name {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  grid-template-areas:
-    "icon name"
-    "icon description";
-  justify-content: start;
-  align-items: center;
-  column-gap: var(--space-3);
-}
-/* With an account column the type icon stands there instead. */
-.with-account .transaction-name {
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
     "name"
     "description";
+  align-items: center;
 }
 /* A title without a description line is centred over both lines; invisible spacers keep both lines, so the row stays as tall as the others. */
 .title-only .name {
@@ -128,9 +114,6 @@
 }
 .spacer {
   visibility: hidden;
-}
-.transaction-name > .transaction-icon {
-  grid-area: icon;
 }
 .transaction-icon {
   width: 32px;
@@ -207,12 +190,12 @@
   color: var(--muted);
 }
 
-/* A narrower table drops the date column into the account cell and narrows the remaining fixed columns, keeping about 200px for the payee. Without the account column the table fits as it is. */
+/* A narrower table drops the date column into the account cell and narrows the remaining fixed columns, keeping about 200px for the payee. */
 @media (--above-mobile) {
   @container (width < 960px) {
-    .with-account .date-column,
-    .with-account .date-heading,
-    .with-account .date {
+    .date-column,
+    .date-heading,
+    .date {
       display: none;
     }
     .account-date {
@@ -225,19 +208,19 @@
     }
   }
   @container (width < 760px) {
-    .with-account .category-column {
+    .category-column {
       width: 184px;
     }
-    .with-account .account-column {
+    .account-column {
       width: 188px;
     }
-    .with-account .amount-column {
+    .amount-column {
       width: 136px;
     }
   }
 }
 
-/* The card: type icon, account and date, payee and amount, the description, then the category. The payee cell spans the header, title and description rows through subgrid, so its icon stands in the header of a list without accounts and the description takes the card's full width below the amount. */
+/* The card: type icon, account and date, payee and amount, the description, then the category. The payee cell spans the title and description rows through subgrid, so the description takes the card's full width below the amount. */
 @media (--mobile) {
   .table {
     display: block;
@@ -310,7 +293,7 @@
     white-space: nowrap;
   }
   .payee {
-    grid-row: 1 / span 3;
+    grid-row: 2 / span 2;
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: subgrid;
@@ -318,11 +301,6 @@
   }
   .transaction-name {
     display: contents;
-  }
-  .transaction-name > .transaction-icon {
-    grid-column: 1;
-    grid-row: 1;
-    align-self: center;
   }
   .name-preview {
     display: block;
@@ -333,7 +311,7 @@
   .name,
   .title-only .name {
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 1;
     align-self: start;
     max-width: none;
     margin-top: var(--space-3);
@@ -346,7 +324,7 @@
   .description {
     position: static;
     grid-column: 1 / -1;
-    grid-row: 3;
+    grid-row: 2;
     margin-top: var(--space-1);
   }
   .amount {

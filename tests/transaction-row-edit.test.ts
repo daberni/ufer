@@ -150,7 +150,7 @@ test("a linked transfer keeps its leg's sign on an account page and shows the ar
   const accountRow = accountPage.getAllByRole("row")[1];
 
   assert.match(within(accountRow).getAllByRole("cell").at(-1)?.textContent ?? "", /^\+€350\.00/);
-  assert.match(within(accountRow).getAllByRole("cell")[0].textContent ?? "", /Synthetic checking to Synthetic savings$/);
+  assert.match(within(accountRow).getAllByRole("cell")[1].textContent ?? "", /^TransferSynthetic checking to Synthetic savings/);
   accountPage.unmount();
 
   const crossAccount = render(withQueryClient(environment.queryClient, createElement(TransactionRuleProvider, {
@@ -254,9 +254,6 @@ test("a transactions list filtered to one account keeps that account's signed le
   const row = screen.getAllByRole("row")[1];
 
   assert.match(within(row).getAllByRole("cell").at(-1)?.textContent ?? "", /^\+\$400\.00$/);
-  // All rows belong to the filtered account, so the account column is left out and the route sits below the category.
-  assert.equal(screen.queryByRole("columnheader", {
-    name: "Account"
-  }), null);
-  assert.match(within(row).getAllByRole("cell")[0].textContent ?? "", /Synthetic checking to Synthetic savings$/);
+  // The type icon and the route stand in the account column, as in a list across accounts.
+  assert.match(within(row).getAllByRole("cell")[1].textContent ?? "", /^TransferSynthetic checking to Synthetic savings/);
 });
