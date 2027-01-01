@@ -107,6 +107,7 @@ function row(line: number, date: string, amount: string, payee: string): ImportR
 function importSavings(rows: ImportRow[], confirm = true) {
   return importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows,
     targets: [{
       source: "",

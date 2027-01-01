@@ -248,6 +248,7 @@ test("a hidden CSV booking leaves the manual account balance, and importing the 
   const balance = async () => (await listAccounts()).find(account => account.id === cash)?.balance_minor;
   const importFile = (id: string) => importMappedRows({
     import_id: randomUUID(),
+    file_name: "synthetic.csv",
     rows: [0, 1].map(occurrence => ({
       line: occurrence + 2,
       date: "2026-09-10",
@@ -399,6 +400,7 @@ test("a file row matching a hidden, overridden synced booking by the bank's text
   await hideTransaction(booking.id, true, now);
   await importMappedRows({
     import_id: randomUUID(),
+    file_name: "synthetic.csv",
     rows: [{
       line: 2,
       date: "2026-09-03",

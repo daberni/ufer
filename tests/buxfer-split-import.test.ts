@@ -85,6 +85,7 @@ function mappedBuxferRows(csv = buxferCsv) {
 function payload(rows: MappedRow[], confirm: boolean, categories: object[] = []) {
   return {
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: assignOccurrences(rows, () => "synthetic-checking"),
     targets: [{
       source: "Checking",
@@ -390,6 +391,7 @@ test("a new account's current balance from a Buxfer file leaves hidden trades ou
   const rows = mappedBuxferRows(csv).rows;
   const request = {
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: assignOccurrences(rows, () => "new"),
     targets: [{
       source: "Brokerage",

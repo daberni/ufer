@@ -241,6 +241,7 @@ test("checking persists nothing; confirming saves new rows once and is idempoten
   };
   const checked = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     ...payload,
     confirm: false
   }, now);
@@ -251,11 +252,13 @@ test("checking persists nothing; confirming saves new rows once and is idempoten
 
   const confirmed = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     ...payload,
     confirm: true
   }, now);
   const again = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     ...payload,
     confirm: true
   }, now);
@@ -279,6 +282,7 @@ test("new accounts are created once per import, on confirmation, across batches 
   }];
   const checked = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-01-01", "-10.00", "Shop")],
     targets: target,
     confirm: false
@@ -289,6 +293,7 @@ test("new accounts are created once per import, on confirmation, across batches 
 
   const first = {
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-01-01", "-10.00", "Shop")],
     targets: target,
     confirm: true
@@ -333,6 +338,7 @@ test("a later batch never treats rows saved by an earlier batch of the file as d
     for (const rows of batches) {
       const result = await importMappedRows({
         import_id: importId,
+        file_name: "synthetic.csv",
         rows,
         targets: [{
           source: "",
@@ -372,6 +378,7 @@ test("an existing booking matched by one batch is not matched again by the next"
 
   const request = (line: number, date: string, consumed: unknown[]) => importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(line, date, "-5.00", "Coffee bar")],
     targets: [{
       source: "",
@@ -392,6 +399,7 @@ test("rows of an earlier import from another source match by content, with date 
   const account = await manualAccount("Card");
   const importFile = (id: string, rows: ImportRow[], confirm: boolean) => importMappedRows({
     import_id: id,
+    file_name: "synthetic.csv",
     rows,
     targets: [{
       source: "",
@@ -458,6 +466,7 @@ test("a retried import reserves its earlier rows, so a neighbouring row of a lat
     for (const rows of batches.slice(0, count)) {
       const result = await importMappedRows({
         import_id: importId,
+        file_name: "synthetic.csv",
         rows,
         targets: [{
           source: "",
@@ -495,6 +504,7 @@ test("consumed matches fill only what a batch of multi-byte text leaves of the r
   }));
   const body = JSON.stringify(withConsumed({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: batchRows(rows)[0],
     confirm: true
   }, consumed, "2024-04-02"));
@@ -536,6 +546,7 @@ test("a card statement's settlement is a possible duplicate of the linked transf
 
   const result = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-06-05", "450.00", "Einzug aus letzter Abrechnung"), mappedRow(3, "2024-06-05", "450.00", "Refund", {
       date: "2024-06-20"
     })],
@@ -581,6 +592,7 @@ test("imports into a bank-linked account skip synced bookings and leave the bank
 
   const result = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-05-02", "-45.99", "EXAMPLE GROCER"), mappedRow(3, "2024-04-01", "-20.00", "Older history")],
     targets: [{
       source: "",
@@ -642,6 +654,7 @@ test("CSV categories map by name, rules categorize the rest, and existing catego
 
   const result = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-02-01", "-8.00", "Corner shop", {
       category: "synthetic groceries"
     }), mappedRow(3, "2024-02-05", "-30.00", "Market", {
@@ -671,6 +684,7 @@ test("rows route to targets by their source account column", async context => {
   const second = await manualAccount("Second");
   const result = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-01-01", "-1.00", "A", {
       source: "Wallet"
     }), mappedRow(3, "2024-01-01", "-2.00", "B", {
@@ -773,6 +787,7 @@ test("a later bank sync adopts the matching CSV-imported row with its category i
   });
   await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-06-01", "-18.40", "Example Bistro", {
       category: "Synthetic dining"
     }), mappedRow(3, "2024-06-02", "-3.00", "Kiosk")],
@@ -824,6 +839,7 @@ test("a later bank sync adopting a CSV refund keeps it an expense", async contex
   await insertBankAccount(db);
   await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [{
       ...mappedRow(2, "2024-06-05", "30.00", "Shoe shop"),
       type: "expense"
@@ -873,6 +889,7 @@ test("consumed matches stay bounded for files with more than 20,000 matched book
   const pruned = pruneConsumed(consumed, lastDate, maxRequestBodyBytes);
   const result = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, lastDate, "-1.00", "Shop")],
     targets: [{
       source: "",
@@ -928,7 +945,11 @@ test("saving rechecks duplicates in its write transaction, so bookings synced af
       hiddenAt: null,
       parts: null
     }]
-  }], []);
+  }], [], {
+    id: importId,
+    name: "synthetic.csv",
+    at: "2024-08-01T10:00:00Z"
+  });
 
   assert.equal(inserted, 0);
   assert.equal((await db.select().from(schema.transactions)).length, 1);
@@ -952,6 +973,7 @@ test("check and confirm agree when a duplicate row consumes a booking a later ro
 
   const payload = (confirm: boolean) => ({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-08-02", "-10.00", "Example Cafe"), mappedRow(3, "2024-08-04", "-10.00", "Example Cafe")],
     targets: [{
       source: "",
@@ -1015,6 +1037,7 @@ test("a retry uses the account an earlier batch created and rejects a conflictin
 
   await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-01-01", "-10.00", "Shop")],
     targets: target("EUR"),
     confirm: true
@@ -1022,6 +1045,7 @@ test("a retry uses the account an earlier batch created and rejects a conflictin
 
   const rechecked = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-01-01", "-10.00", "Shop")],
     targets: target("EUR"),
     confirm: false
@@ -1030,6 +1054,7 @@ test("a retry uses the account an earlier batch created and rejects a conflictin
   assert.equal(rechecked.newRows, 0);
   await assert.rejects(importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(3, "2024-01-02", "-5.00", "Shop", {
       currency: null
     })],
@@ -1038,6 +1063,7 @@ test("a retry uses the account an earlier batch created and rejects a conflictin
   }, now), ValidationError);
   await assert.rejects(importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(3, "2024-01-02", "-5.00", "Shop")],
     targets: target("EUR", "savings"),
     confirm: true
@@ -1193,6 +1219,7 @@ test("references stay stable when the export reorders rows", async context => {
   const rows = [["2024-01-01", "-5.00", "Coffee", ""], ["2024-01-02", "-7.00", "Bakery", ""], ["2024-01-01", "-5.00", "Coffee", ""]];
   const run = async (order: string[][], confirm: boolean) => importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: assignOccurrences(mapRows(order, plainMapping, isoSettings, importMessages).rows, () => account.id),
     targets: [{
       source: "",
@@ -1221,6 +1248,7 @@ test("a bank entry repeated in one response adopts only one CSV-imported row", a
   await insertBankAccount(db);
   await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-06-01", "-18.40", "Example Bistro"), mappedRow(3, "2024-06-01", "-18.40", "Example Bistro", {
       occurrence: 1
     })],
@@ -1296,6 +1324,7 @@ test("identical rows stated as USD, $ and blank import as distinct transactions 
   })], () => "new:", () => "USD");
   const confirmed = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows,
     targets: [{
       source: "",
@@ -1373,6 +1402,7 @@ test("an ambiguous currency symbol is rejected for an account outside its curren
   }, importMessages);
   const checked = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: assignOccurrences(result.rows, () => "account"),
     targets: [{
       source: "",
@@ -1404,6 +1434,7 @@ test("CSV categories match canonically equivalent spellings of a stored name", a
 
   const result = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-03-01", "-4.20", "Espresso bar", {
       category: "synthetic café"
     })],
@@ -1442,6 +1473,7 @@ test("rows with an export ID are recognized by it on reimport even when their co
 
   await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-04-01", "-12.00", "Bakery", {
       id: "tx-1"
     }), mappedRow(3, "2024-04-01", "-12.00", "Bakery", {
@@ -1453,6 +1485,7 @@ test("rows with an export ID are recognized by it on reimport even when their co
 
   const reimport = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-04-01", "-12.00", "Bakery (corrected text)", {
       id: "tx-1"
     }), mappedRow(3, "2024-04-02", "-5.00", "Kiosk", {
@@ -1479,6 +1512,7 @@ test("an ID repeated for the same account rejects every row that carries it", as
   })];
   const checked = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows,
     targets: [{
       source: "",
@@ -1516,6 +1550,7 @@ for (const [kind, amount, expected] of [["current", "100.00", 13000], ["start", 
     const db = await isolatedDatabase(context);
     const base = {
       import_id: importId,
+      file_name: "synthetic.csv",
       targets: [{
         source: "",
         new_account: {
@@ -1580,6 +1615,7 @@ test("category choices assign existing categories, create new ones only on confi
 
   const payload = {
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-06-01", "-1.00", "A", {
       category: "Lebensmittel"
     }), mappedRow(3, "2024-06-02", "-2.00", "B", {
@@ -1939,6 +1975,7 @@ test("a row with an export ID is recognized as imported even after its date move
 
   await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-04-01", "-12.00", "Bakery", {
       id: "tx-moved"
     })],
@@ -1948,6 +1985,7 @@ test("a row with an export ID is recognized as imported even after its date move
 
   const checked = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-04-20", "-12.00", "Bakery", {
       id: "tx-moved"
     })],
@@ -1977,6 +2015,7 @@ test("a new account from an import gets the type the person chose", async contex
 
   await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-05-01", "-10.00", "Shop")],
     targets: [{
       source: "",
@@ -1994,6 +2033,7 @@ test("a new account from an import gets the type the person chose", async contex
   for (const kind of ["current", "start"] as const) {
     await assert.rejects(importMappedRows({
       import_id: "00000000-0000-4000-8000-000000000216",
+      file_name: "synthetic.csv",
       rows: [mappedRow(2, "2024-05-01", "-10.00", "Shop")],
       targets: [{
         source: "",
@@ -2025,6 +2065,7 @@ test("a new account from an import gets the type the person chose", async contex
   assert.deepEqual(prepareImport([mappedRow(2, "2024-05-01", "-10.00", "Shop")], loanChoice, [], new Map(), ".", importMessages).problems.map(problem => problem.field), ["balance"]);
   await assert.rejects(importMappedRows({
     import_id: "00000000-0000-4000-8000-000000000215",
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-05-01", "-10.00", "Shop")],
     targets: [{
       source: "",
@@ -2042,6 +2083,7 @@ test("a resumed import must state the opening balance its new account already ha
   await isolatedDatabase(context);
   const withOpening = (kind: "current" | "start", amount: string) => ({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-05-01", "-10.00", "Shop")],
     targets: [{
       source: "",
@@ -2080,6 +2122,7 @@ test("hiding an imported row does not make an unchanged resume look like a chang
   const db = await isolatedDatabase(context);
   const payload = {
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-05-01", "-10.00", "Shop"), mappedRow(3, "2024-05-02", "-5.00", "Bakery")],
     targets: [{
       source: "",
@@ -2124,6 +2167,7 @@ test("an archived account is refused as an import target until it is restored", 
   const account = await manualAccount("Archived target");
   const payload = {
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-01-01", "-10.00", "Shop")],
     targets: [{
       source: "",
@@ -2175,6 +2219,7 @@ test("an account archived after the target check receives no imported rows", asy
 
   await assert.rejects(importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-01-01", "-10.00", "Shop")],
     targets: [{
       source: "",
@@ -2199,6 +2244,7 @@ test("a confirmed batch spanning several accounts saves nothing when a later acc
 
   await assert.rejects(importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-06-01", "-1.00", "A", {
       source: "First",
       category: "Hobby"
@@ -2229,6 +2275,7 @@ test("a category chosen for creation is created only when a saved row uses it", 
   const account = await manualAccount("Rejected history");
   const result = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     // A future date makes the only row that uses the new category invalid.
     rows: [mappedRow(2, "2027-01-01", "-1.00", "A", {
       category: "Hobby"
@@ -2270,6 +2317,7 @@ test("a category another request creates after the choices are resolved is used 
 
   const result = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-06-01", "-1.00", "A", {
       category: "Hobby"
     })],
@@ -2295,6 +2343,7 @@ test("a confirmed import is refused while a sync holds the lease and writes noth
   const account = await manualAccount("Leased account");
   const payload = {
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-01-01", "-10.00", "Shop")],
     targets: [{
       source: "",
@@ -2334,6 +2383,7 @@ test("a confirmed import that fails releases the sync lease, so the next import 
   const account = await manualAccount("Archived target");
   const payload = {
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: [mappedRow(2, "2024-01-01", "-10.00", "Shop")],
     targets: [{
       source: "",
@@ -2374,6 +2424,7 @@ test("skips rows of exactly 0 from a CSV, such as interest notices, and reports 
   }, settings, importMessages);
   const payload = {
     import_id: importId,
+    file_name: "synthetic.csv",
     rows: assignOccurrences(rows, () => account.id),
     targets: [{
       source: "",
@@ -2417,6 +2468,7 @@ test("a new account whose rows are all exactly 0 is created with its opening bal
   });
   const payload = {
     import_id: importId,
+    file_name: "synthetic.csv",
     targets: [newAccount("used", "Used wallet", "100.00"), newAccount("idle", "Idle wallet", "250.00")],
     rows: [{
       ...mappedRow(2, "2024-05-01", "-10.00", "Shop"),
@@ -2447,6 +2499,7 @@ test("a new account whose only row is rejected is not created", async context =>
   await isolatedDatabase(context);
   const result = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     targets: [{
       source: "",
       new_account: {

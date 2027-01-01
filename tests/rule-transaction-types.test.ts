@@ -223,6 +223,7 @@ test("a rule's transfer to a manual account links a booking already there instea
   });
   await importMappedRows({
     import_id: randomUUID(),
+    file_name: "synthetic.csv",
     rows: [{
       line: 2,
       date: "2026-09-05",
@@ -260,6 +261,7 @@ test("a CSV import gives rows the rule's type, also rows whose category came fro
 
   await importMappedRows({
     import_id: randomUUID(),
+    file_name: "synthetic.csv",
     rows: [{
       line: 2,
       date: "2026-09-03",
@@ -661,6 +663,7 @@ test("a rule's type wins over a CSV row's transfer marker on import and when app
 
   await importMappedRows({
     import_id: randomUUID(),
+    file_name: "synthetic.csv",
     rows: [{
       line: 2,
       date: "2026-09-12",

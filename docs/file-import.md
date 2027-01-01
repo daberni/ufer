@@ -37,6 +37,20 @@ A booking imported from a file can be deleted in its edit dialog ([#507](https:/
 
 Deleting removes the booking's split and override with it. A transfer counterpart Ufer created is deleted too; any other linked booking stays as a transfer without a counterpart. The cash side of a trade is changed or deleted through its trade, and archived accounts refuse deletion. On a bank-linked account, a booking dated on or before the opening balance reduced it when it was imported, which the booking records (`in_opening_balance`); deleting it returns the amount there, so the current balance stays the same. Everywhere else the account's balance changes by the deleted amount. Deletion waits for a running sync or import.
 
+### Undoing an import
+
+The import page lists earlier imports with their file name, date and accounts, and each can be undone as a whole ([#507](https://github.com/daberni/ufer/issues/507)). A confirmed import is recorded in `file_imports` (changeset 0027), and every booking it creates points to the record. The ID derives from the file's content, so importing the same file again continues its record. Undoing deletes the bookings the import created, including a new account's opening balance. Bookings it only updated were not created by it and stay, with the updated texts. Bookings imported before changeset 0027 have no record; they can only be deleted one by one.
+
+These bookings stay, and the list and the result name how many and why:
+
+- linked as a transfer by a person; links from automatic pairing or a rule are released, and a counterpart a rule created is deleted
+- split by a person; parts the import saved itself do not count
+- the cash side of a trade
+- taken over by a bank connection, including the opening balance of an account connected since
+- on an archived account, or linked to a booking on one
+
+A category, a type, an override or an exclusion set since does not keep a booking, which the confirmation states. Undoing does not remember the rows, so the file can be imported again, for example into the right account; rows deleted individually stay skipped. Accounts and categories the import created stay. On a bank-linked account the opening balance is restored as for [deleted bookings](#deleted-bookings). Undoing waits for a running sync or import.
+
 ### Matches and decisions
 
 The newer file is the leading source ([#284](https://github.com/daberni/ufer/issues/284)): a matched row updates the existing booking's payee and description, and its type when the file states one, instead of being skipped. A person's payee and description overrides, categories, manual type corrections, rule-set types, splits, transfer links and excluded state are stored separately and stay; date and amount are not changed. A bank-synced booking's next sync may overwrite these source fields again. The Rows section is one compact table per group: possible duplicates (each with the candidate booking in Ufer in a line below it), updates (changed fields shown as old → new), new rows and errors; matched rows whose update changes nothing are a no-op and only counted. Each row has a decision: update the booking in Ufer, skip the row, or create a new booking (not offered for a row imported before under the same reference); a possible duplicate with several candidates also chooses which booking an update applies to. Bulk actions apply one decision to every row of the shown group. Confident matches default to updating; possible duplicates have no default, and Import leads to the first undecided one instead of saving. The server applies the decisions in the confirming write transaction after classifying the rows again; one booking takes the update of at most one row, and a possible duplicate whose chosen booking is no longer a candidate or is already taken is left out and reported. An update that changes nothing writes nothing, so confirming the same file again changes nothing.

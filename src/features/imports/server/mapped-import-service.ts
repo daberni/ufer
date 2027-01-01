@@ -15,12 +15,12 @@ import { accountKinds } from "@/features/accounts/account-kinds";
 import { validateLiability } from "@/features/accounts/server/account-service";
 import { currencyAllows } from "../csv-values";
 import { importTypes, withSplitTags, maxAccountNameLength, maxCategoryLength, maxIdLength, maxSourceLength, type RowError } from "../import-rows";
-import { maxCategoryChoicesPerRequest, maxConsumedPerRequest, maxTargetsPerRequest } from "../import-batches";
+import { maxCategoryChoicesPerRequest, maxConsumedPerRequest, maxFileNameLength, maxTargetsPerRequest } from "../import-batches";
 import { contentReference, idReference } from "@/lib/import-reference";
 import { duplicateDateToleranceDays } from "@/lib/booking-matching";
 import { rowDecisions, type DuplicateReason, type MatchedBooking, type SentRowMatch } from "../reimport-decisions";
 import type { SplitPartValues } from "@/features/transactions/server/split-repository";
-import { findImportOpening, findImportTarget, listCategoryNames, type MappedEntry, type NewImportAccount, type NewImportCategory, type OpeningBalance } from "./mapped-import-repository";
+import { findImportOpening, findImportTarget, hasBookings, listCategoryNames, type ImportedFile, type MappedEntry, type NewImportAccount, type NewImportCategory, type OpeningBalance } from "./mapped-import-repository";
 import { checkMappedEntries, saveMappedBatch } from "./mapped-batch-service";
 import { sameOpening } from "./opening-balance-decisions";
 
@@ -95,6 +95,7 @@ const decision = z.object({
 const mappedImportInput = z.object({
   /** Identifies one import of one file; batches and retries with the same ID create each new account once. */
   import_id: z.uuid(),
+  file_name: z.string().trim().min(1).max(maxFileNameLength),
   rows: z.array(row).min(1).max(maxRowsPerRequest),
   targets: z.array(target).min(1).max(maxTargetsPerRequest),
   /** Bookings that earlier batches of this import matched as duplicates or saved. */
@@ -254,7 +255,11 @@ async function checkAndImport(input: z.infer<typeof mappedImportInput>, now: Tem
     bookings,
     deletedLines,
     createdCategories
-  } = await classifyAndSave(planned, [...accountIds], targets, input.consumed, input.decisions, input.confirm, categories.created);
+  } = await classifyAndSave(planned, [...accountIds], targets, input.consumed, input.decisions, input.confirm, categories.created, {
+    id: input.import_id,
+    name: input.file_name,
+    at: now.toString()
+  });
 
   // Pairing sees every account this import touched at once, so a transfer with candidates in two of them stays ambiguous.
   if (input.confirm && input.final) {
@@ -351,6 +356,11 @@ async function resolveTargets(importId: string, inputs: z.infer<typeof target>[]
 async function storedOpeningMatches(importId: string, source: string, accountId: string, opening: OpeningBalance | null) {
   const kinds = ["current", "start"] as const;
   const stored = await findImportOpening(accountId, kinds.map(kind => importAccountId(importId, `${source}|opening|${kind}`)));
+
+  // Undoing the import emptied the account it had created, so importing the file again books the stated balance anew.
+  if (!stored && !await hasBookings(accountId)) {
+    return true;
+  }
 
   return sameOpening(stored, opening);
 }
@@ -540,7 +550,7 @@ function splitParts(item: z.infer<typeof row>, amount: number, currency: string,
   }));
 }
 
-async function classifyAndSave(planned: PlannedRow[], accountIds: string[], targets: Map<string, Target>, consumed: z.infer<typeof matchedBooking>[], decisions: z.infer<typeof decision>[], confirm: boolean, newCategories: NewImportCategory[]) {
+async function classifyAndSave(planned: PlannedRow[], accountIds: string[], targets: Map<string, Target>, consumed: z.infer<typeof matchedBooking>[], decisions: z.infer<typeof decision>[], confirm: boolean, newCategories: NewImportCategory[], file: ImportedFile) {
   const duplicates = new Map<number, DuplicateReason>();
   const matched: z.infer<typeof matchedBooking>[] = [];
   const possible: number[] = [];
@@ -576,7 +586,7 @@ async function classifyAndSave(planned: PlannedRow[], accountIds: string[], targ
       consumed: absorbedOf(accountId),
       opening: openings.get(accountId) ?? null,
       decisions: decisionsOf(rowsOf.get(accountId) ?? [])
-    })), newCategories);
+    })), newCategories, file);
 
     results = saved.results;
     createdCategories = saved.createdCategories;

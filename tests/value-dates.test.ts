@@ -220,6 +220,7 @@ function csvRow(date: string) {
 async function importRow(date: string) {
   return importMappedRows({
     import_id: "00000000-0000-4000-8000-000000000315",
+    file_name: "synthetic.csv",
     rows: [csvRow(date)],
     targets: [{
       source: "",

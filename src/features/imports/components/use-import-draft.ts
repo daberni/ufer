@@ -371,7 +371,7 @@ export function useImportDraft() {
       return;
     }
 
-    if (!mapped || !prepared || prepared.problems.length > 0) {
+    if (!file || !mapped || !prepared || prepared.problems.length > 0) {
       revealFirstProblem();
 
       return;
@@ -412,6 +412,7 @@ export function useImportDraft() {
 
     mutation.mutate({
       importId,
+      fileName: file.name,
       rows: prepared.rows,
       rowErrors: mapped.errors,
       targets: prepared.targets,

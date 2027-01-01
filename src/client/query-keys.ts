@@ -45,6 +45,8 @@ export const queryKeys = {
     all: () => ["transactions"] as const,
     lists: () => ["transactions", "list"] as const,
     list: (filters: TransactionListFilters) => ["transactions", "list", filters] as const,
+    // Below the transactions prefix, so every booking change also recounts what undoing an import removes.
+    fileImports: () => ["transactions", "file-imports"] as const,
     transfer: (id: string) => ["transactions", "transfer", id] as const,
     // Below the transactions prefix, so saved payees appear in later suggestions.
     payees: (query: string) => ["transactions", "payees", query] as const

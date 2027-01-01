@@ -138,7 +138,7 @@ An item is checked only when its acceptance criterion is met and evidence is rec
   - [x] Manual transactions, transaction types, linked transfers and splits
   - [x] Payee and description overrides and excluded imported bookings; date and amount overrides decided against ([#246](https://github.com/daberni/ufer/issues/246))
   - [x] Sync runs linked to the bookings they inserted
-  - [ ] CSV import runs linked to their bookings
+  - [x] File imports linked to the bookings they created, with undo ([#507](https://github.com/daberni/ufer/issues/507))
 - [ ] **K-02 · Complete management**
   - [x] Rules (including account-scoped, [#243](https://github.com/daberni/ufer/issues/243)), categories, accounts and bank connections fully manageable
   - [ ] Category grouping or tags ([#387](https://github.com/daberni/ufer/issues/387))

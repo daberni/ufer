@@ -9,6 +9,9 @@ export const maxTargetsPerRequest = 100;
 /** Most category choices one import request accepts; the server applies the same limit. */
 export const maxCategoryChoicesPerRequest = 1000;
 
+/** Longest file name an import records; the page shortens longer ones. */
+export const maxFileNameLength = 255;
+
 /** Derives an import ID from the file's bytes, shaped as a version 8 UUID: choosing the same file again, for example after signing in anew, resumes its import and reuses the accounts it created. */
 export async function importIdFor(bytes: Uint8Array) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>));

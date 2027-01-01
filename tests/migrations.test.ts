@@ -562,7 +562,7 @@ test("the transaction type upgrade turns transfer-category bookings into transfe
       transfer_id: null,
       transfer_source: "auto"
     })));
-    assert.deepEqual((await client.execute("SELECT name FROM sqlite_master WHERE tbl_name='transactions' AND type='index' AND sql IS NOT NULL ORDER BY name")).rows.map(row => row.name), ["transactions_account", "transactions_created_at", "transactions_date", "transactions_transfer_side"]);
+    assert.deepEqual((await client.execute("SELECT name FROM sqlite_master WHERE tbl_name='transactions' AND type='index' AND sql IS NOT NULL ORDER BY name")).rows.map(row => row.name), ["transactions_account", "transactions_created_at", "transactions_date", "transactions_import", "transactions_transfer_side"]);
     assert.equal((await client.execute("PRAGMA foreign_key_check")).rows.length, 0);
 
     globals.budgetDb = Promise.resolve(drizzle(client, {

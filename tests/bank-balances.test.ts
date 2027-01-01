@@ -499,6 +499,7 @@ test("history imported from a file before the opening balance extends the histor
   }, firstBookings);
   await importMappedRows({
     import_id: "00000000-0000-4000-8000-000000000183",
+    file_name: "synthetic.csv",
     rows: [{
       line: 2,
       date: "2026-08-15",

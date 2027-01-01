@@ -528,6 +528,7 @@ test("Buxfer transfers import as transfers, and automatic pairing links both sid
 
   await importMappedRows({
     import_id: "00000000-0000-4000-8000-000000000206",
+    file_name: "synthetic.csv",
     rows: assignOccurrences(mapped, source => source),
     targets,
     confirm: true

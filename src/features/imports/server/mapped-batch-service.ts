@@ -2,7 +2,7 @@ import { assertWritableAccount } from "@/features/transactions/server/booking-ac
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { withTransaction } from "@/server/database/transaction";
 import { findDuplicates } from "./duplicate-matching";
-import { createImportCategory, findCandidateBookings, findDeletedReferences, insertEntries, insertImportAccount, keepOpeningBeforeImported, readOpeningOthers, saveOpeningBalance, updateSourceFields, type MappedEntry, type NewImportAccount, type NewImportCategory, type OpeningBalance } from "./mapped-import-repository";
+import { createImportCategory, findCandidateBookings, findDeletedReferences, insertEntries, insertImportAccount, keepOpeningBeforeImported, readOpeningOthers, recordFileImport, saveOpeningBalance, updateSourceFields, type ImportedFile, type MappedEntry, type NewImportAccount, type NewImportCategory, type OpeningBalance } from "./mapped-import-repository";
 import { openingBookingAmount } from "./opening-balance-decisions";
 import { describeMatches, planRows, type Decision } from "./row-decisions";
 
@@ -47,7 +47,7 @@ export type MappedAccountRows = {
  * Saves a confirmed batch for all its target accounts in one write transaction, so a failure leaves none of its accounts, bookings or categories behind.
  * New categories are created in the same transaction, and only when a saved row uses one. Results are in the order of `accounts`.
  */
-export async function saveMappedBatch(accountRows: MappedAccountRows[], newCategories: NewImportCategory[]) {
+export async function saveMappedBatch(accountRows: MappedAccountRows[], newCategories: NewImportCategory[], file: ImportedFile) {
   return withTransaction(async tx => {
     const pending = new Map(newCategories.map(category => [category.id, category]));
     const resolved = new Map<string, string>();
@@ -86,7 +86,7 @@ export async function saveMappedBatch(accountRows: MappedAccountRows[], newCateg
     const results = [];
 
     for (const rows of accountRows) {
-      results.push(await saveAccountRows(tx, rows, ensureCategories));
+      results.push(await saveAccountRows(tx, rows, ensureCategories, file));
     }
 
     return {
@@ -107,7 +107,7 @@ async function saveAccountRows(tx: DatabaseTransaction, {
   consumed = new Set(),
   opening = null,
   decisions = new Map()
-}: MappedAccountRows, ensureCategories: (entries: MappedEntry[]) => Promise<MappedEntry[]>) {
+}: MappedAccountRows, ensureCategories: (entries: MappedEntry[]) => Promise<MappedEntry[]>, file: ImportedFile) {
   if (newAccount) {
     // Its balance is the sum of its transactions, including any opening balance.
     await insertImportAccount(tx, accountId, newAccount);
@@ -117,8 +117,13 @@ async function saveAccountRows(tx: DatabaseTransaction, {
   const found = await classify(accountId, entries, consumed, decisions, tx);
   const plan = planRows(entries, found, decisions);
   const fresh = await ensureCategories(plan.inserts.map(index => entries[index]));
+
+  if (fresh.length > 0 || opening) {
+    await recordFileImport(tx, file);
+  }
+
   // Later batches of this import pass the saved rows back as consumed, so rows of the same file never match each other by content.
-  const saved = await insertEntries(tx, accountId, fresh);
+  const saved = await insertEntries(tx, accountId, fresh, file.id);
 
   // A converted counterpart carries the row's reference from now on, which later batches must see as matched.
   const converted = new Map<string, string>();
@@ -146,7 +151,7 @@ async function saveAccountRows(tx: DatabaseTransaction, {
     // Every confirmed batch recalculates it, so after the last batch a `current` balance equals the account balance today.
     const amount = openingBookingAmount(opening, await readOpeningOthers(tx, accountId, opening.id));
 
-    await saveOpeningBalance(tx, accountId, newAccount?.currency ?? entries[0]?.currency ?? "", opening, amount);
+    await saveOpeningBalance(tx, accountId, newAccount?.currency ?? entries[0]?.currency ?? "", opening, amount, file.id);
   }
 
   return {

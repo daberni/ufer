@@ -78,6 +78,7 @@ async function importRows(importId: string, rows: ImportRow[], confirm: boolean,
 }[] = []) {
   const result = await importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows,
     targets: [{
       source: "",

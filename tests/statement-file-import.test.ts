@@ -476,6 +476,7 @@ async function importStatement(statement: StatementFile, importId: string, targe
 
   return importMappedRows({
     import_id: importId,
+    file_name: "synthetic.csv",
     rows,
     targets,
     confirm: true

@@ -7,7 +7,7 @@ import { queryKeys } from "@/client/query-keys";
 import type { NewImportCategory } from "./import-plan";
 import type { AccountKind } from "@/features/accounts/account-kinds";
 import { assignOccurrences, duplicateIdErrors, rowCategoryValues, type MappedRow, type RowError } from "./import-rows";
-import { batchRows, withConsumed, type ConsumedBooking } from "./import-batches";
+import { batchRows, maxFileNameLength, withConsumed, type ConsumedBooking } from "./import-batches";
 import { useTranslations } from "next-intl";
 import { joinMatches, type DecisionInput, type MatchedBooking, type RowMatch, type SentRowMatch } from "./reimport-decisions";
 
@@ -70,6 +70,7 @@ export type MappedImportSummary = {
 type MappedImport = {
   /** One ID per file import, kept across the check and confirmation retries, so new accounts are created once. */
   importId: string;
+  fileName: string;
   rows: MappedRow[];
   rowErrors: RowError[];
   targets: ImportTarget[];
@@ -89,6 +90,7 @@ export function useMappedImport() {
   return useMutation({
     mutationFn: async ({
       importId,
+      fileName,
       rows,
       rowErrors,
       targets,
@@ -158,6 +160,7 @@ export function useMappedImport() {
         const lines = new Set(batch.map(row => row.line));
         const request = {
           import_id: importId,
+          file_name: fileName.slice(0, maxFileNameLength),
           rows: batch,
           targets: resolved.filter(target => batch.some(row => row.source === target.source)),
           categories: categoryChoices.filter(choice => batch.some(row => rowCategoryValues(row).includes(choice.value))),

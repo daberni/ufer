@@ -5,7 +5,7 @@ import ui from "../../../components/ui/primitives.module.css";
 import { clsx } from "clsx";
 import { useId, useState } from "react";
 import { Copy, Pencil, Trash2 } from "lucide-react";
-import styles from "./template-list.module.css";
+import styles from "./managed-list.module.css";
 import { toFailure } from "@/client/api";
 import { FormError } from "@/components/ui/form-error";
 import { maxTemplateNameLength, type CsvTemplate } from "@/features/imports/csv-templates";

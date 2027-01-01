@@ -17,6 +17,7 @@ import { TypeChoices } from "./type-choices";
 import { ImportSummaryBar } from "./import-summary-bar";
 import { MatchReview } from "./match-review";
 import { SaveTemplate } from "./save-template";
+import { FileImportList } from "./file-import-list";
 import { TemplateList } from "./template-list";
 import { TemplateNotice } from "./template-notice";
 import { useImportDraft } from "./use-import-draft";
@@ -73,6 +74,7 @@ export function FileImportPage() {
           </div>
           <SaveTemplate draft={draft} />
         </section>
+        <FileImportList disabled={false} />
         <TemplateList templates={draft.templates} disabled={false} onDeleted={draft.forgetTemplate} />
       </div>
     );
@@ -111,6 +113,7 @@ export function FileImportPage() {
           />
         </>
       )}
+      <FileImportList disabled={draft.inputsLocked} />
       <TemplateList templates={draft.templates} disabled={draft.inputsLocked} onDeleted={draft.forgetTemplate} />
     </div>
   );

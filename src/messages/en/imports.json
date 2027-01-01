@@ -60,6 +60,25 @@
     "replaces": "Applying it replaces the current format and column roles.",
     "apply": "Apply template"
   },
+  "history": {
+    "heading": "Earlier imports",
+    "hint": "Undoing an import deletes the transactions it created. Transactions you linked or split since stay.",
+    "removable": "{count, plural, =0 {No transactions to delete.} one {# transaction can be deleted.} other {# transactions can be deleted.}}",
+    "kept": "Kept: {reasons}.",
+    "reasons": {
+      "linked": "{count, number} linked",
+      "split": "{count, number} split",
+      "trade": "{count, number} part of a trade",
+      "bank": "{count, number} taken over by the bank connection",
+      "archived": "{count, number} on archived accounts"
+    },
+    "undo": "Undo",
+    "undoFile": "Undo import of {name}",
+    "confirmHint": "Your changes to these transactions are lost; updates to existing transactions stay. The file can be imported again.",
+    "confirm": "{count, plural, one {Delete # transaction} other {Delete # transactions}}",
+    "cancel": "Cancel",
+    "undone": "{count, plural, one {# transaction deleted.} other {# transactions deleted.}}"
+  },
   "templates": {
     "heading": "Templates",
     "hint": "A file whose header row matches a template is mapped with it automatically; your templates come before built-in ones.",

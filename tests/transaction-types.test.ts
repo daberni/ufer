@@ -138,6 +138,7 @@ async function linked(db: Database, first: string, second: string) {
 async function importCashRow(date: string, amount: string) {
   await importMappedRows({
     import_id: randomUUID(),
+    file_name: "synthetic.csv",
     rows: [{
       line: 2,
       date,
@@ -385,6 +386,7 @@ for (const [accounts, paired] of [[["cash", "wallet"], false], [["cash"], true]]
     for (const [index, account] of accounts.entries()) {
       await importMappedRows({
         import_id: importId,
+        file_name: "synthetic.csv",
         rows: [{
           line: index + 2,
           date: "2026-09-02",

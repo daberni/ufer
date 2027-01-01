@@ -91,6 +91,13 @@ export const categorizationRules = sqliteTable("categorization_rules", {
   check("categorization_rules_transfer_account", sql`${table.transfer_account_id} IS NULL OR ${table.transaction_type} IS 'transfer'`)
 ]);
 
+/** File imports that created bookings; the ID derives from the file's content, so importing the same file again continues its record. */
+export const fileImports = sqliteTable("file_imports", {
+  id: text("id").primaryKey(),
+  file_name: text("file_name").notNull(),
+  imported_at: text("imported_at").notNull()
+});
+
 export const transactions = sqliteTable("transactions", {
   id: text("id").primaryKey(),
   account_id: text("account_id").notNull().references(() => accounts.id),
@@ -139,12 +146,17 @@ export const transactions = sqliteTable("transactions", {
   // Hidden imported booking: kept so a later sync or import finds and leaves it, excluded from balances, reports and pairing.
   suppressed_at: text("suppressed_at"),
   // Whether a bank-linked account's opening balance was reduced by this booking, which kept the balance when the booking arrived; deleting it returns the amount.
-  in_opening_balance: integer("in_opening_balance").notNull().default(0)
+  in_opening_balance: integer("in_opening_balance").notNull().default(0),
+  // The file import that created the booking, including a new account's opening balance; null for every other source and for bookings imported before it was recorded.
+  import_id: text("import_id").references(() => fileImports.id, {
+    onDelete: "set null"
+  })
 }, table => [
   unique("transactions_account_id_provider_reference_unique").on(table.account_id, table.provider_reference),
   index("transactions_date").on(desc(table.date)),
   index("transactions_account").on(table.account_id, table.date),
   index("transactions_created_at").on(table.created_at),
+  index("transactions_import").on(table.import_id).where(sql`${table.import_id} IS NOT NULL`),
   uniqueIndex("transactions_transfer_side").on(table.transfer_id, sql`${table.amount_minor} > 0`).where(sql`${table.transfer_id} IS NOT NULL`),
   check("transactions_category_source", sql`${table.category_source} IN ('rule','manual')`),
   check("transactions_type", sql`${table.type} IN ('income','expense','transfer','opening_balance','adjustment','buy','sell')`),
@@ -167,9 +179,12 @@ export const transactionSplits = sqliteTable("transaction_splits", {
   category_id: text("category_id").references(() => categories.id, {
     onDelete: "set null"
   }),
-  note: text("note").notNull().default("")
+  note: text("note").notNull().default(""),
+  // Whether a file import saved the part; a person's split replaces the parts and so clears it.
+  imported: integer("imported").notNull().default(0)
 }, table => [
   uniqueIndex("transaction_splits_position").on(table.transaction_id, table.position),
+  check("transaction_splits_imported", sql`${table.imported} IN (0,1)`),
   index("transaction_splits_category").on(table.category_id),
   check("transaction_splits_amount", sql`${table.amount_minor} <> 0`)
 ]);

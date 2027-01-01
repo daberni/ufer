@@ -4,7 +4,7 @@ import type { ImportType } from "../import-rows";
 import { randomUUID } from "node:crypto";
 import { and, between, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
 import { database, type DatabaseTransaction } from "@/server/database/connection";
-import { accounts, categories, deletedImportRows, transactionSplits, transactions } from "@/server/database/schema";
+import { accounts, categories, deletedImportRows, fileImports, transactionSplits, transactions } from "@/server/database/schema";
 import type { AccountKind } from "@/features/accounts/account-kinds";
 import { manualEntryPrefix } from "@/lib/booking-references";
 import { newCategoryColor } from "@/features/categorization/category-color-suggestions";
@@ -143,6 +143,16 @@ export async function findImportOpening(accountId: string, ids: string[]) {
   };
 }
 
+/** Whether the account holds any booking. */
+export async function hasBookings(accountId: string) {
+  const db = await database();
+  const booking = await db.select({
+    id: transactions.id
+  }).from(transactions).where(eq(transactions.account_id, accountId)).limit(1).get();
+
+  return booking !== undefined;
+}
+
 /** Bookings that imported rows could duplicate, hidden ones included so a later import does not add them again; balance corrections are never imported rows. */
 function bookingsBetween(executor: Executor, accountId: string, from: string, to: string): Promise<StoredBooking[]> {
   // A bank booking may match on its value date or on the bank's booking date.
@@ -216,8 +226,24 @@ export async function insertImportAccount(tx: DatabaseTransaction, accountId: st
   }).onConflictDoNothing();
 }
 
+/** The file a confirmed batch belongs to, whose record the bookings it creates point to. */
+export type ImportedFile = {
+  id: string;
+  name: string;
+  at: string;
+};
+
+/** Records the import before its first booking is saved; later batches and imports of the same file keep the record. */
+export async function recordFileImport(tx: DatabaseTransaction, file: ImportedFile) {
+  await tx.insert(fileImports).values({
+    id: file.id,
+    file_name: file.name,
+    imported_at: file.at
+  }).onConflictDoNothing();
+}
+
 /** Inserts new rows with their split parts; a row whose reference the account already has is skipped. Returns the inserted bookings with their dates. */
-export async function insertEntries(tx: DatabaseTransaction, accountId: string, fresh: MappedEntry[]) {
+export async function insertEntries(tx: DatabaseTransaction, accountId: string, fresh: MappedEntry[], importId: string) {
   const dates = new Map(fresh.map(entry => [entry.reference, entry.date]));
   const saved: {
     id: string;
@@ -244,6 +270,7 @@ export async function insertEntries(tx: DatabaseTransaction, accountId: string, 
       type_rule_id: entry.typeRuleId,
       type_transfer_account_id: entry.typeTransferAccountId,
       transfer_detected: entry.fileType === "transfer" ? 1 : 0,
+      import_id: importId,
       // A row hidden by the import shares its creation time, which tells it apart from a booking a person hid later.
       ...(entry.hiddenAt ? {
         created_at: entry.hiddenAt,
@@ -302,7 +329,8 @@ async function saveImportedParts(tx: DatabaseTransaction, inserted: {
     position,
     amount_minor: part.amount,
     category_id: part.categoryId,
-    note: part.note
+    note: part.note,
+    imported: 1
   })));
 
   // Bound statement parameters like the bookings themselves.
@@ -321,7 +349,7 @@ export async function readOpeningOthers(tx: DatabaseTransaction, accountId: stri
 }
 
 /** Books or updates a new import account's opening balance with the given amount, in the account's currency when it exists. */
-export async function saveOpeningBalance(tx: DatabaseTransaction, accountId: string, currency: string, opening: OpeningBalance, amount: number) {
+export async function saveOpeningBalance(tx: DatabaseTransaction, accountId: string, currency: string, opening: OpeningBalance, amount: number, importId: string) {
   const account = await tx.select({
     currency: accounts.currency
   }).from(accounts).where(eq(accounts.id, accountId)).get();
@@ -338,7 +366,8 @@ export async function saveOpeningBalance(tx: DatabaseTransaction, accountId: str
     category_id: null,
     category_source: "manual",
     type: "opening_balance",
-    type_source: "manual"
+    type_source: "manual",
+    import_id: importId
   }).onConflictDoUpdate({
     target: transactions.id,
     set: {

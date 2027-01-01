@@ -13,6 +13,7 @@ import { importRow } from "./fixtures/import-rows";
 function importInto(accountId: string, rows: ReturnType<typeof importRow>[], confirm = true, decisions: unknown[] = []) {
   return importMappedRows({
     import_id: "00000000-0000-4000-8000-000000000507",
+    file_name: "synthetic.csv",
     rows,
     targets: [{
       source: "",
