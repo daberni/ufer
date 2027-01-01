@@ -1027,3 +1027,27 @@ test("an edit preview counts bookings the edited rule no longer matches, which s
 
   assert.deepEqual([booking.category_id, booking.type, booking.type_rule_id], [null, "expense", null]);
 });
+
+test("an edit preview counts a manually categorized booking whose type the rule changes once, not as released", async context => {
+  const db = await isolatedDatabase(context);
+  const withdrawal = await rule({
+    pattern: "CASH WITHDRAWAL",
+    transaction_type: "expense"
+  });
+
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+  await updateTransactionCategory((await stored(db, "bank:atm")).id, {
+    category_id: "leisure"
+  });
+
+  const preview = await previewRule({
+    pattern: withdrawal.pattern,
+    mode: withdrawal.mode,
+    rule_id: withdrawal.id,
+    category_id: withdrawal.category_id,
+    transaction_type: "income"
+  });
+
+  assert.deepEqual([preview.matched, preview.manual, preview.released, preview.changing], [0, 1, 0, 1]);
+  assert.deepEqual(preview.transactions.map(transaction => [transaction.manual, transaction.released, transaction.type_changes]), [[true, false, true]]);
+});

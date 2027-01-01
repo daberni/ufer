@@ -334,9 +334,11 @@ export async function previewRule(payload: unknown) {
   const manualAssignments = enabled ? (await withRuleReader(findManualAssignments)).filter(entry => entry.id !== sourceTransactionId) : [];
   const decidedManual = decidedBy(draft, storedRules, manualAssignments);
   const retyped = enabled && editing ? await withRuleReader(reader => findEditTypeChanges(reader, draft, storedRules)) : new Set<string>();
-  const released = editing ? releasedByEdit(draft, storedRules, uncorrected, decided, retyped) : new Set<string>();
+  // A manually categorized booking the draft still matches is not released, though saving may set its automatic type.
+  const released = editing ? releasedByEdit(draft, storedRules, uncorrected, [...decided, ...decidedManual], retyped) : new Set<string>();
   const releasedEntries = uncorrected.filter(entry => released.has(entry.id));
-  const changing = decided.filter(entry => entry.category_id !== categoryId || retyped.has(entry.id)).length + released.size;
+  const manualRetyped = decidedManual.filter(entry => retyped.has(entry.id)).length;
+  const changing = decided.filter(entry => entry.category_id !== categoryId || retyped.has(entry.id)).length + manualRetyped + released.size;
   const listed = [...decided, ...decidedManual, ...releasedEntries].sort(byNewest).slice(0, previewListLimit);
   const transactions = await findPreviewedTransactions(listed.map(entry => entry.id));
 
