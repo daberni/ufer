@@ -1,9 +1,44 @@
 import assert from "node:assert/strict";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import type { Client } from "@libsql/client";
-import { applyThrough, databaseBefore } from "./fixtures/changesets";
+import { createClient, type Client } from "@libsql/client";
+import { migrateDatabase } from "../src/server/database/migrations";
 
 const changeset = "0025_trade_settlement_references";
+
+async function databaseBefore(context: test.TestContext) {
+  const directory = mkdtempSync(join(tmpdir(), "ufer-before-trade-references-"));
+  const journal = JSON.parse(readFileSync("drizzle/sqlite/meta/_journal.json", "utf8"));
+  const previousEntries = journal.entries.slice(0, journal.entries.findIndex((entry: {
+    tag: string
+  }) => entry.tag === changeset));
+  const client = createClient({
+    url: ":memory:"
+  });
+
+  context.after(() => {
+    client.close();
+    rmSync(directory, {
+      recursive: true,
+      force: true
+    });
+  });
+  mkdirSync(join(directory, "meta"));
+
+  for (const entry of previousEntries) {
+    cpSync(`drizzle/sqlite/${entry.tag}.sql`, join(directory, `${entry.tag}.sql`));
+  }
+
+  writeFileSync(join(directory, "meta/_journal.json"), JSON.stringify({
+    ...journal,
+    entries: previousEntries
+  }));
+  await migrateDatabase(client, directory);
+
+  return client;
+}
 
 async function rows(client: Client, sql: string) {
   return (await client.execute(sql)).rows.map(row => ({
@@ -14,7 +49,7 @@ async function rows(client: Client, sql: string) {
 const bookingsQuery = "SELECT * FROM transactions ORDER BY id";
 
 test("changeset 0025 renames only the references of cash bookings trades created and changes nothing else", async context => {
-  const client = await databaseBefore(context, changeset);
+  const client = await databaseBefore(context);
   const booking = "INSERT INTO transactions(id,account_id,provider_reference,date,amount_minor,currency,counterparty,type,type_source) VALUES";
   const trade = "INSERT INTO security_trades(id,account_id,security_id,date,side,sequence,quantity_micros,price_micros,gross_minor,fee_minor,tax_minor,settlement_transaction_id) VALUES";
 
@@ -32,7 +67,7 @@ test("changeset 0025 renames only the references of cash bookings trades created
 
   const before = await rows(client, bookingsQuery);
 
-  await applyThrough(client, changeset);
+  await migrateDatabase(client);
 
   assert.deepEqual(await rows(client, bookingsQuery), before.map(row => row.id === "created" ? {
     ...row,

@@ -131,7 +131,7 @@ function transferEdit(target: Target): TransactionEdit["transfer"] {
 type Step = "edit" | "delete" | "hide" | "trade";
 
 /**
- * Edits a transaction's type, category and, for a transfer, where it goes. A transaction entered in Ufer also edits its date, amount, payee and description and can be deleted; an imported one overrides its payee and description and can be hidden, and deleted when it came from a file. One Save stores everything.
+ * Edits a transaction's type, category and, for a transfer, where it goes. A transaction entered in Ufer also edits its date, amount, payee and description and can be deleted; an imported one overrides its payee and description and can be hidden, and deleted when it came from a file into a manual account. One Save stores everything.
  */
 export function TransactionEditDialog({
   transaction,
@@ -527,8 +527,8 @@ function TransactionEditForm({
   const editsEntry = transaction.entered && !frozen;
   // On an archived account only a bank booking without a link can be hidden: a manual account's balance sums its shown bookings, and hiding ends a link.
   const hideable = imported && !frozen;
-  // A bank would deliver a deleted booking again, so a synced one can only be excluded; imports remember deleted rows.
-  const deletable = editsEntry || (hideable && transaction.source === "file");
+  // Imports remember deleted rows; on a bank-linked account bookings can only be excluded, since its balance follows the bank.
+  const deletable = editsEntry || (hideable && transaction.manual_account && transaction.source === "file");
   const options = useTransferOptions(transaction.id, linkable);
   const target = chosenTarget ?? storedTarget(transaction, options.data);
   // A split booking stays income or expense, since only those count by category; the stored type stays listed.

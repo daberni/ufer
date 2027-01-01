@@ -6,7 +6,7 @@ import type { Database } from "../src/server/database/connection";
 import { importMappedRows } from "../src/features/imports/server/mapped-import-service";
 import { removeTransaction, updateTransactionDetails } from "../src/features/transactions/server/transaction-service";
 import { deleteAccount } from "../src/features/accounts/server/account-service";
-import { saveAccountSync } from "../src/features/banking/server/account-sync-service";
+import { linkTradeSettlement } from "../src/features/securities/server/trade-settlement-service";
 import { syncLease, withLease } from "../src/server/jobs/lease";
 import { balanceOf, depot, isolatedDatabase, now, rejectsWith, security, settlementAccount, syncBooking, trade } from "./fixtures/brokerage";
 import { importRow } from "./fixtures/import-rows";
@@ -192,12 +192,14 @@ test("deleting one side of a transfer keeps an imported other side and removes t
   assert.equal(await balanceOf(other), otherBalance);
 });
 
-test("a trade's cash side, a synced booking, an archived account's booking and a running sync refuse deletion", async context => {
+test("a booking linked by hand to a trade, a synced booking, an archived account's booking and a running sync refuse deletion", async context => {
   const db = await isolatedDatabase(context);
   const cash = await settlementAccount();
   const etf = await security();
 
-  await trade(await depot(), {
+  await importInto(cash, [importRow(2, "2026-09-10", "-1000.00", "Order Synthetic World ETF"), importRow(3, "2026-09-12", "-5.00", "Synthetic Kiosk")]);
+  const order = await bookingOf(db, cash, "Order Synthetic World ETF");
+  const { id: tradeId } = await trade(await depot(), {
     security_id: etf,
     date: "2026-09-10",
     side: "buy",
@@ -207,12 +209,15 @@ test("a trade's cash side, a synced booking, an archived account's booking and a
       account_id: cash
     }
   });
-  await importInto(cash, [importRow(2, "2026-09-10", "-1000.00", "Order Synthetic World ETF"), importRow(3, "2026-09-12", "-5.00", "Synthetic Kiosk")]);
-  await rejectsWith(removeTransaction((await bookingOf(db, cash, "Order Synthetic World ETF")).id), 409);
+
+  await linkTradeSettlement(tradeId, {
+    transaction_id: order.id
+  });
+  await rejectsWith(removeTransaction(order.id), 409);
 
   const synced = await syncBooking(db, "1", "2026-09-10", -20_00);
 
-  await assert.rejects(removeTransaction(synced.id), /bank would deliver it again/);
+  await assert.rejects(removeTransaction(synced.id), /Exclude this one instead/);
 
   const kiosk = await bookingOf(db, cash, "Synthetic Kiosk");
 
@@ -224,73 +229,32 @@ test("a trade's cash side, a synced booking, an archived account's booking and a
   assert.equal((await db.select().from(schema.deletedImportRows)).length, 0);
 });
 
-test("on a bank-linked account deleted history returns to the opening balance, and a later row leaves the balance", async context => {
+test("on a bank-linked account the server refuses deletion, also of a counterpart Ufer created there, and the balances stay", async context => {
   const db = await isolatedDatabase(context);
+  const account = await settlementAccount();
+  const connected = await settlementAccount();
 
   await syncBooking(db, "bank-1", "2026-09-10", -20_00);
-  const balance = await balanceOf("checking") ?? 0;
-
-  await importInto("checking", [importRow(2, "2026-08-01", "-300.00", "Old rent"), importRow(3, "2026-08-15", "50.00", "Old refund"), importRow(4, "2026-09-12", "-7.00", "Later kiosk")]);
-  assert.equal(await balanceOf("checking"), balance - 7_00);
-
-  await removeTransaction((await bookingOf(db, "checking", "Old rent")).id);
-  assert.equal(await balanceOf("checking"), balance - 7_00);
-  const opening = await db.select().from(schema.transactions).where(eq(schema.transactions.type, "opening_balance")).get();
-
-  assert.equal(opening?.date, "2026-08-14");
-
-  await removeTransaction((await bookingOf(db, "checking", "Later kiosk")).id);
-  assert.equal(await balanceOf("checking"), balance);
-});
-
-test("deleting a file booking reverses what it did to the opening balance, whatever history the bank delivers afterwards", async context => {
-  const db = await isolatedDatabase(context);
-
-  await syncBooking(db, "bank-1", "2026-09-10", -20_00);
-  const balance = await balanceOf("checking") ?? 0;
-
-  await importInto("checking", [importRow(2, "2026-08-15", "-300.00", "Old rent")]);
-  await syncBooking(db, "bank-2", "2026-08-10", -15_00);
-  assert.equal(await balanceOf("checking"), balance);
-
-  // The opening balance has moved before August 10 by now, so this row adds to the balance and leaves with it.
-  await importInto("checking", [importRow(3, "2026-08-20", "-40.00", "Old gas")]);
-  assert.equal(await balanceOf("checking"), balance - 40_00);
-
-  await removeTransaction((await bookingOf(db, "checking", "Old rent")).id);
-  assert.equal(await balanceOf("checking"), balance - 40_00);
-  await removeTransaction((await bookingOf(db, "checking", "Old gas")).id);
-  assert.equal(await balanceOf("checking"), balance);
-});
-
-test("after deletion the opening balance follows the first booked balance, not an earlier available one", async context => {
-  const db = await isolatedDatabase(context);
-
-  for (const [type, date] of [["ITAV", "2026-09-10"], ["CLBD", "2026-09-30"]]) {
-    await saveAccountSync({
-      startedAt: `${date}T08:00:00.000Z`
-    }, "checking", "EUR", [{
-      balance_type: type,
-      balance_amount: {
-        amount: "1000.00",
-        currency: "EUR"
-      },
-      reference_date: date
-    }], [], []);
-
-    if (type === "ITAV") {
-      await importInto("checking", [importRow(2, "2026-09-15", "-300.00", "Old rent"), importRow(3, "2026-09-20", "-5.00", "Old kiosk")]);
+  await importInto("checking", [importRow(2, "2026-08-01", "-300.00", "Old rent"), importRow(3, "2026-09-12", "-7.00", "Later kiosk")]);
+  await importInto(account, [importRow(2, "2026-09-20", "-70.00", "To savings")]);
+  await updateTransactionDetails((await bookingOf(db, account, "To savings")).id, {
+    type: "transfer",
+    transfer: {
+      account_id: connected
     }
+  });
+  await db.update(schema.accounts).set({
+    provider: "enable_banking"
+  }).where(eq(schema.accounts.id, connected));
+
+  const before = await db.select().from(schema.transactions);
+
+  for (const [accountId, payee] of [["checking", "Old rent"], ["checking", "Later kiosk"], [account, "To savings"]]) {
+    await assert.rejects(removeTransaction((await bookingOf(db, accountId, payee)).id), /Exclude this one instead/);
   }
 
-  assert.equal(await balanceOf("checking"), 1000_00);
-  await removeTransaction((await bookingOf(db, "checking", "Old rent")).id);
-  await removeTransaction((await bookingOf(db, "checking", "Old kiosk")).id);
-  assert.equal(await balanceOf("checking"), 1000_00);
-
-  const opening = await db.select().from(schema.transactions).where(eq(schema.transactions.type, "opening_balance")).get();
-
-  assert.equal(opening?.date, "2026-09-30");
+  assert.deepEqual(await db.select().from(schema.transactions), before);
+  assert.equal((await db.select().from(schema.deletedImportRows)).length, 0);
 });
 
 test("deleting the account forgets its deleted rows", async context => {

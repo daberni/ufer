@@ -107,7 +107,7 @@ const typeFailures: Record<Exclude<ManualEntryResult, "saved" | "not_found" | "h
   zero_amount: "A booking without an amount cannot be a transfer to another account.",
   created_counterpart: "Ufer created this booking for the transfer of its linked booking. Change where the transfer goes on that booking, or remove this one.",
   not_entered: "Only transactions entered in Ufer on a manual account can be edited or deleted this way.",
-  not_deletable: "A synced transaction cannot be deleted, since the bank would deliver it again. Exclude it instead.",
+  not_deletable: "Only transactions entered in Ufer or imported from a file into a manual account can be deleted. Exclude this one instead.",
   follows_import: "This booking is linked with an imported booking and keeps its date and amount. Unlink it to change them.",
   entered: "This transaction was entered in Ufer. Edit or delete it instead.",
   split: "Remove the split before changing this transaction to another type.",
@@ -286,7 +286,7 @@ async function withBankSyncLease(bankLinked: boolean, write: () => Promise<Manua
   return withLease(syncLease, "A sync is running. Change the booking after it has finished.", write);
 }
 
-/** Deletes a transaction entered in Ufer or imported from a file; later imports skip a deleted file row. */
+/** Deletes a transaction entered in Ufer or imported from a file into a manual account; later imports skip a deleted file row. */
 export async function removeTransaction(id: string) {
   const account = await findEntryAccount(id);
 

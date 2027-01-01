@@ -242,10 +242,7 @@ test("a consistent WAL backup restores credentials, manual corrections and bank 
   assert.ok(requests.includes("/accounts/synthetic-bank-account/balances"));
   // The sync anchors the restored account at the reported balance with an opening balance; the source database stays unchanged.
   assert.equal((await listAccounts()).find(account => account.id === "checking")?.balance_minor, 13000);
-  assert.deepEqual(await restored.select().from(schema.transactions).where(ne(schema.transactions.type, "opening_balance")), before.map(booking => ({
-    ...booking,
-    in_opening_balance: 1
-  })));
+  assert.deepEqual(await restored.select().from(schema.transactions).where(ne(schema.transactions.type, "opening_balance")), before);
   assert.deepEqual(await db.select().from(schema.transactions), before);
 });
 
