@@ -33,7 +33,7 @@ import { queryKeys } from "@/client/query-keys";
 import { activeAccounts } from "@/features/accounts/queries";
 import type { Account } from "@/features/accounts/types";
 import { TradeForm } from "@/features/securities/components/trade-dialog";
-import { BookingTradePanel } from "@/features/securities/components/booking-trade";
+import { BookingTradePanel, TradeDialogBody } from "@/features/securities/components/booking-trade";
 import { useLocale } from "@/client/locale-provider";
 import { useTranslations } from "next-intl";
 
@@ -154,13 +154,15 @@ export function TransactionEditDialog({
         })}
         onClose={close}
       >
-        <TransactionFacts transaction={transaction} />
-        <BookingTradePanel
-          transaction={transaction}
-          trade={transaction.trade}
-          depotId={depotId}
-          close={close}
-        />
+        <TradeDialogBody>
+          <TransactionFacts transaction={transaction} />
+          <BookingTradePanel
+            transaction={transaction}
+            trade={transaction.trade}
+            depotId={depotId}
+            close={close}
+          />
+        </TradeDialogBody>
       </Dialog>
     );
   }
