@@ -211,6 +211,7 @@ export function TransactionListSkeleton({ rows, showsAccount }: {
     payee: skeletonPayees[index % skeletonPayees.length],
     description: skeletonDescriptions[index % skeletonDescriptions.length]
   }));
+  const typeIcon = <span className={clsx(styles["transaction-icon"], ui["skeleton"])} />;
 
   return (
     <div className={styles["table-scroll"]}>
@@ -221,7 +222,7 @@ export function TransactionListSkeleton({ rows, showsAccount }: {
             <tr key={index} className={styles["row"]}>
               <th scope="row" className={styles["payee"]}>
                 <div className={styles["transaction-name"]}>
-                  <span className={clsx(styles["transaction-icon"], ui["skeleton"])} />
+                  {!showsAccount && typeIcon}
                   <strong className={styles["name"]}>
                     <span className={ui["skeleton"]}>{placeholder.payee}</span>
                   </strong>
@@ -235,7 +236,15 @@ export function TransactionListSkeleton({ rows, showsAccount }: {
               </td>
               {showsAccount && (
                 <td className={styles["account"]}>
-                  <span className={ui["skeleton"]}>Everyday account</span>
+                  <span className={styles["account-with-type"]}>
+                    {typeIcon}
+                    <span className={styles["account-lines"]}>
+                      <span className={ui["skeleton"]}>Everyday account</span>
+                    </span>
+                  </span>
+                  <span className={styles["account-date"]}>
+                    <span className={ui["skeleton"]}>16 Nov</span>
+                  </span>
                 </td>
               )}
               <td className={styles["date"]}>
