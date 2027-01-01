@@ -1018,3 +1018,26 @@ test("applying an edited rule keeps a transfer a person linked", async context =
 
   assert.deepEqual(await db.select().from(schema.transactions), before);
 });
+
+test("applying an edited rule keeps a linked transfer whose created counterpart is on an archived account", async context => {
+  const db = await isolatedDatabase(context);
+  const withdrawal = await rule({
+    pattern: "CASH WITHDRAWAL",
+    transaction_type: "transfer",
+    transfer_account_id: "cash"
+  });
+
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+  await db.update(schema.accounts).set({
+    archived_at: "2026-10-01T00:00:00.000Z"
+  }).where(eq(schema.accounts.id, "cash"));
+
+  const before = await db.select().from(schema.transactions);
+
+  await editRule(withdrawal, {
+    transaction_type: "expense"
+  });
+  await applyRulesToUncorrectedTransactions();
+
+  assert.deepEqual(await db.select().from(schema.transactions), before);
+});

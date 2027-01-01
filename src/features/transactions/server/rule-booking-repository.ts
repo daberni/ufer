@@ -228,7 +228,10 @@ export async function findRuleTypeableTransactions(tx: DatabaseTransaction, acti
   }).from(transactions).where(and(onActiveAccount(activeAccountIds), ruleTypeable));
 }
 
-/** Transfers a rule typed and pairing linked automatically, on active accounts; a person's type or link excludes them. */
+// Releasing a link may delete or retype its counterpart, so a link whose counterpart sits on an archived account stays frozen with it.
+const counterpartOnArchivedAccount = sql`EXISTS (SELECT 1 FROM transactions other JOIN accounts other_account ON other_account.id=other.account_id WHERE other.transfer_id=${transactions.transfer_id} AND other.id<>${transactions.id} AND other_account.archived_at IS NOT NULL)`;
+
+/** Transfers a rule typed and pairing linked automatically, on active accounts with active counterparts; a person's type or link excludes them. */
 export async function findRuleLinkedTransfers(tx: DatabaseTransaction, activeAccountIds: string[]) {
   const rows = await tx.select({
     ...ruleText,
@@ -237,7 +240,7 @@ export async function findRuleLinkedTransfers(tx: DatabaseTransaction, activeAcc
     type_rule_id: transactions.type_rule_id,
     type_transfer_account_id: transactions.type_transfer_account_id,
     transfer_detected: transactions.transfer_detected
-  }).from(transactions).where(and(onActiveAccount(activeAccountIds), eq(transactions.type_source, "auto"), eq(transactions.transfer_source, "auto"), isNotNull(transactions.transfer_id), isNotNull(transactions.type_rule_id), notSplit));
+  }).from(transactions).where(and(onActiveAccount(activeAccountIds), eq(transactions.type_source, "auto"), eq(transactions.transfer_source, "auto"), isNotNull(transactions.transfer_id), isNotNull(transactions.type_rule_id), notSplit, sql`NOT ${counterpartOnArchivedAccount}`));
 
   return rows.map(row => ({
     ...row,
