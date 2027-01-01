@@ -12,9 +12,11 @@
     "to": "to {account}",
     "from": "from {account}",
     "toUntracked": "to an untracked account",
+    "routeTo": "to",
     "fromUntracked": "from an untracked account"
   },
   "list": {
+    "arrivingAmount": "{amount} on arrival",
     "label": "Transactions",
     "columns": {
       "payee": "Payee / description",

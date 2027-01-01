@@ -8,7 +8,7 @@ import { useState } from "react";
 import { DateValue } from "@/components/ui/date-value";
 import { money, signedMoney } from "@/lib/money";
 import { TransactionCategory, TransactionCategorySkeleton } from "@/features/transactions/components/transaction-category";
-import { TransactionTypeIcon, TransferDirection } from "@/features/transactions/components/transaction-type";
+import { TransactionTypeIcon, TransferDirection, TransferRoute, transferPair } from "@/features/transactions/components/transaction-type";
 import { TransactionEditDialog } from "@/features/transactions/components/transaction-edit-dialog";
 import { SplitTag } from "@/features/transactions/components/transaction-split";
 import type { Category } from "@/features/categorization/types";
@@ -20,8 +20,8 @@ import { countedTransactionTypes } from "@/lib/transaction-types";
 
 type Props = {
   categories: Category[];
-  /** False on an account's own page, where every row belongs to that account; transfers then name their counter account below the category. */
-  showsAccount: boolean;
+  /** The account whose bookings the list shows, on its page or through the account filter; empty for a list spanning accounts. With one account every row belongs to it, so the account column is left out and transfers name their route below the category. */
+  viewedAccountId: string;
   transactions: Transaction[];
 };
 
@@ -67,17 +67,22 @@ function originalAmount(transaction: Transaction, locale: string) {
 
 function TransactionRow({
   categories,
-  showsAccount,
+  viewedAccountId,
   transaction
 }: {
   categories: Category[];
-  showsAccount: boolean;
+  viewedAccountId: string;
   transaction: Transaction;
 }) {
   const locale = useLocale();
   const t = useTranslations("transactions");
   const [editing, setEditing] = useState(false);
-  const incoming = transaction.amount_minor > 0;
+  const pair = transferPair(transaction);
+  // Across accounts a linked pair is one row moving money between the user's own accounts, so its amount carries no sign or colour; a list of one account shows its leg with that account's sign and currency.
+  const neutral = pair !== null && viewedAccountId === "";
+  const incoming = !neutral && transaction.amount_minor > 0;
+  const arriving = neutral && pair.to.currency !== pair.from.currency ? money(Math.abs(pair.to.amount_minor), pair.to.currency, locale) : null;
+  const route = pair && <TransferRoute from={pair.from.account_name} to={pair.to.account_name} />;
   const original = originalAmount(transaction, locale);
   const subject = transaction.counterparty || transaction.description || t(`types.${transaction.type}`);
   // Without a payee the description is already the title, so it is not repeated below.
@@ -121,12 +126,13 @@ function TransactionRow({
       <td role="cell" className={styles["category"]}>
         {showsType && <span className={styles["type-label"]}>{t(`types.${transaction.type}`)}</span>}
         {!showsType && (transaction.split ? <SplitTag transaction={transaction} split={transaction.split} /> : <TransactionCategory categories={categories} transaction={transaction} />)}
-        {!showsAccount && transfer && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
+        {/* Without the account column, a transfer names its route below the category. */}
+        {viewedAccountId !== "" && transfer && <span className={styles["counterpart"]}>{route ?? <TransferDirection transaction={transaction} />}</span>}
       </td>
-      {showsAccount && (
+      {viewedAccountId === "" && (
         <td role="cell" className={styles["account"]}>
-          {transaction.account_name}
-          {transfer && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
+          {route ? <span className={styles["route"]}>{route}</span> : transaction.account_name}
+          {transfer && !route && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
           <span className={styles["account-date"]}><DateValue value={transaction.date} /></span>
         </td>
       )}
@@ -134,8 +140,13 @@ function TransactionRow({
         <DateValue value={transaction.date} />
       </td>
       <td role="cell" className={clsx(styles["amount"], incoming && ui["positive"])}>
-        {signedMoney(transaction.amount_minor, transaction.currency, locale)}
-        {original && (
+        {neutral ? money(Math.abs(pair.from.amount_minor), pair.from.currency, locale) : signedMoney(transaction.amount_minor, transaction.currency, locale)}
+        {arriving && (
+          <span className={styles["original-amount"]}>{t("list.arrivingAmount", {
+            amount: arriving
+          })}</span>
+        )}
+        {!neutral && original && (
           <span className={styles["original-amount"]}>{t("list.originalAmount", {
             amount: original
           })}</span>
@@ -148,21 +159,21 @@ function TransactionRow({
 
 export function TransactionList({
   categories,
-  showsAccount,
+  viewedAccountId,
   transactions
 }: Props) {
   const t = useTranslations("transactions.list");
 
   return (
     <div className={styles["table-scroll"]}>
-      <table role="table" className={clsx(styles["table"], showsAccount && styles["with-account"])} aria-label={t("label")}>
-        <TableHeader showsAccount={showsAccount} />
+      <table role="table" className={clsx(styles["table"], viewedAccountId === "" && styles["with-account"])} aria-label={t("label")}>
+        <TableHeader showsAccount={viewedAccountId === ""} />
         <tbody role="rowgroup">
           {transactions.map(transaction => (
             <TransactionRow
               key={transaction.id}
               categories={categories}
-              showsAccount={showsAccount}
+              viewedAccountId={viewedAccountId}
               transaction={transaction}
             />
           ))}

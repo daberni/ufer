@@ -12,9 +12,11 @@
     "to": "an {account}",
     "from": "von {account}",
     "toUntracked": "an ein nicht erfasstes Konto",
+    "routeTo": "nach",
     "fromUntracked": "von einem nicht erfassten Konto"
   },
   "list": {
+    "arrivingAmount": "{amount} bei Eingang",
     "label": "Buchungen",
     "columns": {
       "payee": "Empfänger / Verwendungszweck",

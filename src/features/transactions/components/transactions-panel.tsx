@@ -97,6 +97,7 @@ export function TransactionsPanel(props: Props) {
   const manualAccounts = bookableManualAccounts(activeAccounts(useAccounts().data ?? []));
   // An account that accepts no import (brokerage, archived) offers no drop target on its transaction table.
   const drop = useFileDropTarget(props.view === "account" ? props.importAccountId : null, props.view === "account" && props.importAccountId === null);
+  const viewedAccountId = useAccountFilter();
 
   return (
     <>
@@ -155,7 +156,7 @@ export function TransactionsPanel(props: Props) {
         <TransactionRuleProvider fallbackFocus={headingRef}>
           {list.status === "pending" || categories.status === "pending" ? (
             <AreaPlaceholder area={pendingTogether(list, categories)} failureTitle={t("loadFailed")}>
-              {view === "overview" ? <TransactionListSkeleton rows={recentTransactions} showsAccount /> : <TransactionPageSkeleton showsAccount={view !== "account"} />}
+              {view === "overview" ? <TransactionListSkeleton rows={recentTransactions} showsAccount /> : <TransactionPageSkeleton showsAccount={viewedAccountId === ""} />}
             </AreaPlaceholder>
           ) : (
             <TransactionPages
@@ -188,6 +189,8 @@ function TransactionPages({
   list: AreaResult<TransactionPage>;
 }) {
   const t = useTranslations("transactions.panel");
+  // The same account selection the server lists by: an account's page or the account filter.
+  const viewedAccountId = useAccountFilter();
   const {
     hasTransactions,
     transactionCount,
@@ -213,7 +216,13 @@ function TransactionPages({
   return (
     <>
       <div {...areaProps(list.status)}>
-        {visibleTransactions.length ? <TransactionList categories={categories} showsAccount={view !== "account"} transactions={visibleTransactions} /> : noMatches && (emptyState ?? (hasTransactions ? <NoMatchingTransactions headingRef={headingRef} view={view} /> : firstUse))}
+        {visibleTransactions.length ? (
+          <TransactionList
+            categories={categories}
+            viewedAccountId={viewedAccountId}
+            transactions={visibleTransactions}
+          />
+        ) : noMatches && (emptyState ?? (hasTransactions ? <NoMatchingTransactions headingRef={headingRef} view={view} /> : firstUse))}
       </div>
       {view !== "overview" && <TransactionPagination list={list} page={page} onPage={showPage} />}
     </>

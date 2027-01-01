@@ -51,7 +51,10 @@ const transfer: Transaction = {
   created_counterpart: false,
   counterpart: {
     id: "other",
+    account_id: "savings",
     account_name: "Synthetic savings",
+    amount_minor: 35000,
+    currency: "EUR",
     date: "2026-09-02",
     entered: false
   }
@@ -75,7 +78,7 @@ test("editing a row opens its dialog and restores focus without turning category
       current: null
     }
   }, createElement(TransactionList, {
-    showsAccount: true,
+    viewedAccountId: "",
     transactions: [transfer],
     categories: [savings]
   }))));
@@ -103,7 +106,65 @@ test("editing a row opens its dialog and restores focus without turning category
   assert.ok(within(row).getByRole("img", {
     name: "Transfer"
   }));
-  assert.ok(within(row).getByText("to Synthetic savings"));
+  // Listed once across accounts: both accounts as "from → to" and the moved amount without sign.
+  assert.match(within(row).getAllByRole("cell")[1].textContent ?? "", /^Synthetic checking to→\sSynthetic savings/);
+  assert.match(within(row).getAllByRole("cell").at(-1)?.textContent ?? "", /^€350\.00/);
+});
+
+test("a linked transfer keeps its leg's sign on an account page and shows the arriving amount across currencies", async context => {
+  const environment = browser(context);
+  const { TransactionList } = await import("../src/features/transactions/components/transaction-list");
+  const { TransactionRuleProvider } = await import("../src/features/transactions/components/transaction-rule-provider");
+  const incoming: Transaction = {
+    ...transfer,
+    id: "incoming-leg",
+    amount_minor: 35000,
+    account_id: "savings",
+    account_name: "Synthetic savings",
+    counterpart: {
+      ...transfer.counterpart!,
+      id: "transfer-row",
+      account_id: "checking",
+      account_name: "Synthetic checking",
+      amount_minor: -35000
+    }
+  };
+  const foreign: Transaction = {
+    ...transfer,
+    id: "foreign-leg",
+    counterpart: {
+      ...transfer.counterpart!,
+      amount_minor: 40000,
+      currency: "USD"
+    }
+  };
+  const accountPage = render(withQueryClient(environment.queryClient, createElement(TransactionRuleProvider, {
+    fallbackFocus: {
+      current: null
+    }
+  }, createElement(TransactionList, {
+    viewedAccountId: "savings",
+    transactions: [incoming],
+    categories: [savings]
+  }))));
+  const accountRow = accountPage.getAllByRole("row")[1];
+
+  assert.match(within(accountRow).getAllByRole("cell").at(-1)?.textContent ?? "", /^\+€350\.00/);
+  assert.match(within(accountRow).getAllByRole("cell")[0].textContent ?? "", /Synthetic checking to→\sSynthetic savings$/);
+  accountPage.unmount();
+
+  const crossAccount = render(withQueryClient(environment.queryClient, createElement(TransactionRuleProvider, {
+    fallbackFocus: {
+      current: null
+    }
+  }, createElement(TransactionList, {
+    viewedAccountId: "",
+    transactions: [foreign],
+    categories: [savings]
+  }))));
+  const amount = within(crossAccount.getAllByRole("row")[1]).getAllByRole("cell").at(-1)?.textContent ?? "";
+
+  assert.match(amount, /^€350\.00\$400\.00 on arrival/);
 });
 
 for (const archived of [{
@@ -120,7 +181,7 @@ for (const archived of [{
         current: null
       }
     }, createElement(TransactionList, {
-      showsAccount: true,
+      viewedAccountId: "",
       transactions: [{
         ...transfer,
         ...archived
@@ -145,7 +206,7 @@ test("an uncategorized transfer shows its type instead of a category picker, sin
       current: null
     }
   }, createElement(TransactionList, {
-    showsAccount: true,
+    viewedAccountId: "",
     transactions: [{
       ...transfer,
       category_id: null
@@ -158,4 +219,43 @@ test("an uncategorized transfer shows its type instead of a category picker, sin
   assert.ok(within(row).getByRole("cell", {
     name: "Transfer"
   }));
+});
+
+test("a transactions list filtered to one account keeps that account's signed leg and currency of a cross-currency transfer", async context => {
+  const environment = browser(context);
+  const { TransactionList } = await import("../src/features/transactions/components/transaction-list");
+  const { TransactionRuleProvider } = await import("../src/features/transactions/components/transaction-rule-provider");
+  const incoming: Transaction = {
+    ...transfer,
+    id: "incoming-leg",
+    amount_minor: 40000,
+    currency: "USD",
+    account_id: "savings",
+    account_name: "Synthetic savings",
+    counterpart: {
+      ...transfer.counterpart!,
+      id: "transfer-row",
+      account_id: "checking",
+      account_name: "Synthetic checking",
+      amount_minor: -35000,
+      currency: "EUR"
+    }
+  };
+  const screen = render(withQueryClient(environment.queryClient, createElement(TransactionRuleProvider, {
+    fallbackFocus: {
+      current: null
+    }
+  }, createElement(TransactionList, {
+    viewedAccountId: "savings",
+    transactions: [incoming],
+    categories: [savings]
+  }))));
+  const row = screen.getAllByRole("row")[1];
+
+  assert.match(within(row).getAllByRole("cell").at(-1)?.textContent ?? "", /^\+\$400\.00$/);
+  // All rows belong to the filtered account, so the account column is left out and the route sits below the category.
+  assert.equal(screen.queryByRole("columnheader", {
+    name: "Account"
+  }), null);
+  assert.match(within(row).getAllByRole("cell")[0].textContent ?? "", /Synthetic checking to→\sSynthetic savings$/);
 });

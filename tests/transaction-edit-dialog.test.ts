@@ -102,7 +102,10 @@ test("a linked transfer cannot be saved before its target is known, and saving u
     type: "transfer" as const,
     counterpart: {
       id: "in",
+      account_id: "synthetic-other",
       account_name: "Synthetic savings",
+      amount_minor: 0,
+      currency: "EUR",
       date: "2026-09-02",
       entered: false
     }
@@ -424,7 +427,10 @@ test("a booking Ufer created on a manual account offers only removing it, withou
     created_counterpart: true,
     counterpart: {
       id: "source",
+      account_id: "synthetic-other",
       account_name: "Synthetic checking",
+      amount_minor: 0,
+      currency: "EUR",
       date: "2026-09-02",
       entered: false
     }
@@ -484,7 +490,10 @@ test("one side of a transfer entered between manual accounts edits the pair: the
     entered: true,
     counterpart: {
       id: "source",
+      account_id: "synthetic-other",
       account_name: "Synthetic cash",
+      amount_minor: 0,
+      currency: "EUR",
       date: "2026-09-02",
       entered: true
     }
@@ -569,7 +578,10 @@ test("an entered booking linked with an imported booking keeps that booking's da
     follows_import: true,
     counterpart: {
       id: "bank",
+      account_id: "synthetic-other",
       account_name: "Synthetic checking",
+      amount_minor: 0,
+      currency: "EUR",
       date: "2026-09-02",
       entered: false
     }
