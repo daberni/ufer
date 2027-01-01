@@ -290,8 +290,14 @@
     overflow: visible;
   }
   /* A linked pair's route bracket already says "transfer", so its card header leaves out the type icon. */
+  /* Hidden visually only, so the icon still names the type for screen readers. */
   .routed .transaction-icon {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
   }
   .routed .account {
     padding-left: 0;

@@ -2,7 +2,8 @@
 
 import styles from "./entry-type-choice.module.css";
 
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Flag, Scale } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Flag, Scale } from "lucide-react";
+import { TransferIcon } from "./transfer-icon";
 import { useTranslations } from "next-intl";
 
 /** The everyday types; their amount is entered without a sign and takes its direction from the type. */
@@ -20,7 +21,7 @@ export function isBalanceEntryType(type: NewEntryType) {
 const icons = {
   expense: ArrowUpRight,
   income: ArrowDownLeft,
-  transfer: ArrowLeftRight,
+  transfer: TransferIcon,
   opening_balance: Flag,
   adjustment: Scale
 };

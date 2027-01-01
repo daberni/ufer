@@ -1,6 +1,7 @@
 import styles from "./transfer-route.module.css";
 
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CircleEqual, Flag, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CircleEqual, Flag, TrendingDown, TrendingUp } from "lucide-react";
+import { TransferIcon } from "./transfer-icon";
 import { clsx } from "clsx";
 import { useTranslations } from "next-intl";
 import ui from "../../../components/ui/primitives.module.css";
@@ -87,7 +88,7 @@ export function AccountName({ name, className }: {
 const typeIcons: Record<TransactionType, typeof Flag> = {
   income: ArrowDownLeft,
   expense: ArrowUpRight,
-  transfer: ArrowLeftRight,
+  transfer: TransferIcon,
   opening_balance: Flag,
   adjustment: CircleEqual,
   buy: TrendingUp,
