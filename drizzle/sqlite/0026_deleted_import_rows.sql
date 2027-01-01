@@ -10,6 +10,7 @@ CREATE TABLE `deleted_import_rows` (
 ALTER TABLE `transactions` ADD COLUMN `in_opening_balance` INTEGER NOT NULL DEFAULT 0 CONSTRAINT transactions_in_opening_balance CHECK (in_opening_balance IN (0,1));
 --> statement-breakpoint
 -- Existing file bookings are inferred from the order bookings arrived in; only they can be deleted, so only they need it. Amounts and dates stay as they are.
+-- An import saves up to 2000 rows in several statements before it moves the opening balance, so file bookings stored within ten seconds count as one arrival.
 -- One counted into the opening balance when it was older than every booking stored before it, or when it was there before the opening balance was booked. It must not be newer than the first balance the bank reported, and one the import itself excluded never counted.
 UPDATE `transactions` SET `in_opening_balance`=1
 WHERE provider_reference LIKE 'csv:%'
@@ -22,5 +23,6 @@ WHERE provider_reference LIKE 'csv:%'
       AND (transactions.created_at<o.created_at OR NOT EXISTS (
         SELECT 1 FROM transactions b
         WHERE b.account_id=transactions.account_id AND b.type<>'opening_balance' AND b.date<=transactions.date AND b.created_at<transactions.created_at
+          AND NOT (b.provider_reference LIKE 'csv:%' AND (julianday(transactions.created_at)-julianday(b.created_at))*86400<10)
       ))
   );

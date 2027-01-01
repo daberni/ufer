@@ -31,6 +31,8 @@ test("changeset 0026 marks the file bookings a bank-linked opening balance was r
       type: "opening_balance"
     }),
     booking("absorbed", "bank", "csv:m:1", "2026-08-15", "2026-09-11T08:00:00.000Z"),
+    // One import saves its rows in several statements and moves the opening balance once, after the last.
+    booking("absorbed-next-statement", "bank", "csv:m:6", "2026-08-16", "2026-09-11T08:00:00.400Z"),
     booking("excluded-by-import", "bank", "csv:m:2", "2026-08-15", "2026-09-11T08:00:00.000Z", {
       suppressed: "2026-09-11T08:00:00.000Z"
     }),
@@ -51,5 +53,5 @@ test("changeset 0026 marks the file bookings a bank-linked opening balance was r
   assert.deepEqual((await client.execute(query)).rows, before);
   const marked = await client.execute("SELECT id FROM transactions WHERE in_opening_balance=1 ORDER BY id");
 
-  assert.deepEqual(marked.rows.map(row => row.id), ["absorbed", "before-connection"]);
+  assert.deepEqual(marked.rows.map(row => row.id), ["absorbed", "absorbed-next-statement", "before-connection"]);
 });
