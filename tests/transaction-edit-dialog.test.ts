@@ -914,11 +914,39 @@ test("a linked transfer opens its other booking for editing in the same dialog",
     requests,
     screen
   } = await renderDialog(context, linked);
+  const openCounterpart = () => screen.getByRole("button", {
+    name: "Open the booking on Synthetic savings"
+  });
+  const payee = screen.getByRole("combobox", {
+    name: "Payee"
+  }) as HTMLInputElement;
+  const questions: string[] = [];
+  let discard = false;
 
+  window.confirm = question => {
+    questions.push(question ?? "");
+
+    return discard;
+  };
+
+  // A changed draft is kept unless the person discards it, as when closing.
+  fireEvent.pointerDown(payee);
+  fireEvent.change(payee, {
+    target: {
+      value: "Changed payee"
+    }
+  });
   act(() => {
-    fireEvent.click(screen.getByRole("button", {
-      name: "Open the booking on Synthetic savings"
-    }));
+    fireEvent.click(openCounterpart());
+  });
+  await wait(0);
+  assert.equal(questions.length, 1);
+  assert.equal(requests("transactions/in").length, 0);
+  assert.equal(payee.value, "Changed payee");
+
+  discard = true;
+  act(() => {
+    fireEvent.click(openCounterpart());
   });
   await wait(0);
   await respond(requests("transactions/in")[0], Response.json(incoming));

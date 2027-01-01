@@ -10,7 +10,7 @@ import { ChartNoAxesCombined, Check, Sigma, Split, Trash2 } from "lucide-react";
 import { SigmaOff } from "./sigma-off-icon";
 import styles from "./transaction-type.module.css";
 import { apiGet, toFailure, type Failure } from "@/client/api";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, useLeaveDialog } from "@/components/ui/dialog";
 import { FormError } from "@/components/ui/form-error";
 import { Select } from "@/components/ui/select";
 import { CategoryPicker } from "@/features/categorization/components/category-picker";
@@ -296,6 +296,7 @@ function TransactionFacts({
   const multiline = transaction.description.includes("\n");
   const bookedLater = transaction.booking_date !== null && transaction.booking_date !== transaction.date;
   const openCounterpart = useContext(OpenCounterpart);
+  const leaveDialog = useLeaveDialog();
 
   return (
     <div className={styles["facts"]}>
@@ -340,7 +341,7 @@ function TransactionFacts({
               <TransferDirection transaction={transaction} />
               {transaction.counterpart && ` · ${dateLabel(transaction.counterpart.date)}`}
               {openCounterpart && transaction.counterpart && (
-                <button type="button" className={clsx(ui["text-button"], styles["open-counterpart"])} onClick={openCounterpart}>
+                <button type="button" className={clsx(ui["text-button"], styles["open-counterpart"])} onClick={() => leaveDialog(openCounterpart)}>
                   {t("facts.openCounterpart", {
                     account: transaction.counterpart.account_name
                   })}

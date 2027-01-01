@@ -6,7 +6,7 @@ import styles from "./dialog.module.css";
 import { clsx } from "clsx";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { pushDialogEntry } from "@/client/dialog-history";
 
@@ -21,6 +21,17 @@ type Props = {
   onClose: () => void;
   children: ReactNode;
 };
+
+/** Leaves the surrounding dialog for another view, such as a related record, after the same discard question as closing; returns whether it left. */
+const LeaveDialog = createContext<(leave: () => void) => boolean>(leave => {
+  leave();
+
+  return true;
+});
+
+export function useLeaveDialog() {
+  return useContext(LeaveDialog);
+}
 
 /** The named field values of every form inside the dialog; nested dialogs render into the body and are not included. */
 function formValues(dialog: HTMLDialogElement) {
@@ -105,8 +116,8 @@ export function Dialog({
     };
   }, [titleId]);
 
-  /** Closes the dialog unless it holds changed input the person wants to keep; returns whether it closed. */
-  function dismissed() {
+  /** Closes the dialog, or runs `leave` instead, unless it holds changed input the person wants to keep; returns whether it left. */
+  function dismissed(leave?: () => void) {
     const dialog = dialogRef.current;
     const changed = dialog !== null && initialValues.current !== null && formValues(dialog) !== initialValues.current;
 
@@ -114,7 +125,7 @@ export function Dialog({
       return false;
     }
 
-    onCloseRef.current();
+    (leave ?? onCloseRef.current)();
 
     return true;
   }
@@ -157,12 +168,12 @@ export function Dialog({
             type="button"
             className={ui["icon-button"]}
             aria-label={closeLabel ?? t("closeDialog")}
-            onClick={dismissed}
+            onClick={() => dismissed()}
           >
             <X size={20} />
           </button>
         </div>
-        {children}
+        <LeaveDialog.Provider value={dismissed}>{children}</LeaveDialog.Provider>
       </div>
     </dialog>
   ), document.body);
