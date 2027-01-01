@@ -67,12 +67,10 @@ function originalAmount(transaction: Transaction, locale: string) {
 
 function TransactionRow({
   categories,
-  showsAccount,
   viewedAccountId,
   transaction
 }: {
   categories: Category[];
-  showsAccount: boolean;
   viewedAccountId: string;
   transaction: Transaction;
 }) {
@@ -81,7 +79,8 @@ function TransactionRow({
   const [editing, setEditing] = useState(false);
   const pair = transferPair(transaction);
   // Across accounts a linked pair is one row moving money between the user's own accounts, so its amount carries no sign or colour; a list of one account shows its leg with that account's sign and currency.
-  const neutral = pair !== null && viewedAccountId === "";
+  const showsAccount = viewedAccountId === "";
+  const neutral = pair !== null && showsAccount;
   const incoming = !neutral && transaction.amount_minor > 0;
   const arriving = neutral && pair.to.currency !== pair.from.currency ? money(Math.abs(pair.to.amount_minor), pair.to.currency, locale) : null;
   const route = pair && <TransferRoute from={pair.from.account_name} to={pair.to.account_name} />;
@@ -175,7 +174,6 @@ export function TransactionList({
             <TransactionRow
               key={transaction.id}
               categories={categories}
-              showsAccount={showsAccount}
               viewedAccountId={viewedAccountId}
               transaction={transaction}
             />
