@@ -202,6 +202,7 @@
     "type": "Art",
     "more": "{shown, number} weitere von {remaining, number} anzeigen",
     "editStays": " (deine Änderung bleibt sichtbar)",
+    "replacesCreated": " (ersetzt die von Ufer angelegte Gegenbuchung)",
     "decisionFor": "Entscheidung für Zeile {line, number}",
     "conflictTitle": "Eine andere Zeile aktualisiert diese Buchung bereits. Wähle eine andere Buchung oder Entscheidung.",
     "choose": "Wählen …",

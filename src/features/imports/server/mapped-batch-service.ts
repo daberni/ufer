@@ -1,6 +1,9 @@
 import { assertWritableAccount } from "@/features/transactions/server/booking-accounts";
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { withTransaction } from "@/server/database/transaction";
+import { alignEnteredLeg } from "@/features/transactions/server/transfer-link-repository";
+import { followsImportedDate } from "@/features/transactions/server/transfer-rules";
+import { findCounterpart, findSubject } from "@/features/transactions/server/transfer-subjects";
 import { findDuplicates } from "./duplicate-matching";
 import { createImportCategory, findCandidateBookings, insertEntries, insertImportAccount, keepOpeningBeforeImported, readOpeningOthers, replaceCreatedCounterpart, saveOpeningBalance, updateSourceFields, type MappedEntry, type NewImportAccount, type NewImportCategory, type OpeningBalance } from "./mapped-import-repository";
 import { openingBookingAmount } from "./opening-balance-decisions";
@@ -124,8 +127,8 @@ async function saveAccountRows(tx: DatabaseTransaction, {
   }>();
 
   for (const update of plan.updates) {
-    if (update.replaces) {
-      await replaceCreatedCounterpart(tx, accountId, update.reference, entries[update.index]);
+    if (update.changes.includes("replaces")) {
+      await replaceCounterpart(tx, accountId, update.reference, entries[update.index]);
       replaced.set(update.reference, {
         reference: entries[update.index].reference,
         date: entries[update.index].date
@@ -162,6 +165,17 @@ async function saveAccountRows(tx: DatabaseTransaction, {
     updated: plan.updates.map(update => update.index),
     inserted: saved.length
   };
+}
+
+/** Replaces a created counterpart with the row's booking; the other leg follows the imported date where `followsImportedDate` says so. */
+async function replaceCounterpart(tx: DatabaseTransaction, accountId: string, reference: string, entry: MappedEntry) {
+  const id = await replaceCreatedCounterpart(tx, accountId, reference, entry);
+  const imported = id ? await findSubject(tx, id) : undefined;
+  const leg = imported ? await findCounterpart(tx, imported) : undefined;
+
+  if (imported && leg && followsImportedDate(leg)) {
+    await alignEnteredLeg(tx, leg, imported);
+  }
 }
 
 function matchesOf(entries: MappedEntry[], found: Parameters<typeof describeMatches>[1]) {

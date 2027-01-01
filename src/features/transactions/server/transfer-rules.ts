@@ -54,6 +54,11 @@ export function enteredInUfer(booking: Pick<Subject, "account_provider" | "provi
   return reference.startsWith(manualEntryPrefix) || reference.startsWith(createdCounterpartPrefix);
 }
 
+/** Whether the other leg of an imported booking follows its date: a leg entered in Ufer does, unless its account is archived, whose bookings stay frozen. */
+export function followsImportedDate(leg: Pick<Subject, "account_provider" | "provider_reference" | "type" | "account_archived_at">) {
+  return enteredInUfer(leg) && leg.account_archived_at === null;
+}
+
 /**
  * Whether two linked bookings form one movement between manual accounts entered in Ufer. Neither side is the source of truth: either side edits, moves or removes the pair.
  * When one side was imported, the imported booking is the source of truth and the entered side follows it.

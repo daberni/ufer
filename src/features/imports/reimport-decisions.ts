@@ -6,8 +6,11 @@ export const rowDecisions = ["update", "skip", "create"] as const;
 
 export type RowDecision = typeof rowDecisions[number];
 
-/** The source fields a matched row can update; a person's overrides, manual corrections, category, splits and links are stored separately and stay. */
-export type SourceField = "payee" | "description" | "type";
+/**
+ * What updating a matched booking from a row changes: its source fields, and for a counterpart Ufer created for a transfer, its date and its replacement by the imported booking (`replaces`).
+ * A person's overrides, manual corrections, category, splits and links are stored separately and stay.
+ */
+export type SourceField = "payee" | "description" | "type" | "date" | "replaces";
 
 /** An existing booking a row matches, as the review compares it. */
 export type ExistingMatch = {

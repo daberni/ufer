@@ -229,3 +229,22 @@ test("replacing a counterpart never changes the entered leg on an archived accou
   assert.equal(replaced.transfer_id, source.transfer_id);
   assert.equal(source.date, "2024-03-01");
 });
+
+test("the review shows a replacement even when the row repeats the created counterpart's text and date", async context => {
+  const db = await isolatedDatabase(context);
+
+  await enteredTransfer(db, "saving-march", "2024-03-01", 10_000);
+  const [created] = await savingsBookings(db);
+  const rows = [{
+    ...row(2, created.date, "100.00", created.counterparty),
+    description: created.description
+  }];
+  const checked = await importSavings(rows, false);
+
+  assert.deepEqual(checked.matches.map(match => [match.line, match.candidates[0]?.changes]), [[2, ["replaces"]]]);
+
+  const moved = await importSavings([row(2, "2024-03-04", "100.00", created.counterparty)], false);
+
+  assert.deepEqual(moved.matches.map(match => match.candidates[0]?.changes), [["description", "date", "replaces"]]);
+});
+

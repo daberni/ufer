@@ -24,13 +24,11 @@ export type RowUpdate = {
   index: number;
   reference: string;
   changes: SourceField[];
-  /** The booking is a counterpart Ufer created for a transfer, which the row replaces as the real booking. */
-  replaces: boolean;
 };
 
 /**
  * What each classified row does: new rows are inserted; a confident match updates its booking's source fields unless the person skips it or, for a content match, creates it anyway; a possible duplicate does only what the person decided and is otherwise left out as `undecided`.
- * One booking takes the update of at most one row; an update without changes writes nothing, except that a row matched with a created counterpart always replaces it.
+ * One booking takes the update of at most one row; an update without changes writes nothing. A created counterpart always changes, since the row replaces it.
  */
 export function planRows(entries: MappedEntry[], found: Found, decisions: ReadonlyMap<number, Decision>) {
   const inserts: number[] = [];
@@ -48,14 +46,12 @@ export function planRows(entries: MappedEntry[], found: Found, decisions: Readon
 
     claimed.add(booking.reference);
     const changes = updatableChanges(booking, entries[index]);
-    const replaces = booking.reference.startsWith(createdCounterpartPrefix);
 
-    if (changes.length > 0 || replaces) {
+    if (changes.length > 0) {
       updates.push({
         index,
         reference: booking.reference,
-        changes,
-        replaces
+        changes
       });
     }
 
@@ -188,7 +184,15 @@ export function describeMatches(entries: MappedEntry[], found: Found) {
   };
 }
 
-/** A booking a person entered by hand holds their own text in its source fields, so an import never rewrites it. */
-function updatableChanges(booking: StoredBooking, entry: MappedEntry) {
-  return booking.reference.startsWith(manualEntryPrefix) ? [] : sourceChanges(booking, entry);
+/** A booking a person entered by hand holds their own text in its source fields, so an import never rewrites it; a created counterpart is replaced by the row, date included. */
+function updatableChanges(booking: StoredBooking, entry: MappedEntry): SourceField[] {
+  if (booking.reference.startsWith(manualEntryPrefix)) {
+    return [];
+  }
+
+  if (!booking.reference.startsWith(createdCounterpartPrefix)) {
+    return sourceChanges(booking, entry);
+  }
+
+  return [...sourceChanges(booking, entry), ...(booking.date === entry.date ? [] : ["date" as const]), "replaces"];
 }
