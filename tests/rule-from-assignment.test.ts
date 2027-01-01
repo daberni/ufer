@@ -217,6 +217,7 @@ test("a rule preview counts the transactions the new rule would decide, without 
     manual: 2,
     manual_same_category: 0,
     released: 0,
+    manual_retyped_differing: 0,
     changing: 5
   });
   assert.deepEqual(await previewCounts({
@@ -230,6 +231,7 @@ test("a rule preview counts the transactions the new rule would decide, without 
     manual: 2,
     manual_same_category: 0,
     released: 0,
+    manual_retyped_differing: 0,
     changing: 6
   });
   assert.deepEqual(await previewCounts({
@@ -243,6 +245,7 @@ test("a rule preview counts the transactions the new rule would decide, without 
     manual: 0,
     manual_same_category: 0,
     released: 0,
+    manual_retyped_differing: 0,
     changing: 0
   });
   await assert.rejects(previewRule({

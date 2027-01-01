@@ -119,7 +119,8 @@ function useRuleImpact(fields: RulePreviewDraft) {
   const matches: RuleMatchList = {
     total,
     changing: preview.data.changing,
-    manualDiffering: preview.data.manual - preview.data.manual_same_category,
+    // Adopting changes these categories; those whose type changes anyway are already counted.
+    manualDiffering: preview.data.manual - preview.data.manual_same_category - preview.data.manual_retyped_differing,
     transactions: preview.data.transactions
   };
 

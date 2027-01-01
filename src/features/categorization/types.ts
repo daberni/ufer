@@ -44,6 +44,8 @@ export type RulePreview = {
   manual_same_category: number;
   /** Transactions an edited rule decided before and no longer matches; saving returns them to the other rules or to no category. */
   released: number;
+  /** Manual assignments with a different category whose type saving changes anyway; already counted in changing. */
+  manual_retyped_differing: number;
   /** Matched and released transactions whose category, type or counter account would change. */
   changing: number;
   /** The newest of the matched and manual transactions, at most 50; the counts cover all of them. */

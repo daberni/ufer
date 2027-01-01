@@ -1,4 +1,5 @@
 import { HttpError } from "@/lib/errors";
+import { syncLease, withLease } from "@/server/jobs/lease";
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { prepareRules, type Rule } from "@/features/categorization/server/rule-assignment";
 import { concerningRule, decideAdoptedTypes, decideRuleCategoryChanges, decideRuleTypeChanges, decidedBy, decidedByStoredRule, type SelectRuleAssignments } from "@/features/categorization/server/rule-decisions";
@@ -199,9 +200,10 @@ export async function updateRuleDetails(id: string, payload: unknown) {
     details,
     adoptManual: adopt
   } = await parseRuleUpdate(payload);
-  const result = await updateRule(id, details, adopt ? {
+  // Saving applies the rule to bookings, which a running sync would overwrite with the rules it read before.
+  const result = await withLease(syncLease, "A sync is running. Save the rule after it has finished.", () => updateRule(id, details, adopt ? {
     select: decidedByStoredRule(id)
-  } : undefined);
+  } : undefined));
 
   if (result === "not_found") {
     throw new HttpError(404, "Rule not found.");
@@ -336,9 +338,9 @@ export async function previewRule(payload: unknown) {
   const retyped = enabled && editing ? await withRuleReader(reader => findEditTypeChanges(reader, draft, storedRules)) : new Set<string>();
   // A manually categorized booking the draft still matches is not released, though saving may set its automatic type.
   const released = editing ? releasedByEdit(draft, storedRules, uncorrected, [...decided, ...decidedManual], retyped) : new Set<string>();
-  const releasedEntries = uncorrected.filter(entry => released.has(entry.id));
-  const manualRetyped = decidedManual.filter(entry => retyped.has(entry.id)).length;
-  const changing = decided.filter(entry => entry.category_id !== categoryId || retyped.has(entry.id)).length + manualRetyped + released.size;
+  const releasedEntries = [...uncorrected, ...manualAssignments].filter(entry => released.has(entry.id));
+  const manualRetyped = decidedManual.filter(entry => retyped.has(entry.id));
+  const changing = decided.filter(entry => entry.category_id !== categoryId || retyped.has(entry.id)).length + manualRetyped.length + released.size;
   const listed = [...decided, ...decidedManual, ...releasedEntries].sort(byNewest).slice(0, previewListLimit);
   const transactions = await findPreviewedTransactions(listed.map(entry => entry.id));
 
@@ -351,6 +353,7 @@ export async function previewRule(payload: unknown) {
     manual: decidedManual.length,
     manual_same_category: decidedManual.filter(entry => categoryId !== undefined && entry.category_id === categoryId).length,
     released: released.size,
+    manual_retyped_differing: manualRetyped.filter(entry => entry.category_id !== categoryId).length,
     changing,
     transactions: transactions.map(transaction => previewedTransaction(transaction, retyped, released))
   };

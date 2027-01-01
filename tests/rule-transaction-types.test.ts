@@ -16,7 +16,9 @@ import { importMappedRows } from "../src/features/imports/server/mapped-import-s
 import { pairAllTransfers } from "../src/features/transactions/server/transfer-pairing-repository";
 import { updateTransactionCategory, updateTransactionDetails } from "../src/features/transactions/server/transaction-service";
 import { unsplitTransaction } from "../src/features/transactions/server/split-service";
-import { ValidationError } from "../src/lib/errors";
+import { HttpError, ValidationError } from "../src/lib/errors";
+import { syncLease } from "../src/server/jobs/lease";
+import { acquireLease, releaseLease } from "../src/server/jobs/lease-repository";
 import type { Entry } from "../src/features/transactions/server/transaction-entry";
 
 async function isolatedDatabase(context: TestContext) {
@@ -1048,6 +1050,52 @@ test("an edit preview counts a manually categorized booking whose type the rule 
     transaction_type: "income"
   });
 
-  assert.deepEqual([preview.matched, preview.manual, preview.released, preview.changing], [0, 1, 0, 1]);
+  assert.deepEqual([preview.matched, preview.manual, preview.released, preview.changing, preview.manual_retyped_differing], [0, 1, 0, 1, 1]);
   assert.deepEqual(preview.transactions.map(transaction => [transaction.manual, transaction.released, transaction.type_changes]), [[true, false, true]]);
+});
+
+test("an edit preview lists a manually categorized booking whose rule-set type the edit releases", async context => {
+  const db = await isolatedDatabase(context);
+  const withdrawal = await rule({
+    pattern: "CASH WITHDRAWAL",
+    transaction_type: "income"
+  });
+
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+  await updateTransactionCategory((await stored(db, "bank:atm")).id, {
+    category_id: "leisure"
+  });
+
+  const preview = await previewRule({
+    pattern: "NO SUCH PAYEE",
+    mode: withdrawal.mode,
+    rule_id: withdrawal.id,
+    category_id: withdrawal.category_id,
+    transaction_type: "income"
+  });
+
+  assert.deepEqual([preview.released, preview.changing], [1, 1]);
+  assert.deepEqual(preview.transactions.map(transaction => [transaction.manual, transaction.released]), [[true, true]]);
+});
+
+test("saving a rule waits for a running sync, so the sync cannot overwrite what saving applied", async context => {
+  const db = await isolatedDatabase(context);
+  const withdrawal = await rule({
+    pattern: "CASH WITHDRAWAL",
+    transaction_type: "expense"
+  });
+
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+  assert.ok(await acquireLease(syncLease, "running-sync"));
+  context.after(() => releaseLease(syncLease, "running-sync"));
+
+  await assert.rejects(updateRuleDetails(withdrawal.id, {
+    name: withdrawal.name,
+    pattern: withdrawal.pattern,
+    mode: withdrawal.mode,
+    category_id: withdrawal.category_id,
+    transaction_type: "income"
+  }), (error: unknown) => error instanceof HttpError && error.status === 409);
+  assert.equal((await stored(db, "bank:atm")).type, "expense");
+  assert.equal((await listRules()).find(candidate => candidate.id === withdrawal.id)?.transaction_type, "expense");
 });

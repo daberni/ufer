@@ -253,6 +253,7 @@ test("previewing an edit counts the edited rule in place of its stored version",
     manual: 0,
     manual_same_category: 0,
     released: 0,
+    manual_retyped_differing: 0,
     changing: 0,
     transactions: []
   });
@@ -276,6 +277,7 @@ test("previewing an edit counts the edited rule in place of its stored version",
     manual: 1,
     manual_same_category: 0,
     released: 0,
+    manual_retyped_differing: 0,
     changing: 2
   });
   await assert.rejects(previewRule({
@@ -452,6 +454,7 @@ test("an edit preview of a disabled rule decides nothing, as applying the saved 
     manual: 0,
     manual_same_category: 0,
     released: 0,
+    manual_retyped_differing: 0,
     changing: 0,
     transactions: []
   });

@@ -17,7 +17,7 @@ export type RuleMatchList = {
   total: number;
   /** Matched transactions without a manual category whose category, type or counter account would change. */
   changing: number;
-  /** Manual assignments whose category the rule would replace when adopted. */
+  /** Manual assignments whose category the rule would replace when adopted and that are not already counted as changing. */
   manualDiffering: number;
   transactions: RulePreviewTransaction[];
 };

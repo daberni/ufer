@@ -139,6 +139,7 @@ test("a rule cannot be created without a category, and the form offers to add on
     manual: 0,
     manual_same_category: 0,
     released: 0,
+    manual_retyped_differing: 0,
     changing: 2,
     transactions: [{
       id: "synthetic-market",
@@ -213,6 +214,7 @@ test("the match list shows manual assignments as unchanged until the rule may de
     manual: 1,
     manual_same_category: 0,
     released: 0,
+    manual_retyped_differing: 0,
     changing: 1,
     transactions: [{
       id: "synthetic-automatic",
@@ -426,6 +428,7 @@ test("a rule can set the transfer type and its account, which the form sends wit
     manual: 0,
     manual_same_category: 0,
     released: 0,
+    manual_retyped_differing: 0,
     changing: 1,
     transactions: []
   }));
@@ -451,6 +454,7 @@ test("a rule can set the transfer type and its account, which the form sends wit
     manual: 0,
     manual_same_category: 0,
     released: 0,
+    manual_retyped_differing: 0,
     changing: 1,
     transactions: []
   }));
@@ -577,6 +581,7 @@ test("a rule can be limited to an active account, which the preview counts and t
     manual: 0,
     manual_same_category: 0,
     released: 0,
+    manual_retyped_differing: 0,
     changing: 1,
     transactions: []
   }));
