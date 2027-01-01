@@ -255,7 +255,7 @@ test("undoing on a bank-linked account restores the opening balance and keeps bo
 });
 
 test("undoing an import that created its account leaves the account empty, and importing the file again books its opening balance again", async context => {
-  await isolatedDatabase(context);
+  const db = await isolatedDatabase(context);
   const target = [{
     source: "",
     new_account: {
@@ -284,4 +284,24 @@ test("undoing an import that created its account leaves the account empty, and i
 
   await importInto(target, rows);
   assert.equal(await balanceOf(account?.id ?? ""), 245_50);
+
+  // A person can retype the opening balance as a transfer, which protects it like any other booking.
+  const other = await settlementAccount();
+  const otherBalance = await balanceOf(other) ?? 0;
+  const opening = await db.select().from(schema.transactions).where(and(eq(schema.transactions.account_id, account?.id ?? ""), eq(schema.transactions.type, "opening_balance"))).get();
+
+  await updateTransactionDetails(opening?.id ?? "", {
+    type: "transfer",
+    transfer: {
+      account_id: other
+    }
+  });
+  assert.equal(await balanceOf(other), otherBalance - 250_00);
+  assert.deepEqual(await undoFileImport(firstImport), {
+    removed: 1,
+    kept: {
+      linked: 1
+    }
+  });
+  assert.equal(await balanceOf(other), otherBalance - 250_00);
 });

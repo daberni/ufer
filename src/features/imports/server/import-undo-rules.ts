@@ -11,8 +11,8 @@ export const importedBookings = sql`transactions b JOIN accounts a ON a.id=b.acc
  */
 export const keptReason = sql`CASE
   WHEN a.archived_at IS NOT NULL OR pa.archived_at IS NOT NULL THEN 'archived'
-  WHEN b.provider_reference LIKE ${`${manualEntryPrefix}%`} THEN CASE WHEN a.provider<>'manual' THEN 'bank' END
-  WHEN b.provider_reference NOT LIKE ${`${mappedReferencePrefix}%`} THEN 'bank'
+  WHEN b.provider_reference LIKE ${`${manualEntryPrefix}%`} AND a.provider<>'manual' THEN 'bank'
+  WHEN b.provider_reference NOT LIKE ${`${manualEntryPrefix}%`} AND b.provider_reference NOT LIKE ${`${mappedReferencePrefix}%`} THEN 'bank'
   WHEN EXISTS (SELECT 1 FROM security_trades st WHERE st.settlement_transaction_id=b.id) THEN 'trade'
   WHEN b.transfer_id IS NOT NULL AND (b.transfer_source='manual' OR p.transfer_source='manual') THEN 'linked'
   WHEN EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id=b.id AND s.imported=0) THEN 'split'
