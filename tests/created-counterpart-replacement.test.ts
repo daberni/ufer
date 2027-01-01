@@ -213,3 +213,19 @@ test("a manual entry the person typed in is never replaced without a decision", 
   assert.equal(typed.provider_reference, "manual:typed-entry");
   assert.equal(typed.counterparty, "My own text");
 });
+
+test("replacing a counterpart never changes the entered leg on an archived account", async context => {
+  const db = await isolatedDatabase(context);
+
+  await enteredTransfer(db, "saving-march", "2024-03-01", 10_000);
+  await db.update(schema.accounts).set({
+    archived_at: "2026-06-01T00:00:00Z"
+  }).where(eq(schema.accounts.id, "synthetic-checking"));
+  await importSavings([row(2, "2024-03-02", "100.00", "Dauerauftrag Sparen")]);
+  const [replaced] = await savingsBookings(db);
+  const [source] = await db.select().from(schema.transactions).where(eq(schema.transactions.id, "saving-march"));
+
+  assert.match(replaced.provider_reference, /^csv:m:/);
+  assert.equal(replaced.transfer_id, source.transfer_id);
+  assert.equal(source.date, "2024-03-01");
+});

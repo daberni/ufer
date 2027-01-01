@@ -270,7 +270,7 @@ export async function updateSourceFields(tx: DatabaseTransaction, accountId: str
 
 /**
  * Turns a counterpart Ufer created for a transfer into the real booking a row delivers: it takes the row's reference, date and source text, so unlinking keeps it and importing the file again finds it.
- * Its transfer link, category, type, payee and description overrides and hidden state stay, and its amount already equals the row's, as matching requires. A leg entered in Ufer on the other side now follows the imported booking's date, as with any imported booking it is linked with.
+ * Its transfer link, category, type, payee and description overrides and hidden state stay, and its amount already equals the row's, as matching requires. A leg entered in Ufer on the other side now follows the imported booking's date, as with any imported booking it is linked with, unless its account is archived.
  */
 export async function replaceCreatedCounterpart(tx: DatabaseTransaction, accountId: string, reference: string, entry: MappedEntry) {
   const [replaced] = await tx.update(transactions).set({
@@ -284,7 +284,8 @@ export async function replaceCreatedCounterpart(tx: DatabaseTransaction, account
   const imported = replaced ? await findSubject(tx, replaced.id) : undefined;
   const entered = imported ? await findCounterpart(tx, imported) : undefined;
 
-  if (imported && entered && enteredInUfer(entered)) {
+  // An archived account's bookings stay frozen, so its entered leg keeps its date.
+  if (imported && entered && enteredInUfer(entered) && entered.account_archived_at === null) {
     await alignEnteredLeg(tx, entered, imported);
   }
 }
