@@ -262,7 +262,8 @@ test("a transactions list filtered to one account keeps that account's signed le
   }))));
   const [, row, expenseRow] = screen.getAllByRole("row");
 
-  assert.match(within(row).getAllByRole("cell").at(-1)?.textContent ?? "", /^\+\$400\.00$/);
+  // The date below the amount shows only in a narrow table.
+  assert.match(within(row).getAllByRole("cell").at(-1)?.textContent ?? "", /^\+\$400\.00Sep 2, 2026$/);
   // All rows belong to the filtered account, so one column holds the type icon with a transfer's route or the category instead of repeating the account.
   assert.deepEqual(screen.getAllByRole("columnheader").map(header => header.textContent), ["Payee / description", "Category / account", "Date", "Amount"]);
   assert.match(within(row).getAllByRole("cell")[0].textContent ?? "", /^TransferSynthetic checking to Synthetic savings/);

@@ -21,7 +21,7 @@
 }
 /* A list of one account shows the category or transfer route beside the type icon. */
 .category-account-column {
-  width: 300px;
+  width: 280px;
 }
 .date-column {
   width: 112px;
@@ -191,9 +191,13 @@
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
-/* Shown only when the date column folds into the account cell. */
-.account-date {
+/* Shown only when the date column folds into the amount cell. */
+.amount-date {
   display: none;
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--muted);
 }
 .original-amount {
   display: block;
@@ -203,25 +207,16 @@
   color: var(--muted);
 }
 
-/* A narrower table drops the date column into the account cell and narrows the remaining fixed columns, keeping about 200px for the payee. */
+/* A narrower table moves the date below the amount and narrows the remaining fixed columns, keeping about 200px for the payee. A list of one account has one column fewer, so it keeps its date column longer. */
 @media (--above-mobile) {
   @container (width < 960px) {
-    .date-column,
-    .date-heading,
-    .date {
+    .with-account .date-column,
+    .with-account .date-heading,
+    .with-account .date {
       display: none;
     }
-    .account-date {
+    .with-account .amount-date {
       display: block;
-      margin-top: var(--space-1);
-      padding-left: calc(32px + var(--space-3));
-      font-size: var(--text-xs);
-      font-weight: 400;
-      color: var(--muted);
-    }
-    .account-lines > .account-date {
-      margin-top: 0;
-      padding-left: 0;
     }
   }
   @container (width < 760px) {
@@ -233,6 +228,16 @@
     }
     .amount-column {
       width: 136px;
+    }
+  }
+  @container (width < 720px) {
+    .date-column,
+    .date-heading,
+    .date {
+      display: none;
+    }
+    .amount-date {
+      display: block;
     }
   }
 }

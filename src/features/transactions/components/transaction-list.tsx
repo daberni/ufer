@@ -102,11 +102,7 @@ function TransactionRow({
   // Transfers, balance entries and trade legs never count in reports, so the list shows no category for them; the edit dialog still has it.
   const categorized = countedTransactionTypes.includes(transaction.type);
   const picker = categorized ? <TransactionCategory categories={categories} transaction={transaction} /> : null;
-  const date = <span className={styles["account-date"]}><DateValue value={transaction.date} /></span>;
   const category = transaction.split ? <SplitTag transaction={transaction} split={transaction.split} /> : picker;
-
-  // A trade or balance entry in a list of one account has neither a route nor a category, so its date stands beside the icon.
-  const iconOnly = singleAccount && !transfer && category === null;
 
   return (
     <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"])}>
@@ -147,10 +143,8 @@ function TransactionRow({
             {route ?? (!singleAccount && <AccountName name={transaction.account_name} />)}
             {transfer && !route && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
             {singleAccount && category && <div className={styles["folded-category"]}>{category}</div>}
-            {iconOnly && date}
           </div>
         </div>
-        {!iconOnly && date}
       </td>
       <td role="cell" className={styles["date"]}>
         <DateValue value={transaction.date} />
@@ -167,6 +161,7 @@ function TransactionRow({
             amount: original
           })}</span>
         )}
+        <span className={styles["amount-date"]}><DateValue value={transaction.date} /></span>
         {transaction.hidden && <span className={styles["hidden-tag"]}>{t("list.hidden")}</span>}
       </td>
     </tr>
@@ -182,7 +177,7 @@ export function TransactionList({
 
   return (
     <div className={styles["table-scroll"]}>
-      <table role="table" className={styles["table"]} aria-label={t("label")}>
+      <table role="table" className={clsx(styles["table"], viewedAccountId === "" && styles["with-account"])} aria-label={t("label")}>
         <TableHeader singleAccount={viewedAccountId !== ""} />
         <tbody role="rowgroup">
           {transactions.map(transaction => (
@@ -217,7 +212,7 @@ export function TransactionListSkeleton({ rows, singleAccount }: {
 
   return (
     <div className={styles["table-scroll"]}>
-      <table className={styles["table"]}>
+      <table className={clsx(styles["table"], !singleAccount && styles["with-account"])}>
         <TableHeader singleAccount={singleAccount} />
         <tbody>
           {placeholders.map((placeholder, index) => (
@@ -244,15 +239,15 @@ export function TransactionListSkeleton({ rows, singleAccount }: {
                     {singleAccount ? <TransactionCategorySkeleton /> : <span className={ui["skeleton"]}>Everyday account</span>}
                   </div>
                 </div>
-                <span className={styles["account-date"]}>
-                  <span className={ui["skeleton"]}>16 Nov</span>
-                </span>
               </td>
               <td className={styles["date"]}>
                 <span className={ui["skeleton"]}>16 Nov</span>
               </td>
               <td className={styles["amount"]}>
                 <span className={ui["skeleton"]}>€000.00</span>
+                <span className={styles["amount-date"]}>
+                  <span className={ui["skeleton"]}>16 Nov</span>
+                </span>
               </td>
             </tr>
           ))}
