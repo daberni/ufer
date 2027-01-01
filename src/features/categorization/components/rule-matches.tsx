@@ -22,7 +22,7 @@ export type RuleMatchList = {
   transactions: RulePreviewTransaction[];
 };
 
-type Outcome = "changes" | "overrides" | "same" | "manual";
+type Outcome = "changes" | "overrides" | "same" | "manual" | "retyped";
 
 /** What saving the rule would do to a listed transaction's category, type or counter account. */
 function outcomeOf(transaction: RulePreviewTransaction, categoryId: string | null, adoptManual: boolean): Outcome {
@@ -31,7 +31,8 @@ function outcomeOf(transaction: RulePreviewTransaction, categoryId: string | nul
   }
 
   if (transaction.manual && !adoptManual) {
-    return "manual";
+    // The manual category stays, but the rule still sets the automatic type.
+    return transaction.type_changes ? "retyped" : "manual";
   }
 
   if (categoryId !== null && transaction.category_id === categoryId && !transaction.type_changes) {

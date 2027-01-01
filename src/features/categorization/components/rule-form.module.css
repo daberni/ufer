@@ -124,12 +124,14 @@ form .section p {
 .outcome-changes,
 .outcome-overrides,
 .outcome-same,
-.outcome-manual {
+.outcome-manual,
+.outcome-retyped {
   grid-area: outcome;
   justify-self: end;
   font-size: var(--text-xs);
 }
-.outcome-changes {
+.outcome-changes,
+.outcome-retyped {
   color: var(--gold-text);
   font-weight: 700;
 }
