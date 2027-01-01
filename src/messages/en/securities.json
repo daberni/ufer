@@ -171,7 +171,16 @@
     "deleteWithBooking": "Delete trade and booking",
     "unlinkKeepBooking": "Unlink trade, keep booking",
     "isin": "ISIN",
-    "correctTitle": "Correct trade"
+    "correctTitle": "Correct trade",
+    "link": "Link booking",
+    "linkTitle": "Link cash booking",
+    "linkHint": "Bookings of the same amount within two weeks. The chosen one replaces the entry created for the trade.",
+    "loadingBookings": "Loading bookings …",
+    "noBookings": "No booking has this amount within two weeks of the trade date.",
+    "excludedBooking": "Excluded; linking includes it again.",
+    "unlinkBooking": "Unlink booking",
+    "unlinkBookingQuestion": "Unlink cash booking?",
+    "entryRestored": "The trade stays and gets its own cash entry on the same account again, so the account lists both."
   },
   "transfer": {
     "eyebrow": "Transfer",

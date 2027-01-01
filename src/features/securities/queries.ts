@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "@/client/api";
 import { queryKeys } from "@/client/query-keys";
-import type { BrokerageHolding, BrokeragePerformance, BrokerageTrades, CombinedBrokeragePerformance, SecurityList } from "./types";
+import type { BrokerageHolding, BrokeragePerformance, BrokerageTrades, CombinedBrokeragePerformance, SecurityList, SettlementCandidate } from "./types";
 
 export function useBrokerageTrades(accountId: string) {
   return useQuery({
@@ -39,5 +39,16 @@ export function useBrokerageHolding(accountId: string, securityId: string, enabl
     enabled,
     queryKey: queryKeys.securities.holding(accountId, securityId),
     queryFn: ({ signal }) => apiGet<BrokerageHolding>(`brokerage-accounts/${encodeURIComponent(accountId)}/holdings/${encodeURIComponent(securityId)}`, undefined, signal)
+  });
+}
+
+/** Existing bookings a trade's cash side can be linked with. */
+export function useSettlementCandidates(accountId: string, date: string, amountMinor: number) {
+  return useQuery({
+    queryKey: queryKeys.securities.settlementCandidates(accountId, date, amountMinor),
+    queryFn: ({ signal }) => apiGet<SettlementCandidate[]>(`brokerage-accounts/${encodeURIComponent(accountId)}/settlement-candidates`, {
+      date,
+      amount_minor: String(amountMinor)
+    }, signal)
   });
 }

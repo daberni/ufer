@@ -62,6 +62,14 @@ adr:
 | Editing | A transfer's date and quantity are corrected, or it is removed, from either account's holdings. Accounts with transfers cannot be deleted; a receiving account still holding shares cannot be archived |
 | Fees | Not part of the transfer. A broker's transfer fee is an ordinary booking on its cash account |
 
+### Amendment 2027-01-01: linking a cash booking by hand ([#506](https://github.com/daberni/ufer/issues/506))
+
+| Concern | Decision |
+| --- | --- |
+| Which bookings | Any booking of the trade's exact cash amount within 14 days can be its cash side, on a manual or a bank-linked account; opening balances, adjustments, split bookings and bookings already linked cannot. This replaces "an imported bank booking" above |
+| Linking | A trade with its own cash entry can be linked to an existing booking, which replaces the entry. An excluded booking is included again, so the payment counts once |
+| Unlinking | On a manual account the booking returns to the type its delivery implies and the trade gets its own entry again. On a bank-linked account, which takes no such entry, unlinking still removes the trade and keeps the booking |
+
 ## Consequences
 
 - Net worth and its history include holdings at historical prices; manual `investment` accounts keep working.

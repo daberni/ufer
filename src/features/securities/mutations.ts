@@ -75,6 +75,30 @@ export function useDeleteTrade() {
   });
 }
 
+/** Makes an existing booking the cash side of a trade in place of the trade's own entry. */
+export function useLinkSettlement() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ tradeId, transactionId }: {
+      tradeId: string;
+      transactionId: string;
+    }) => api(`trades/${encodeURIComponent(tradeId)}/settlement`, {
+      transaction_id: transactionId
+    }, "PUT"),
+    onSettled: () => invalidate(queryClient, tradeKeys)
+  });
+}
+
+export function useUnlinkSettlement() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (tradeId: string) => api(`trades/${encodeURIComponent(tradeId)}/settlement`, undefined, "DELETE"),
+    onSettled: () => invalidate(queryClient, tradeKeys)
+  });
+}
+
 export type TradeCorrection = {
   tradeId: string;
   date: string;
