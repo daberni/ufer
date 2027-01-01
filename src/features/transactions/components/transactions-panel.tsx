@@ -213,7 +213,14 @@ function TransactionPages({
   return (
     <>
       <div {...areaProps(list.status)}>
-        {visibleTransactions.length ? <TransactionList categories={categories} showsAccount={view !== "account"} transactions={visibleTransactions} /> : noMatches && (emptyState ?? (hasTransactions ? <NoMatchingTransactions headingRef={headingRef} view={view} /> : firstUse))}
+        {visibleTransactions.length ? (
+          <TransactionList
+            categories={categories}
+            showsAccount={view !== "account"}
+            pairsTransfers={list.data.pairsTransfers}
+            transactions={visibleTransactions}
+          />
+        ) : noMatches && (emptyState ?? (hasTransactions ? <NoMatchingTransactions headingRef={headingRef} view={view} /> : firstUse))}
       </div>
       {view !== "overview" && <TransactionPagination list={list} page={page} onPage={showPage} />}
     </>

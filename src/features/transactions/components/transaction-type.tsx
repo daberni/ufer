@@ -1,5 +1,6 @@
 import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CircleEqual, Flag, TrendingDown, TrendingUp } from "lucide-react";
 import { useTranslations } from "next-intl";
+import ui from "../../../components/ui/primitives.module.css";
 import type { TransactionType } from "@/lib/transaction-types";
 import type { Transaction } from "@/features/transactions/types";
 
@@ -20,6 +21,53 @@ export function TransferDirection({ transaction }: {
   }) : t("from", {
     account
   });
+}
+
+/** The two legs of a linked transfer in the direction the money moves; null for a booking without a linked counterpart. */
+export function transferPair(transaction: Transaction) {
+  const counterpart = transaction.counterpart;
+
+  if (transaction.type !== "transfer" || !counterpart) {
+    return null;
+  }
+
+  const own = {
+    account_name: transaction.account_name,
+    amount_minor: transaction.amount_minor,
+    currency: transaction.currency
+  };
+  const other = {
+    account_name: counterpart.account_name,
+    amount_minor: counterpart.amount_minor,
+    currency: counterpart.currency
+  };
+
+  return transaction.amount_minor < 0 ? {
+    from: own,
+    to: other
+  } : {
+    from: other,
+    to: own
+  };
+}
+
+/** A linked transfer as "from → to", the same on both accounts' rows. */
+export function TransferRoute({ from, to }: {
+  from: string;
+  to: string;
+}) {
+  const t = useTranslations("transactions.transfer");
+
+  return (
+    <>
+      {from}
+      {" "}
+      <span className={ui["visually-hidden"]}>{t("routeTo")}</span>
+      {/* A text arrow and a no-break space keep the arrow with the target account when the names wrap. */}
+      <span aria-hidden="true">{"→\u00a0"}</span>
+      {to}
+    </>
+  );
 }
 
 const typeIcons: Record<TransactionType, typeof Flag> = {

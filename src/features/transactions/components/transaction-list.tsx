@@ -8,7 +8,7 @@ import { useState } from "react";
 import { DateValue } from "@/components/ui/date-value";
 import { money, signedMoney } from "@/lib/money";
 import { TransactionCategory, TransactionCategorySkeleton } from "@/features/transactions/components/transaction-category";
-import { TransactionTypeIcon, TransferDirection } from "@/features/transactions/components/transaction-type";
+import { TransactionTypeIcon, TransferDirection, TransferRoute, transferPair } from "@/features/transactions/components/transaction-type";
 import { TransactionEditDialog } from "@/features/transactions/components/transaction-edit-dialog";
 import { SplitTag } from "@/features/transactions/components/transaction-split";
 import type { Category } from "@/features/categorization/types";
@@ -22,6 +22,8 @@ type Props = {
   categories: Category[];
   /** False on an account's own page, where every row belongs to that account; transfers then name their counter account below the category. */
   showsAccount: boolean;
+  /** Whether the list spans accounts and shows a linked transfer pair once with unsigned amounts. */
+  pairsTransfers: boolean;
   transactions: Transaction[];
 };
 
@@ -68,16 +70,23 @@ function originalAmount(transaction: Transaction, locale: string) {
 function TransactionRow({
   categories,
   showsAccount,
+  pairsTransfers,
   transaction
 }: {
   categories: Category[];
   showsAccount: boolean;
+  pairsTransfers: boolean;
   transaction: Transaction;
 }) {
   const locale = useLocale();
   const t = useTranslations("transactions");
   const [editing, setEditing] = useState(false);
-  const incoming = transaction.amount_minor > 0;
+  const pair = transferPair(transaction);
+  // A pair listed once across accounts moves money between the user's own accounts, so its amount carries no sign or colour.
+  const neutral = pairsTransfers && pair !== null;
+  const incoming = !neutral && transaction.amount_minor > 0;
+  const arriving = neutral && pair.to.currency !== pair.from.currency ? money(Math.abs(pair.to.amount_minor), pair.to.currency, locale) : null;
+  const route = pair && <TransferRoute from={pair.from.account_name} to={pair.to.account_name} />;
   const original = originalAmount(transaction, locale);
   const subject = transaction.counterparty || transaction.description || t(`types.${transaction.type}`);
   // Without a payee the description is already the title, so it is not repeated below.
@@ -121,12 +130,12 @@ function TransactionRow({
       <td role="cell" className={styles["category"]}>
         {showsType && <span className={styles["type-label"]}>{t(`types.${transaction.type}`)}</span>}
         {!showsType && (transaction.split ? <SplitTag transaction={transaction} split={transaction.split} /> : <TransactionCategory categories={categories} transaction={transaction} />)}
-        {!showsAccount && transfer && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
+        {!showsAccount && transfer && <span className={styles["counterpart"]}>{route ?? <TransferDirection transaction={transaction} />}</span>}
       </td>
       {showsAccount && (
         <td role="cell" className={styles["account"]}>
-          {transaction.account_name}
-          {transfer && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
+          {route ? <span className={styles["route"]}>{route}</span> : transaction.account_name}
+          {transfer && !route && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
           <span className={styles["account-date"]}><DateValue value={transaction.date} /></span>
         </td>
       )}
@@ -134,8 +143,13 @@ function TransactionRow({
         <DateValue value={transaction.date} />
       </td>
       <td role="cell" className={clsx(styles["amount"], incoming && ui["positive"])}>
-        {signedMoney(transaction.amount_minor, transaction.currency, locale)}
-        {original && (
+        {neutral ? money(Math.abs(pair.from.amount_minor), pair.from.currency, locale) : signedMoney(transaction.amount_minor, transaction.currency, locale)}
+        {arriving && (
+          <span className={styles["original-amount"]}>{t("list.arrivingAmount", {
+            amount: arriving
+          })}</span>
+        )}
+        {!neutral && original && (
           <span className={styles["original-amount"]}>{t("list.originalAmount", {
             amount: original
           })}</span>
@@ -149,6 +163,7 @@ function TransactionRow({
 export function TransactionList({
   categories,
   showsAccount,
+  pairsTransfers,
   transactions
 }: Props) {
   const t = useTranslations("transactions.list");
@@ -163,6 +178,7 @@ export function TransactionList({
               key={transaction.id}
               categories={categories}
               showsAccount={showsAccount}
+              pairsTransfers={pairsTransfers}
               transaction={transaction}
             />
           ))}

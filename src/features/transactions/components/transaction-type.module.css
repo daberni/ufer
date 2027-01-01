@@ -249,3 +249,7 @@
     margin-left: 0;
   }
 }
+.open-counterpart {
+  display: block;
+  margin-top: var(--space-1);
+}

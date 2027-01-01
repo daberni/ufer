@@ -71,7 +71,11 @@ export type Transaction = {
   /** The other booking of a linked transfer; null for a transfer to an account not tracked in Ufer and for every other type. */
   counterpart: {
     id: string;
+    account_id: string;
     account_name: string;
+    /** The counterpart's own signed amount and currency, which differ from this booking's across currencies. */
+    amount_minor: number;
+    currency: string;
     date: string;
     /** Whether the counterpart was entered in Ufer or created by it on a manual account. */
     entered: boolean;
@@ -135,6 +139,8 @@ export type TransactionPage = {
   syncRun: Pick<SyncRun, "id" | "started_at" | "status" | "inserted_count"> | null;
   /** Whether any booking exists, regardless of period, search and filters. */
   hasTransactions: boolean;
+  /** Whether the list spans accounts and so shows a linked transfer pair once, with its amounts unsigned; an account's own list shows that account's signed leg. */
+  pairsTransfers: boolean;
   /** Matches across all pages. */
   transactionCount: number;
   transactions: Transaction[];

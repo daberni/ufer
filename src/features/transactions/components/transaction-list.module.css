@@ -169,6 +169,12 @@
   color: var(--ink-soft);
   font-weight: 500;
 }
+/* Both account names of a linked transfer wrap inside the column rather than being cut off. */
+.route {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .date {
   color: var(--muted);
 }
