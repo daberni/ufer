@@ -365,6 +365,7 @@ function booking(overrides: Partial<Transaction>): Transaction {
     entered: false,
     follows_import: false,
     created_counterpart: false,
+    listed_as_pair: false,
     counterpart: null,
     trade: null,
     ...overrides

@@ -49,6 +49,7 @@ const transfer: Transaction = {
   entered: false,
   follows_import: false,
   created_counterpart: false,
+  listed_as_pair: true,
   counterpart: {
     id: "other",
     account_id: "savings",
@@ -118,6 +119,7 @@ test("a linked transfer keeps its leg's sign on an account page and shows the ar
   const incoming: Transaction = {
     ...transfer,
     id: "incoming-leg",
+    listed_as_pair: false,
     amount_minor: 35000,
     account_id: "savings",
     account_name: "Synthetic savings",
@@ -219,4 +221,40 @@ test("an uncategorized transfer shows its type instead of a category picker, sin
   assert.ok(within(row).getByRole("cell", {
     name: "Transfer"
   }));
+});
+
+test("a transactions list filtered to one account keeps that account's signed leg and currency of a cross-currency transfer", async context => {
+  const environment = browser(context);
+  const { TransactionList } = await import("../src/features/transactions/components/transaction-list");
+  const { TransactionRuleProvider } = await import("../src/features/transactions/components/transaction-rule-provider");
+  const incoming: Transaction = {
+    ...transfer,
+    id: "incoming-leg",
+    listed_as_pair: false,
+    amount_minor: 40000,
+    currency: "USD",
+    account_id: "savings",
+    account_name: "Synthetic savings",
+    counterpart: {
+      ...transfer.counterpart!,
+      id: "transfer-row",
+      account_id: "checking",
+      account_name: "Synthetic checking",
+      amount_minor: -35000,
+      currency: "EUR"
+    }
+  };
+  const screen = render(withQueryClient(environment.queryClient, createElement(TransactionRuleProvider, {
+    fallbackFocus: {
+      current: null
+    }
+  }, createElement(TransactionList, {
+    showsAccount: true,
+    transactions: [incoming],
+    categories: [savings]
+  }))));
+  const row = screen.getAllByRole("row")[1];
+
+  assert.match(within(row).getAllByRole("cell").at(-1)?.textContent ?? "", /^\+\$400\.00$/);
+  assert.match(within(row).getAllByRole("cell")[1].textContent ?? "", /^Synthetic checking to→\sSynthetic savings/);
 });

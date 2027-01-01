@@ -161,7 +161,7 @@ export async function readTransactionPage<Run extends ListedSyncRun>(filters: Da
     syncRun,
     hasTransactions,
     transactionCount: Number(count[0].n),
-    transactions: await toTransactions(transactions)
+    transactions: await toTransactions(transactions, pairsTransfers)
   };
 }
 
@@ -190,7 +190,8 @@ function selectTransactions(db: Awaited<ReturnType<typeof database>>, condition:
   `);
 }
 
-async function toTransactions(rows: Record<string, unknown>[]): Promise<Transaction[]> {
+/** `mergesPairs`: whether the list shows a linked transfer pair as one row, which marks each such row. */
+async function toTransactions(rows: Record<string, unknown>[], mergesPairs = false): Promise<Transaction[]> {
   const hasManualRows = rows.some(row => row.category_source === "manual");
   const rules = hasManualRows ? prepareRules(await listRules()) : null;
   const splits = await readSplitParts(rows.map(row => String(row.id)));
@@ -225,6 +226,7 @@ async function toTransactions(rows: Record<string, unknown>[]): Promise<Transact
     counterpart_archived: Boolean(row.counterpart_archived),
     created_counterpart: Boolean(row.created_counterpart),
     ...entryState(row),
+    listed_as_pair: mergesPairs && row.type === "transfer" && row.counterpart_id !== null,
     counterpart: row.counterpart_id === null ? null : {
       id: String(row.counterpart_id),
       account_id: String(row.counterpart_account_id),

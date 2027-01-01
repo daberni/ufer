@@ -78,8 +78,8 @@ function TransactionRow({
   const t = useTranslations("transactions");
   const [editing, setEditing] = useState(false);
   const pair = transferPair(transaction);
-  // Across accounts a linked pair is one row moving money between the user's own accounts, so its amount carries no sign or colour; an account's page keeps its leg's sign.
-  const neutral = showsAccount && pair !== null;
+  // A row standing for a whole pair moves money between the user's own accounts, so its amount carries no sign or colour; a single leg keeps its account's sign and currency.
+  const neutral = transaction.listed_as_pair && pair !== null;
   const incoming = !neutral && transaction.amount_minor > 0;
   const arriving = neutral && pair.to.currency !== pair.from.currency ? money(Math.abs(pair.to.amount_minor), pair.to.currency, locale) : null;
   const route = pair && <TransferRoute from={pair.from.account_name} to={pair.to.account_name} />;

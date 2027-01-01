@@ -68,6 +68,8 @@ export type Transaction = {
   follows_import: boolean;
   /** Whether Ufer created this booking on a manual account as another booking's transfer counterpart; it can keep that link or be removed, not be retargeted. */
   created_counterpart: boolean;
+  /** Whether this row stands for both bookings of a linked transfer, as lists spanning accounts show a pair; an account's own list shows its leg instead. */
+  listed_as_pair: boolean;
   /** The other booking of a linked transfer; null for a transfer to an account not tracked in Ufer and for every other type. */
   counterpart: {
     id: string;
