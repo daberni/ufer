@@ -151,6 +151,12 @@ test("an imported booking replaces the counterpart Ufer created, keeps its link 
   assert.equal(replaced.category_id, "synthetic-category");
   assert.equal(replaced.description_override, "Kept by the person");
   assert.equal(await savingsBalance(), 10_000);
+  // Later batches prune consumed bookings by date, so the replaced booking is reported with its new reference and date.
+  assert.deepEqual(confirmed.matched, [{
+    account_id: "synthetic-savings",
+    reference: replaced.provider_reference,
+    date: "2024-03-02"
+  }]);
 
   const again = await importSavings(rows);
 
