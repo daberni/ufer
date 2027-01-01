@@ -188,6 +188,8 @@ function TransactionPages({
   list: AreaResult<TransactionPage>;
 }) {
   const t = useTranslations("transactions.panel");
+  // The same account selection the server lists by: an account's page or the account filter.
+  const viewedAccountId = useAccountFilter();
   const {
     hasTransactions,
     transactionCount,
@@ -217,6 +219,7 @@ function TransactionPages({
           <TransactionList
             categories={categories}
             showsAccount={view !== "account"}
+            viewedAccountId={viewedAccountId}
             transactions={visibleTransactions}
           />
         ) : noMatches && (emptyState ?? (hasTransactions ? <NoMatchingTransactions headingRef={headingRef} view={view} /> : firstUse))}

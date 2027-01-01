@@ -22,6 +22,8 @@ type Props = {
   categories: Category[];
   /** False on an account's own page, where every row belongs to that account; transfers then name their counter account below the category. */
   showsAccount: boolean;
+  /** The account whose bookings the list shows, on its page or through the account filter; empty for a list spanning accounts. */
+  viewedAccountId: string;
   transactions: Transaction[];
 };
 
@@ -68,18 +70,20 @@ function originalAmount(transaction: Transaction, locale: string) {
 function TransactionRow({
   categories,
   showsAccount,
+  viewedAccountId,
   transaction
 }: {
   categories: Category[];
   showsAccount: boolean;
+  viewedAccountId: string;
   transaction: Transaction;
 }) {
   const locale = useLocale();
   const t = useTranslations("transactions");
   const [editing, setEditing] = useState(false);
   const pair = transferPair(transaction);
-  // A row standing for a whole pair moves money between the user's own accounts, so its amount carries no sign or colour; a single leg keeps its account's sign and currency.
-  const neutral = transaction.listed_as_pair && pair !== null;
+  // Across accounts a linked pair is one row moving money between the user's own accounts, so its amount carries no sign or colour; a list of one account shows its leg with that account's sign and currency.
+  const neutral = pair !== null && viewedAccountId === "";
   const incoming = !neutral && transaction.amount_minor > 0;
   const arriving = neutral && pair.to.currency !== pair.from.currency ? money(Math.abs(pair.to.amount_minor), pair.to.currency, locale) : null;
   const route = pair && <TransferRoute from={pair.from.account_name} to={pair.to.account_name} />;
@@ -159,6 +163,7 @@ function TransactionRow({
 export function TransactionList({
   categories,
   showsAccount,
+  viewedAccountId,
   transactions
 }: Props) {
   const t = useTranslations("transactions.list");
@@ -173,6 +178,7 @@ export function TransactionList({
               key={transaction.id}
               categories={categories}
               showsAccount={showsAccount}
+              viewedAccountId={viewedAccountId}
               transaction={transaction}
             />
           ))}

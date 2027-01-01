@@ -85,7 +85,6 @@ test("a list spanning accounts shows each linked transfer pair once, by its outg
 
   assert.deepEqual(all.transactions.map(transaction => transaction.id).sort(), ["groceries", "savings-out", "untracked", "wallet-out"]);
   assert.equal(all.transactionCount, 4);
-  assert.deepEqual(all.transactions.filter(transaction => transaction.listed_as_pair).map(transaction => transaction.id).sort(), ["savings-out", "wallet-out"]);
 
   const wallet = all.transactions.find(transaction => transaction.id === "wallet-out");
 
@@ -125,7 +124,7 @@ test("an account's own list shows that account's leg of each pair", async contex
     account: "savings"
   });
 
-  assert.deepEqual(savings.transactions.map(transaction => [transaction.id, transaction.amount_minor, transaction.listed_as_pair]), [["savings-in", 10000, false]]);
+  assert.deepEqual(savings.transactions.map(transaction => [transaction.id, transaction.amount_minor]), [["savings-in", 10000]]);
 
   const checking = await page({
     account: "checking"

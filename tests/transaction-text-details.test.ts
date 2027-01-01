@@ -43,7 +43,6 @@ const booking: Transaction = {
   entered: false,
   follows_import: false,
   created_counterpart: false,
-  listed_as_pair: false,
   counterpart: null
 };
 
@@ -67,6 +66,7 @@ async function showBooking(context: TestContext, transaction = booking) {
     }
   }, createElement(TransactionList, {
     showsAccount: true,
+    viewedAccountId: "",
     transactions: [transaction],
     categories: []
   }))));

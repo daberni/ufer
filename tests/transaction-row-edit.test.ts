@@ -49,7 +49,6 @@ const transfer: Transaction = {
   entered: false,
   follows_import: false,
   created_counterpart: false,
-  listed_as_pair: true,
   counterpart: {
     id: "other",
     account_id: "savings",
@@ -80,6 +79,7 @@ test("editing a row opens its dialog and restores focus without turning category
     }
   }, createElement(TransactionList, {
     showsAccount: true,
+    viewedAccountId: "",
     transactions: [transfer],
     categories: [savings]
   }))));
@@ -119,7 +119,6 @@ test("a linked transfer keeps its leg's sign on an account page and shows the ar
   const incoming: Transaction = {
     ...transfer,
     id: "incoming-leg",
-    listed_as_pair: false,
     amount_minor: 35000,
     account_id: "savings",
     account_name: "Synthetic savings",
@@ -146,6 +145,7 @@ test("a linked transfer keeps its leg's sign on an account page and shows the ar
     }
   }, createElement(TransactionList, {
     showsAccount: false,
+    viewedAccountId: "savings",
     transactions: [incoming],
     categories: [savings]
   }))));
@@ -161,6 +161,7 @@ test("a linked transfer keeps its leg's sign on an account page and shows the ar
     }
   }, createElement(TransactionList, {
     showsAccount: true,
+    viewedAccountId: "",
     transactions: [foreign],
     categories: [savings]
   }))));
@@ -184,6 +185,7 @@ for (const archived of [{
       }
     }, createElement(TransactionList, {
       showsAccount: true,
+      viewedAccountId: "",
       transactions: [{
         ...transfer,
         ...archived
@@ -209,6 +211,7 @@ test("an uncategorized transfer shows its type instead of a category picker, sin
     }
   }, createElement(TransactionList, {
     showsAccount: true,
+    viewedAccountId: "",
     transactions: [{
       ...transfer,
       category_id: null
@@ -230,7 +233,6 @@ test("a transactions list filtered to one account keeps that account's signed le
   const incoming: Transaction = {
     ...transfer,
     id: "incoming-leg",
-    listed_as_pair: false,
     amount_minor: 40000,
     currency: "USD",
     account_id: "savings",
@@ -250,6 +252,7 @@ test("a transactions list filtered to one account keeps that account's signed le
     }
   }, createElement(TransactionList, {
     showsAccount: true,
+    viewedAccountId: "savings",
     transactions: [incoming],
     categories: [savings]
   }))));
