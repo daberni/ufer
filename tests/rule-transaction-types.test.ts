@@ -1099,3 +1099,40 @@ test("saving a rule waits for a running sync, so the sync cannot overwrite what 
   assert.equal((await stored(db, "bank:atm")).type, "expense");
   assert.equal((await listRules()).find(candidate => candidate.id === withdrawal.id)?.transaction_type, "expense");
 });
+
+test("saving a rule without a type that no longer matches gives its bookings the type of the rule they fall through to", async context => {
+  const db = await isolatedDatabase(context);
+  const broad = await rule({
+    pattern: "CASH"
+  });
+
+  await rule({
+    pattern: "WITHDRAWAL",
+    transaction_type: "transfer",
+    transfer_account_id: "cash"
+  });
+  await sync("checking", [entry("atm", "2026-09-03", -5000, "Cash withdrawal")]);
+  assert.deepEqual([(await stored(db, "bank:atm")).category_rule_id, (await stored(db, "bank:atm")).type], [broad.id, "expense"]);
+
+  const narrowed = {
+    name: broad.name,
+    pattern: "NO SUCH PAYEE",
+    mode: broad.mode,
+    category_id: broad.category_id
+  };
+  const preview = await previewRule({
+    ...narrowed,
+    rule_id: broad.id
+  });
+
+  assert.deepEqual(preview.transactions.map(transaction => [transaction.released, transaction.type_changes]), [[true, true]]);
+
+  await updateRuleDetails(broad.id, narrowed);
+
+  const booking = await stored(db, "bank:atm");
+  const [counterpart] = await db.select().from(schema.transactions).where(eq(schema.transactions.account_id, "cash"));
+
+  assert.deepEqual([booking.type, booking.type_transfer_account_id], ["transfer", "cash"]);
+  assert.ok(counterpart);
+  assert.equal(counterpart.transfer_id, booking.transfer_id);
+});

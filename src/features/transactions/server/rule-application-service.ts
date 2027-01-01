@@ -113,6 +113,13 @@ export async function appendRule(rule: Omit<NewRule, "priority">, assignments: R
  * Re-applies an edited, enabled rule to the bookings it decides now or decided before: their category, type and counter account follow the rules, as applying the rules
  * does. Manual corrections and existing transfer links stay unchanged; a booking that becomes a transfer links to, or creates, its counterpart.
  */
+/** The bookings whose type saving an edit re-decides: those the rule sets or set the type of, and those whose category it decided, which may fall through to a rule that sets one. */
+function editedRuleTypeable<Entry extends Parameters<typeof decideRuleTypeChanges>[0][number]>(entries: Entry[], rules: ReturnType<typeof prepareRules>, id: string, categorizedIds: ReadonlySet<string>) {
+  const concerned = new Set(concerningRule(entries, rules, id, entry => entry.type_rule_id).map(entry => entry.id));
+
+  return entries.filter(entry => concerned.has(entry.id) || categorizedIds.has(entry.id));
+}
+
 async function applyEditedRule(tx: DatabaseTransaction, id: string) {
   const stored = await readRules(tx);
 
@@ -122,10 +129,12 @@ async function applyEditedRule(tx: DatabaseTransaction, id: string) {
 
   const rules = prepareRules(stored);
 
-  await storeRuleAssignments(tx, decideRuleCategoryChanges(concerningRule(await findUncorrectedTransactions(tx), rules, id, entry => entry.category_rule_id), rules));
+  const categorized = concerningRule(await findUncorrectedTransactions(tx), rules, id, entry => entry.category_rule_id);
+
+  await storeRuleAssignments(tx, decideRuleCategoryChanges(categorized, rules));
 
   const activeAccountIds = await readActiveAccountIds(tx);
-  const typeable = concerningRule(await findRuleTypeableTransactions(tx, activeAccountIds), rules, id, entry => entry.type_rule_id);
+  const typeable = editedRuleTypeable(await findRuleTypeableTransactions(tx, activeAccountIds), rules, id, new Set(categorized.map(entry => entry.id)));
 
   await storeRuleTypes(tx, decideRuleTypeChanges(typeable, rules), activeAccountIds);
 }
@@ -297,9 +306,9 @@ function previewedTransaction(transaction: PreviewedTransaction, retyped: Readon
 }
 
 /** The bookings whose type or counter account saving the edited rule would change, as saving applies it. */
-async function findEditTypeChanges(reader: Parameters<typeof findRuleTypeableTransactions>[0], draft: Rule, storedRules: Rule[]) {
+async function findEditTypeChanges(reader: Parameters<typeof findRuleTypeableTransactions>[0], draft: Rule, storedRules: Rule[], categorizedIds: ReadonlySet<string>) {
   const rules = prepareRules([...storedRules.filter(rule => rule.id !== draft.id), draft]);
-  const typeable = concerningRule(await findRuleTypeableTransactions(reader, await readActiveAccountIds(reader)), rules, draft.id, entry => entry.type_rule_id);
+  const typeable = editedRuleTypeable(await findRuleTypeableTransactions(reader, await readActiveAccountIds(reader)), rules, draft.id, categorizedIds);
 
   const accounts = new Map(typeable.map(entry => [entry.id, entry.type_transfer_account_id]));
   // A change of only the recorded rule is not one a person would see.
@@ -335,7 +344,7 @@ export async function previewRule(payload: unknown) {
   const decided = decidedBy(draft, storedRules, uncorrected);
   const manualAssignments = enabled ? (await withRuleReader(findManualAssignments)).filter(entry => entry.id !== sourceTransactionId) : [];
   const decidedManual = decidedBy(draft, storedRules, manualAssignments);
-  const retyped = enabled && editing ? await withRuleReader(reader => findEditTypeChanges(reader, draft, storedRules)) : new Set<string>();
+  const retyped = enabled && editing ? await withRuleReader(reader => findEditTypeChanges(reader, draft, storedRules, new Set(concerningRule(uncorrected, prepareRules([...storedRules.filter(rule => rule.id !== draft.id), draft]), draft.id, entry => entry.category_rule_id).map(entry => entry.id)))) : new Set<string>();
   // A manually categorized booking the draft still matches is not released, though saving may set its automatic type.
   const released = editing ? releasedByEdit(draft, storedRules, uncorrected, [...decided, ...decidedManual], retyped) : new Set<string>();
   const releasedEntries = [...uncorrected, ...manualAssignments].filter(entry => released.has(entry.id));
