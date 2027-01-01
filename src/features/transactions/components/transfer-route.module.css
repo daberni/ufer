@@ -1,0 +1,24 @@
+/* A linked transfer's accounts on two aligned lines. */
+.route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  line-height: 1.5;
+}
+.from {
+  color: var(--muted);
+  font-weight: 400;
+}
+.to {
+  color: var(--ink);
+}
+/* Shrunk to the text and raised above the row's edit overlay, so the full-name tooltip appears only over the name. */
+.name {
+  position: relative;
+  z-index: var(--layer-raised);
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

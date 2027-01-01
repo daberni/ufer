@@ -8,7 +8,7 @@ import { useState } from "react";
 import { DateValue } from "@/components/ui/date-value";
 import { money, signedMoney } from "@/lib/money";
 import { TransactionCategory, TransactionCategorySkeleton } from "@/features/transactions/components/transaction-category";
-import { TransactionTypeIcon, TransferDirection, TransferRoute, transferPair } from "@/features/transactions/components/transaction-type";
+import { AccountName, TransactionTypeIcon, TransferDirection, TransferRoute, transferPair } from "@/features/transactions/components/transaction-type";
 import { TransactionEditDialog } from "@/features/transactions/components/transaction-edit-dialog";
 import { SplitTag } from "@/features/transactions/components/transaction-split";
 import type { Category } from "@/features/categorization/types";
@@ -83,6 +83,7 @@ function TransactionRow({
   const incoming = !neutral && transaction.amount_minor > 0;
   const arriving = neutral && pair.to.currency !== pair.from.currency ? money(Math.abs(pair.to.amount_minor), pair.to.currency, locale) : null;
   const route = pair && <TransferRoute from={pair.from.account_name} to={pair.to.account_name} />;
+  const typeIcon = <span className={clsx(styles["transaction-icon"], incoming && styles["incoming"])}><TransactionTypeIcon type={transaction.type} /></span>;
   const original = originalAmount(transaction, locale);
   const subject = transaction.counterparty || transaction.description || t(`types.${transaction.type}`);
   // Without a payee the description is already the title, so it is not repeated below.
@@ -95,7 +96,8 @@ function TransactionRow({
     <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"])}>
       <th role="rowheader" scope="row" className={styles["payee"]}>
         <div className={clsx(styles["transaction-name"], !showsDescription && styles["title-only"])}>
-          <span className={clsx(styles["transaction-icon"], incoming && styles["incoming"])}><TransactionTypeIcon type={transaction.type} /></span>
+          {/* The type icon stands beside the account, or beside the payee where the list has no account column. */}
+          {viewedAccountId !== "" && typeIcon}
           <strong className={styles["name"]}>
             <button
               className={styles["edit-transaction"]}
@@ -131,8 +133,13 @@ function TransactionRow({
       </td>
       {viewedAccountId === "" && (
         <td role="cell" className={styles["account"]}>
-          {route ? <span className={styles["route"]}>{route}</span> : transaction.account_name}
-          {transfer && !route && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
+          <span className={styles["account-with-type"]}>
+            {typeIcon}
+            <span className={styles["account-lines"]}>
+              {route ?? <AccountName name={transaction.account_name} />}
+              {transfer && !route && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
+            </span>
+          </span>
           <span className={styles["account-date"]}><DateValue value={transaction.date} /></span>
         </td>
       )}
@@ -198,6 +205,7 @@ export function TransactionListSkeleton({ rows, showsAccount }: {
     payee: skeletonPayees[index % skeletonPayees.length],
     description: skeletonDescriptions[index % skeletonDescriptions.length]
   }));
+  const typeIcon = <span className={clsx(styles["transaction-icon"], ui["skeleton"])} />;
 
   return (
     <div className={styles["table-scroll"]}>
@@ -208,7 +216,7 @@ export function TransactionListSkeleton({ rows, showsAccount }: {
             <tr key={index} className={styles["row"]}>
               <th scope="row" className={styles["payee"]}>
                 <div className={styles["transaction-name"]}>
-                  <span className={clsx(styles["transaction-icon"], ui["skeleton"])} />
+                  {!showsAccount && typeIcon}
                   <strong className={styles["name"]}>
                     <span className={ui["skeleton"]}>{placeholder.payee}</span>
                   </strong>
@@ -222,7 +230,15 @@ export function TransactionListSkeleton({ rows, showsAccount }: {
               </td>
               {showsAccount && (
                 <td className={styles["account"]}>
-                  <span className={ui["skeleton"]}>Everyday account</span>
+                  <span className={styles["account-with-type"]}>
+                    {typeIcon}
+                    <span className={styles["account-lines"]}>
+                      <span className={ui["skeleton"]}>Everyday account</span>
+                    </span>
+                  </span>
+                  <span className={styles["account-date"]}>
+                    <span className={ui["skeleton"]}>16 Nov</span>
+                  </span>
                 </td>
               )}
               <td className={styles["date"]}>
