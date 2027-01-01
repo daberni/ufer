@@ -10,7 +10,7 @@ import { stubCssModules } from "./fixtures/css-modules";
 
 stubCssModules();
 
-// A categorized transfer keeps its category picker; an uncategorized one shows its type instead.
+// A categorized transfer keeps its category picker; an uncategorized one shows neither a picker nor its type there.
 const savings = {
   id: "synthetic-savings",
   name: "Synthetic savings goal",
@@ -60,6 +60,14 @@ const transfer: Transaction = {
   }
 };
 
+const expense: Transaction = {
+  ...transfer,
+  id: "expense-row",
+  counterparty: "Synthetic market",
+  type: "expense",
+  counterpart: null
+};
+
 test("editing a row opens its dialog and restores focus without turning category interactions into editing", async context => {
   const environment = browser(context);
 
@@ -79,7 +87,7 @@ test("editing a row opens its dialog and restores focus without turning category
     }
   }, createElement(TransactionList, {
     viewedAccountId: "",
-    transactions: [transfer],
+    transactions: [transfer, expense],
     categories: [savings]
   }))));
   const row = screen.getAllByRole("row")[1];
@@ -87,7 +95,7 @@ test("editing a row opens its dialog and restores focus without turning category
     name: "Edit transaction: Synthetic savings"
   });
 
-  fireEvent.focus(within(row).getByRole("combobox"));
+  fireEvent.focus(within(screen.getAllByRole("row")[2]).getByRole("combobox"));
   assert.equal(screen.queryByRole("dialog"), null);
 
   edit.focus();
@@ -150,7 +158,7 @@ test("a linked transfer keeps its leg's sign on an account page and shows the ar
   const accountRow = accountPage.getAllByRole("row")[1];
 
   assert.match(within(accountRow).getAllByRole("cell").at(-1)?.textContent ?? "", /^\+€350\.00/);
-  assert.match(within(accountRow).getAllByRole("cell")[0].textContent ?? "", /Synthetic checking to Synthetic savings$/);
+  assert.match(within(accountRow).getAllByRole("cell")[0].textContent ?? "", /^TransferSynthetic checking to Synthetic savings/);
   accountPage.unmount();
 
   const crossAccount = render(withQueryClient(environment.queryClient, createElement(TransactionRuleProvider, {
@@ -183,7 +191,7 @@ for (const archived of [{
     }, createElement(TransactionList, {
       viewedAccountId: "",
       transactions: [{
-        ...transfer,
+        ...expense,
         ...archived
       }],
       categories: [savings]
@@ -197,7 +205,7 @@ for (const archived of [{
   });
 }
 
-test("an uncategorized transfer shows its type instead of a category picker, since it never counts in reports", async context => {
+test("a transfer leaves the category cell empty and names its type once, even with a category, since it never counts in reports", async context => {
   const environment = browser(context);
   const { TransactionList } = await import("../src/features/transactions/components/transaction-list");
   const { TransactionRuleProvider } = await import("../src/features/transactions/components/transaction-rule-provider");
@@ -207,18 +215,16 @@ test("an uncategorized transfer shows its type instead of a category picker, sin
     }
   }, createElement(TransactionList, {
     viewedAccountId: "",
-    transactions: [{
-      ...transfer,
-      category_id: null
-    }],
+    transactions: [transfer],
     categories: [savings]
   }))));
   const row = screen.getAllByRole("row")[1];
 
   assert.equal(within(row).queryByRole("combobox"), null);
-  assert.ok(within(row).getByRole("cell", {
+  assert.equal(within(row).getAllByRole("cell")[0].textContent, "");
+  assert.equal(within(row).getAllByRole("img", {
     name: "Transfer"
-  }));
+  }).length, 1);
 });
 
 test("a transactions list filtered to one account keeps that account's signed leg and currency of a cross-currency transfer", async context => {
@@ -247,15 +253,21 @@ test("a transactions list filtered to one account keeps that account's signed le
     }
   }, createElement(TransactionList, {
     viewedAccountId: "savings",
-    transactions: [incoming],
+    transactions: [incoming, {
+      ...expense,
+      account_id: "savings",
+      account_name: "Synthetic savings"
+    }],
     categories: [savings]
   }))));
-  const row = screen.getAllByRole("row")[1];
+  const [, row, expenseRow] = screen.getAllByRole("row");
 
-  assert.match(within(row).getAllByRole("cell").at(-1)?.textContent ?? "", /^\+\$400\.00$/);
-  // All rows belong to the filtered account, so the account column is left out and the route sits below the category.
-  assert.equal(screen.queryByRole("columnheader", {
-    name: "Account"
-  }), null);
-  assert.match(within(row).getAllByRole("cell")[0].textContent ?? "", /Synthetic checking to Synthetic savings$/);
+  // The date below the amount shows only in a narrow table.
+  assert.match(within(row).getAllByRole("cell").at(-1)?.textContent ?? "", /^\+\$400\.00Sep 2, 2026$/);
+  // All rows belong to the filtered account, so one column holds the type icon with a transfer's route or the category instead of repeating the account.
+  assert.deepEqual(screen.getAllByRole("columnheader").map(header => header.textContent), ["Payee / description", "Category / account", "Date", "Amount"]);
+  assert.match(within(row).getAllByRole("cell")[0].textContent ?? "", /^TransferSynthetic checking to Synthetic savings/);
+  assert.equal(within(row).queryByRole("combobox"), null);
+  assert.ok(within(within(expenseRow).getAllByRole("cell")[0]).getByRole("combobox"));
+  assert.equal(within(expenseRow).queryByText("Synthetic savings"), null);
 });

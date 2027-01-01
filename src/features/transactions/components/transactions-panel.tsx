@@ -156,7 +156,7 @@ export function TransactionsPanel(props: Props) {
         <TransactionRuleProvider fallbackFocus={headingRef}>
           {list.status === "pending" || categories.status === "pending" ? (
             <AreaPlaceholder area={pendingTogether(list, categories)} failureTitle={t("loadFailed")}>
-              {view === "overview" ? <TransactionListSkeleton rows={recentTransactions} showsAccount /> : <TransactionPageSkeleton showsAccount={viewedAccountId === ""} />}
+              {view === "overview" ? <TransactionListSkeleton rows={recentTransactions} viewedAccountId={viewedAccountId} /> : <TransactionPageSkeleton viewedAccountId={viewedAccountId} />}
             </AreaPlaceholder>
           ) : (
             <TransactionPages
@@ -266,14 +266,14 @@ export function TransactionPagination({
 }
 
 // Takes the place of a full page and its pagination; a period with fewer transactions ends earlier.
-function TransactionPageSkeleton({ showsAccount }: {
-  showsAccount: boolean
+function TransactionPageSkeleton({ viewedAccountId }: {
+  viewedAccountId: string
 }) {
   const t = useTranslations("transactions.panel");
 
   return (
     <>
-      <TransactionListSkeleton rows={transactionPageSize} showsAccount={showsAccount} />
+      <TransactionListSkeleton rows={transactionPageSize} viewedAccountId={viewedAccountId} />
       <div className={styles["pagination"]}>
         <span className={ui["skeleton"]}>1–50 of 120</span>
         <button className={clsx(styles["button"], ui["small"], ui["skeleton"])} type="button" disabled>{t("previous")}</button>
