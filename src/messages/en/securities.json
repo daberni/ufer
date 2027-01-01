@@ -137,6 +137,7 @@
     "isinLength": "Enter a 12-character ISIN."
   },
   "bookingTrade": {
+    "cashBooking": "Cash booking",
     "trade": "Trade",
     "depot": "Depot",
     "tradeDate": "Trade date",

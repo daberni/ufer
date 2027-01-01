@@ -25,7 +25,6 @@
       "date": "Datum",
       "amount": "Betrag"
     },
-    "trade": "{side, select, buy {Kauf} other {Verkauf}} {quantity} × {security}",
     "originalAmount": "{amount} ursprünglich",
     "edit": "Buchung bearbeiten: {subject}",
     "noDescription": "Kein Verwendungszweck",

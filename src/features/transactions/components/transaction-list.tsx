@@ -9,8 +9,6 @@ import { DateValue } from "@/components/ui/date-value";
 import { money, signedMoney } from "@/lib/money";
 import { TransactionCategory, TransactionCategorySkeleton } from "@/features/transactions/components/transaction-category";
 import { TransactionTypeIcon, TransferDirection, TransferRoute, transferPair } from "@/features/transactions/components/transaction-type";
-import { TransactionTypeLabel } from "@/features/transactions/components/transaction-type-label";
-import { formatQuantity } from "@/features/securities/components/holding-format";
 import { TransactionEditDialog } from "@/features/transactions/components/transaction-edit-dialog";
 import { SplitTag } from "@/features/transactions/components/transaction-split";
 import type { Category } from "@/features/categorization/types";
@@ -86,18 +84,9 @@ function TransactionRow({
   const arriving = neutral && pair.to.currency !== pair.from.currency ? money(Math.abs(pair.to.amount_minor), pair.to.currency, locale) : null;
   const route = pair && <TransferRoute from={pair.from.account_name} to={pair.to.account_name} />;
   const original = originalAmount(transaction, locale);
-  const trade = transaction.trade;
-  // A trade's cash side leads with the trade itself; its own entry names the brokerage account below, a linked bank booking keeps its bank text there.
-  const tradeTitle = trade && t("list.trade", {
-    side: trade.side,
-    quantity: formatQuantity(trade.quantity_micros, locale),
-    security: trade.security_name
-  });
-  const tradeDetail = trade && (trade.entry_owned ? trade.account_name : transaction.counterparty || transaction.description);
-  const subject = tradeTitle || transaction.counterparty || transaction.description || t(`types.${transaction.type}`);
-  const detail = (trade ? tradeDetail : transaction.description) ?? "";
+  const subject = transaction.counterparty || transaction.description || t(`types.${transaction.type}`);
   // Without a payee the description is already the title, so it is not repeated below.
-  const showsDescription = trade ? Boolean(tradeDetail) : Boolean(transaction.counterparty) || !transaction.description;
+  const showsDescription = Boolean(transaction.counterparty) || !transaction.description;
   // Transfers, balance entries and trade legs never count in reports, so without a category they show their type rather than "Uncategorized".
   const transfer = transaction.type === "transfer";
   const showsType = !countedTransactionTypes.includes(transaction.type) && transaction.category_id === null && !transaction.split;
@@ -122,8 +111,8 @@ function TransactionRow({
             </button>
           </strong>
           {showsDescription ? (
-            <Tooltip text={detail} describes={false} onlyWhenTruncated>
-              {trigger => <span {...trigger} className={styles["description"]}>{detail || t("list.noDescription")}</span>}
+            <Tooltip text={transaction.description} describes={false} onlyWhenTruncated>
+              {trigger => <span {...trigger} className={styles["description"]}>{transaction.description || t("list.noDescription")}</span>}
             </Tooltip>
           ) : (
             <>
@@ -135,7 +124,7 @@ function TransactionRow({
         {editing && <TransactionEditDialog transaction={transaction} close={() => setEditing(false)} />}
       </th>
       <td role="cell" className={styles["category"]}>
-        {showsType && <TransactionTypeLabel type={transaction.type} />}
+        {showsType && <span className={styles["type-label"]}>{t(`types.${transaction.type}`)}</span>}
         {!showsType && (transaction.split ? <SplitTag transaction={transaction} split={transaction.split} /> : <TransactionCategory categories={categories} transaction={transaction} />)}
         {/* Without the account column, a transfer names its route below the category. */}
         {viewedAccountId !== "" && transfer && <span className={styles["counterpart"]}>{route ?? <TransferDirection transaction={transaction} />}</span>}

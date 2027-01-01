@@ -137,6 +137,7 @@
     "isinLength": "Gib eine 12-stellige ISIN ein."
   },
   "bookingTrade": {
+    "cashBooking": "Geldbuchung",
     "trade": "Trade",
     "depot": "Depot",
     "tradeDate": "Handelstag",

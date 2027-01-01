@@ -7,46 +7,62 @@
   text-transform: uppercase;
 }
 
-/* The booking's facts and the trade's share one label column, so the two lists read as one. */
-.dialog dl {
-  grid-template-columns: 7.5rem minmax(0, 1fr);
+/* The cash side as one compact row: account and date on the left, the amount right-aligned at its full width. */
+.booking {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
 }
-/* The trade list carries its column gap inside the label column. */
-.dialog .facts {
-  grid-template-columns: calc(7.5rem + var(--space-4)) minmax(0, 1fr);
+.booking .section-title {
+  margin-bottom: var(--space-1);
 }
-/* Continues the dialog's facts list in the same style, separated from it by a rule. */
-.trade {
-  margin-top: calc(var(--space-2) * -1);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border-subtle);
+.booking-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
 }
-/* The column gap lives in the label's padding, so the total's rule runs across both columns without a break. */
+.booking-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.booking-text small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.amount {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Labels left, values right-aligned, so amounts line up. */
 .facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-1) 0;
+  gap: var(--space-2) var(--space-4);
   margin: 0;
-  font-size: var(--text-sm);
 }
 .facts dt {
-  padding-right: var(--space-4);
   color: var(--muted);
 }
 .facts dd {
   margin: 0;
-  color: var(--ink-soft);
+  text-align: right;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.facts a {
-  padding: 0;
-}
 .facts .total {
-  margin-top: var(--space-2);
   padding-top: var(--space-2);
-  border-top: 1px solid var(--border-subtle);
-  color: var(--ink);
+  border-top: 1px solid var(--border);
+  color: inherit;
   font-weight: 600;
 }
 
@@ -69,10 +85,5 @@
 @media (--mobile) {
   .grid {
     display: block;
-  }
-
-  /* The depot link keeps its 44px touch target without pushing the rows around it apart. */
-  .facts a {
-    margin-block: calc((1lh - 44px) / 2);
   }
 }

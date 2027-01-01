@@ -3,7 +3,7 @@
 import ui from "../../../components/ui/primitives.module.css";
 import styles from "./booking-trade.module.css";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { clsx } from "clsx";
@@ -32,13 +32,6 @@ function microsText(micros: number) {
   const fraction = String(micros % 1_000_000).padStart(6, "0").replace(/0+$/, "");
 
   return fraction ? `${whole}.${fraction}` : String(whole);
-}
-
-/** Holds a trade dialog's content, so the booking's facts and the trade's line up in one label column. */
-export function TradeDialogBody({ children }: {
-  children: ReactNode
-}) {
-  return <div className={styles["dialog"]}>{children}</div>;
 }
 
 /**
@@ -90,6 +83,27 @@ export function BookingTradePanel({
   );
 }
 
+/** The settlement booking as one compact row: where and when the cash moved, and how much. The trade itself is described by the dialog title. */
+function CashBooking({ transaction }: {
+  transaction: Transaction
+}) {
+  const t = useTranslations("securities.bookingTrade");
+  const locale = useLocale();
+
+  return (
+    <section className={styles["booking"]} aria-labelledby={`${transaction.id}-cash`}>
+      <h3 id={`${transaction.id}-cash`} className={styles["section-title"]}>{t("cashBooking")}</h3>
+      <div className={styles["booking-main"]}>
+        <span className={styles["booking-text"]}>
+          <strong>{transaction.account_name}</strong>
+          <small>{dateWithYear(Temporal.PlainDate.from(transaction.date), locale)}</small>
+        </span>
+        <strong className={clsx(styles["amount"], transaction.amount_minor > 0 && ui["positive"])}>{signedMoney(transaction.amount_minor, transaction.currency, locale)}</strong>
+      </div>
+    </section>
+  );
+}
+
 function TradeSummary({
   transaction,
   trade,
@@ -111,8 +125,9 @@ function TradeSummary({
 
   return (
     <div className={ui["form"]}>
-      {/* The dialog's facts above already show the cash booking, and its title names the trade, so this section continues them without a heading or box of its own. */}
-      <section className={styles["trade"]} aria-label={t("trade")}>
+      <CashBooking transaction={transaction} />
+      <section aria-labelledby={`${trade.id}-trade`}>
+        <h3 id={`${trade.id}-trade`} className={styles["section-title"]}>{t("trade")}</h3>
         <dl className={styles["facts"]}>
           {trade.security_isin && (
             <>
@@ -155,14 +170,14 @@ function TradeSummary({
         </dl>
       </section>
       {frozen ? <p className={ui["form-hint"]}>{t("archived")}</p> : (
-        <div className={ui["form-actions"]}>
-          <button type="button" className={ui["danger-button"]} onClick={remove}>
-            {trade.entry_owned ? <Trash2 size={15} aria-hidden="true" /> : <Unlink size={15} aria-hidden="true" />}
-            {trade.entry_owned ? t("delete") : t("unlink")}
-          </button>
-          <button type="button" className={clsx(ui["button"], ui["primary"])} onClick={edit}>
+        <div className={ui["button-group"]}>
+          <button type="button" className={ui["button"]} onClick={edit}>
             <Pencil size={15} aria-hidden="true" />
             {t("edit")}
+          </button>
+          <button type="button" className={ui["button"]} onClick={remove}>
+            {trade.entry_owned ? <Trash2 size={15} aria-hidden="true" /> : <Unlink size={15} aria-hidden="true" />}
+            {trade.entry_owned ? t("delete") : t("unlink")}
           </button>
         </div>
       )}
@@ -217,6 +232,7 @@ function TradeCorrectionForm({
         tax: tax.trim() || "0"
       }))}
     >
+      <CashBooking transaction={transaction} />
       <h3 className={styles["section-title"]}>{t("correctTitle")}</h3>
       <div className={styles["grid"]}>
         <label>
@@ -299,7 +315,7 @@ function TradeCorrectionForm({
         })}
       </p>
       <FormError failure={error} />
-      <div className={ui["form-actions"]}>
+      <div className={ui["button-group"]}>
         <button
           type="button"
           className={ui["button"]}
@@ -388,7 +404,7 @@ function RemoveTrade({
         <li>{trade.entry_owned ? t("recordAgain") : t("recordAgainFromBooking")}</li>
       </ul>
       <FormError failure={remove.error ? toFailure(remove.error) : null} />
-      <div className={ui["form-actions"]}>
+      <div className={ui["button-group"]}>
         <button
           type="button"
           className={ui["button"]}
