@@ -127,3 +127,37 @@ test("switching the account closes its open dialog and the next entry uses the n
   assert.equal(requests("accounts/cash/transactions").length, 1);
   assert.equal(requests("accounts/savings/transactions").length, 0);
 });
+
+test("only accounts that accept a file import offer one", async context => {
+  const {
+    screen,
+    actions
+  } = await renderActions(context);
+  const offersImport = () => screen.queryByRole("button", {
+    name: "Import file"
+  }) !== null;
+
+  assert.ok(offersImport());
+
+  screen.rerender(actions({
+    ...selected,
+    id: "synced",
+    provider: "enable_banking",
+    requisition_id: "connection"
+  }));
+  assert.ok(offersImport());
+
+  screen.rerender(actions({
+    ...selected,
+    id: "archived",
+    archived_at: "2026-09-02T10:00:00.000Z"
+  }));
+  assert.equal(offersImport(), false);
+
+  screen.rerender(actions({
+    ...selected,
+    id: "portfolio",
+    kind: "brokerage"
+  }));
+  assert.equal(offersImport(), false);
+});

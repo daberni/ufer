@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Temporal } from "temporal-polyfill";
-import { Archive, ArchiveRestore, ArrowRight, Link2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDownToLine, ArrowRight, Link2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toFailure } from "@/client/api";
 import { ActionFeedback } from "@/components/ui/action-feedback";
 import { ActionMenu, MenuItem, MenuLink } from "@/components/ui/action-menu";
@@ -26,12 +26,15 @@ type Dialog = "edit" | "reconnect" | "connect" | "close" | "delete" | null;
 export function AccountMenu({
   account,
   addTransaction,
-  addLabel
+  addLabel,
+  importFile
 }: {
   account: Account;
   /** Offered as the first entry on phones, where the heading shows no separate "Add transaction" button. */
   addTransaction?: () => void;
   addLabel?: string;
+  /** Offered on phones below adding a transaction, where the heading shows no separate "Import file" button. */
+  importFile?: () => void;
 }) {
   const t = useTranslations("accounts.menu");
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -62,6 +65,11 @@ export function AccountMenu({
         {addTransaction && (
           <MenuItem icon={<Plus size={15} aria-hidden="true" />} phoneOnly onSelect={addTransaction}>
             {addLabel ?? t("addTransaction")}
+          </MenuItem>
+        )}
+        {importFile && (
+          <MenuItem icon={<ArrowDownToLine size={15} aria-hidden="true" />} phoneOnly onSelect={importFile}>
+            {t("importFile")}
           </MenuItem>
         )}
         <MenuItem icon={<Pencil size={15} aria-hidden="true" />} onSelect={() => setDialog("edit")}>
