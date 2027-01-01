@@ -85,6 +85,8 @@
   font-size: var(--text-xs);
   font-weight: 400;
   color: var(--muted);
+  /* Long account names wrap inside their column instead of painting over the next one. */
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 .row > * {
