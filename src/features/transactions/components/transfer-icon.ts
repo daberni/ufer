@@ -1,15 +1,22 @@
 import { createLucideIcon } from "lucide-react";
 
-// Money moving between the user's own accounts, drawn like the route bracket of a linked transfer: a corner at the source leading down into an arrow at the target.
+// Money moving between the user's own accounts: a dot at the source, a rounded line down and an arrow into the target. The dot and the arrow are 14 of the 24 units apart, which the transfer route relies on to place them beside its two lines.
 export const TransferIcon = createLucideIcon({
   name: "transfer",
   node: [
-    ["path", {
-      d: "M15 3H7v11a4 4 0 0 0 4 4h9",
-      key: "bracket"
+    ["circle", {
+      cx: "18",
+      cy: "5",
+      r: "1.5",
+      fill: "currentColor",
+      key: "source"
     }],
     ["path", {
-      d: "m16 14 4 4-4 4",
+      d: "M18 5h-7a6 6 0 0 0-6 6v2a6 6 0 0 0 6 6h9",
+      key: "line"
+    }],
+    ["path", {
+      d: "m16.5 15.5 3.5 3.5-3.5 3.5",
       key: "arrow"
     }]
   ]
