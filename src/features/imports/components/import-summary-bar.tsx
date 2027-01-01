@@ -70,6 +70,11 @@ export function ImportSummaryBar({
           count: prepared.skipped
         })}</p>
       )}
+      {summary && summary.zeroAmountLines.length > 0 && (
+        <p className={ui["form-hint"]}>{t("zeroAmount", {
+          count: summary.zeroAmountLines.length
+        })}</p>
+      )}
       {summary && summary.createdCategories.length > 0 && (
         <p className={ui["form-hint"]}>{t("newCategories", {
           categories: summary.createdCategories.join(", ")

@@ -142,6 +142,8 @@ export type MappedImportResult = {
     reason: DuplicateReason;
   }[];
   errors: RowError[];
+  /** Rows of exactly 0, which move no money and are left out. */
+  zeroAmountLines: number[];
   /** CSV category names without a matching category or choice; their rows are categorized by rules. */
   unknownCategories: string[];
   /** Categories created for "create" choices; with `confirmed` they were saved. */
@@ -169,6 +171,7 @@ async function checkAndImport(input: z.infer<typeof mappedImportInput>, now: Tem
   const unknownCategories = new Set<string>();
   const latestDate = today(now);
   const repeatedIds = repeatedIdLines(input.rows, targets);
+  const zeroAmountLines: number[] = [];
 
   for (const item of input.rows) {
     const destination = targets.get(item.source);
@@ -195,6 +198,14 @@ async function checkAndImport(input: z.infer<typeof mappedImportInput>, now: Tem
       return category;
     };
     const amount = minorUnits(item.amount, destination.currency);
+
+    // A booking line of exactly 0, such as a quarterly interest notice, moves no money; bank sync skips it the same way.
+    if (amount === 0) {
+      zeroAmountLines.push(item.line);
+
+      continue;
+    }
+
     const parts = item.parts ? splitParts(item, amount, destination.currency, resolveCategory) : null;
     // Tags the server cannot take as a split leave an ordinary booking that keeps them in its description.
     const description = item.parts && !parts ? withSplitTags(item.description, item.tags ?? "").slice(0, 2000) : item.description;
@@ -256,6 +267,7 @@ async function checkAndImport(input: z.infer<typeof mappedImportInput>, now: Tem
       reason
     })).sort((left, right) => left.line - right.line),
     errors,
+    zeroAmountLines,
     unknownCategories: [...unknownCategories].sort(),
     createdCategories,
     toleranceDays: duplicateDateToleranceDays

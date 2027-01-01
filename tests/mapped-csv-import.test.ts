@@ -2356,3 +2356,46 @@ test("a confirmed import that fails releases the sync lease, so the next import 
   assert.equal((await importMappedRows(payload, now)).newRows, 1);
   assert.equal((await db.select().from(schema.leases)).length, 0);
 });
+
+test("skips rows of exactly 0 from a CSV, such as interest notices, and reports them as left out", async context => {
+  const db = await isolatedDatabase(context);
+  const account = await manualAccount("Synthetic depot");
+  const settings: CsvSettings = {
+    encoding: "utf-8",
+    delimiter: ";",
+    decimal: ",",
+    dateFormat: "DD.MM.YYYY"
+  };
+  const { rows } = mapRows([["31.03.2026", "Zinsabschluss 01.01.2026 -31.03.2026", "0,00"], ["17.01.2026", "Thesaurierung", "-160,40"], ["02.01.2026", "Zinsabschluss 01.10.2025 -31.12.2025", "-0,00"]], {
+    ...emptyMapping,
+    date: 0,
+    description: 1,
+    amount: 2
+  }, settings, importMessages);
+  const payload = {
+    import_id: importId,
+    rows: assignOccurrences(rows, () => account.id),
+    targets: [{
+      source: "",
+      account_id: account.id
+    }]
+  };
+  const checked = await importMappedRows({
+    ...payload,
+    confirm: false
+  }, now);
+
+  assert.equal(checked.newRows, 1);
+  assert.deepEqual(checked.zeroAmountLines, [2, 4]);
+  assert.deepEqual(checked.errors, []);
+
+  const confirmed = await importMappedRows({
+    ...payload,
+    confirm: true
+  }, now);
+  const saved = await db.select().from(schema.transactions);
+
+  assert.equal(confirmed.newRows, 1);
+  assert.deepEqual(confirmed.zeroAmountLines, [2, 4]);
+  assert.deepEqual(saved.map(transaction => transaction.amount_minor), [-16040]);
+});
