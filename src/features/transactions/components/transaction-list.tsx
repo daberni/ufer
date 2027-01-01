@@ -10,7 +10,6 @@ import { money, signedMoney } from "@/lib/money";
 import { TransactionCategory, TransactionCategorySkeleton } from "@/features/transactions/components/transaction-category";
 import { AccountName, TransactionTypeIcon, TransferDirection, TransferRoute, transferPair } from "@/features/transactions/components/transaction-type";
 import { formatQuantity } from "@/features/securities/components/holding-format";
-import { TransferIcon } from "@/features/transactions/components/transfer-icon";
 import { TransactionEditDialog } from "@/features/transactions/components/transaction-edit-dialog";
 import { SplitTag } from "@/features/transactions/components/transaction-split";
 import type { Category } from "@/features/categorization/types";
@@ -140,12 +139,7 @@ function TransactionRow({
         {transaction.split && <SplitTag transaction={transaction} split={transaction.split} />}
         {!transaction.split && categorizable && <TransactionCategory categories={categories} transaction={transaction} />}
         {/* Without the account column, a transfer names its route here, below its category if it has one. */}
-        {viewedAccountId !== "" && transfer && (
-          <span className={clsx(styles["counterpart"], route && styles["counterpart-route"])}>
-            {route && <TransferIcon size={14} aria-hidden="true" />}
-            {route ?? <TransferDirection transaction={transaction} />}
-          </span>
-        )}
+        {viewedAccountId !== "" && transfer && <span className={styles["counterpart"]}>{route ?? <TransferDirection transaction={transaction} />}</span>}
       </td>
       {viewedAccountId === "" && (
         <td role="cell" className={styles["account"]}>

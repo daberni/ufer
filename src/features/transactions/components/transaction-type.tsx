@@ -55,7 +55,7 @@ export function transferPair(transaction: Transaction) {
   };
 }
 
-/** A linked transfer as its source account above its target account, the same on both accounts' rows; the transfer icon beside it shows the direction. */
+/** A linked transfer as its source account above its target account, the same on both accounts' rows; the row's type icon shows the direction. */
 export function TransferRoute({ from, to }: {
   from: string;
   to: string;
