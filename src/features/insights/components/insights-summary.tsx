@@ -18,6 +18,8 @@ import type { Insights, NetWorthChangeComparison } from "@/features/insights/typ
 type Props = {
   insights: Area<Insights>;
   netWorthChange: Area<NetWorthChangeComparison>;
+  /** The account the insights are narrowed to, whose balance change replaces the net-worth change; empty for every account. */
+  account: string;
 };
 
 /** Whether a rise is good news: more income, savings or net worth is, more expenses are not. */
@@ -36,7 +38,8 @@ function tone(change: number, direction: Direction) {
 /** Income, expenses, savings and net-worth change of the selected range, each against the previous interval over the same number of days. */
 export function InsightsSummary({
   insights,
-  netWorthChange
+  netWorthChange,
+  account
 }: Props) {
   const t = useTranslations("insights.summary");
   const locale = useLocale();
@@ -100,7 +103,7 @@ export function InsightsSummary({
         failureTitle={t("failure")}
       />
       <Figure
-        label={t("netWorthChange")}
+        label={t(account ? "balanceChange" : "netWorthChange")}
         value={netWorth?.current === null || netWorth === undefined ? "–" : signedMoney(netWorth.current, netWorth.currency, locale)}
         detail={netWorth && netWorth.current !== null && netWorth.previous !== null ? t("change", {
           amount: signedMoney(netWorth.current - netWorth.previous, netWorth.currency, locale)

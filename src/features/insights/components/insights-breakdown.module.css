@@ -21,7 +21,7 @@
 .grouping-input {
   composes: interval-input from "../../../components/ui/period-bar.module.css";
 }
-/* While a category is selected the choice keeps its place but only lists categories. */
+/* While an account or category is selected the choice keeps its place but only lists categories. */
 .groupings:disabled {
   opacity: 0.55;
 }

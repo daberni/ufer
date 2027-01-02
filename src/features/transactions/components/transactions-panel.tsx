@@ -9,13 +9,14 @@ import styles from "./transactions-panel.module.css";
 import { ArrowDownToLine, ArrowRight, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { Empty } from "@/components/ui/empty-state";
 import { TransactionRuleProvider } from "./transaction-rule-provider";
+import { AccountFilter } from "./account-filter";
 import { NoMatchingTransactions } from "./no-matching-transactions";
 import { TransactionList, TransactionListSkeleton } from "@/features/transactions/components/transaction-list";
 import { ManualTransactionDialog } from "@/features/transactions/components/manual-transaction-dialog";
 import { activeAccounts, bookableManualAccounts, useAccounts } from "@/features/accounts/queries";
 import { ImportFileDialog } from "@/features/imports/components/import-file-dialog";
 import { useFileDropTarget } from "@/features/imports/components/file-drop-area";
-import { setAccountFilter, setCategoryFilter, setTypeFilter, setPage, setSearch, useAccountFilter, useCategoryFilter, useTypeFilter, useAllTransactionsHref, useSearchFilter } from "@/client/use-app-url";
+import { setCategoryFilter, setTypeFilter, setPage, setSearch, useAccountFilter, useCategoryFilter, useTypeFilter, useAllTransactionsHref, useSearchFilter } from "@/client/use-app-url";
 import { Select } from "@/components/ui/select";
 import { anyCategory, CategoryPicker, type CategoryPickerValue } from "@/features/categorization/components/category-picker";
 import { useSearchDraft } from "@/features/transactions/use-search-draft";
@@ -292,25 +293,13 @@ function TransactionFilters({
   filterAccounts: Account[];
 }) {
   const t = useTranslations("transactions");
-  const accountFilter = useAccountFilter();
   const categoryFilter = useCategoryFilter();
   const typeFilter = useTypeFilter();
 
   return (
     <div className={styles["filters"]}>
       <TransactionSearch />
-      <Select
-        aria-label={t("filters.account")}
-        value={accountFilter}
-        onChange={event => setAccountFilter(event.target.value)}
-      >
-        <option value="">{t("filters.allAccounts")}</option>
-        {filterAccounts.map(account => (
-          <option key={account.id} value={account.id}>
-            {account.name}
-          </option>
-        ))}
-      </Select>
+      <AccountFilter accounts={filterAccounts} />
       <Select aria-label={t("filters.type")} value={typeFilter} onChange={event => setTypeFilter(event.target.value)}>
         <option value="">{t("filters.allTypes")}</option>
         {transactionTypes.map(type => <option key={type} value={type}>{t(`types.${type}`)}</option>)}

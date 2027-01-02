@@ -8,6 +8,7 @@
     "expenses": "Expenses",
     "saved": "Saved",
     "netWorthChange": "Net-worth change",
+    "balanceChange": "Balance change",
     "change": "{amount}",
     "changeWithRate": "{amount} · {percent}",
     "savedChange": "{amount} · was {rate}",
@@ -25,7 +26,8 @@
       "year": "year",
       "custom": "period"
     },
-    "average": "Average"
+    "average": "Average",
+    "emptySelection": "No income or expenses in this selection."
   },
   "breakdown": {
     "noIncome": "No income in this period.",

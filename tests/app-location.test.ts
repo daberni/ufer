@@ -43,6 +43,13 @@ test("the transaction list filters apply only to the transactions view", () => {
   }), "/transactions?period=2026-10");
 });
 
+test("the insights share the transaction list's account filter but none of its other filters", () => {
+  const params = new URLSearchParams("range=2026-Q3&search=rent&account=acc-1&type=expense&page=2");
+  const insights = viewQuery("/insights", periodScope(params), params);
+
+  assert.deepEqual([insights.account, insights.search, insights.type, insights.page], ["acc-1", "", "", 1]);
+});
+
 test("the overview always reports on the current month and keeps the selected period for the views it links to", () => {
   const params = new URLSearchParams("period=2026-03&currency=USD");
   const scope = periodScope(params);

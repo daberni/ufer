@@ -184,6 +184,7 @@
   "filters": {
     "account": "Kontofilter",
     "allAccounts": "Alle Konten",
+    "archivedAccounts": "Archivierte Konten",
     "type": "Buchungstyp-Filter",
     "allTypes": "Alle Typen",
     "category": "Kategoriefilter",

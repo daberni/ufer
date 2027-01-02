@@ -33,6 +33,8 @@ type Props = {
   /** The hovered, focused, tapped or chosen column; without one, the selected range. */
   activeKey: string | null;
   id: string;
+  /** The account the insights are narrowed to; empty for every account. */
+  account: string;
   /** The category the insights are narrowed to; the breakdown then lists only it and offers to show all categories again. */
   category: string | null;
 };
@@ -44,6 +46,7 @@ export function InsightsBreakdown({
   insights,
   activeKey,
   id,
+  account,
   category
 }: Props) {
   const t = useTranslations("reports.breakdown");
@@ -51,11 +54,12 @@ export function InsightsBreakdown({
   const locale = useLocale();
   const selectedCurrency = useCurrency();
   const [chosenGrouping, setGrouping] = useState<BreakdownGrouping>("category");
-  // Account rows cannot be narrowed to a category, so a category filter always lists categories.
-  const grouping = category ? "category" : chosenGrouping;
+  // Account rows cannot be narrowed to a category and would repeat a selected account's totals, so either filter always lists categories.
+  const narrowed = category !== null || account !== "";
+  const grouping = narrowed ? "category" : chosenGrouping;
   const title = grouping === "account" ? tInsights("byAccount") : t("title");
-  // The grouping choice keeps its place while a category is selected, so the heading does not jump; it only lists categories then.
-  const choice = <GroupingChoice grouping={grouping} disabled={category !== null} onChange={setGrouping} />;
+  // The grouping choice keeps its place while an account or category is selected, so the heading does not jump; it only lists categories then.
+  const choice = <GroupingChoice grouping={grouping} disabled={narrowed} onChange={setGrouping} />;
 
   if (insights.status === "pending") {
     return (
@@ -102,7 +106,7 @@ export function InsightsBreakdown({
   const rowLink = (type: "income" | "expense", label: (name: string) => string) => {
     if (grouping === "category") {
       return (group: CategoryGroup): CategoryRowLink | null => group.key === "remainder" ? null : {
-        href: categoryRangeHref(column.range, currency, group.key),
+        href: categoryRangeHref(column.range, currency, account, group.key),
         label: label(group.name),
         // Narrowing the insights stays on this page, so the rows keep their place.
         scroll: false

@@ -9,11 +9,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 export async function GET(request: Request) {
-  return respond(request, () => {
-    const filters = insightsFilters(new URL(request.url).searchParams);
-
-    return readInsights(filters.range, filters.currency);
-  }, {
+  return respond(request, () => readInsights(insightsFilters(new URL(request.url).searchParams)), {
     access: "session"
   });
 }

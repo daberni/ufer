@@ -27,6 +27,8 @@ import type { ColumnSelection, Insights } from "@/features/insights/types";
 type Props = {
   range: PeriodRange;
   insights: Area<Insights>;
+  /** Whether an account or category narrows the insights, so empty columns do not mean an empty history. */
+  narrowed: boolean;
   activeKey: string | null;
   /** The column whose transactions the excerpt shows; null for the selected range, the rightmost column. */
   selectedKey: string | null;
@@ -45,6 +47,7 @@ type Props = {
 export function InsightsChart({
   range,
   insights,
+  narrowed,
   activeKey,
   selectedKey,
   onSelect,
@@ -90,6 +93,7 @@ export function InsightsChart({
         ) : (
           <ChartPlot
             insights={insights}
+            narrowed={narrowed}
             columns={visible}
             activeKey={activeKey}
             selectedKey={selectedKey}
@@ -108,6 +112,7 @@ export function InsightsChart({
 function ChartPlot({
   insights,
   columns,
+  narrowed,
   activeKey,
   selectedKey: chosenKey,
   onSelect,
@@ -229,7 +234,7 @@ function ChartPlot({
           })}
         </div>
       </div>
-      {!hasFlows && <p className={clsx(styles["chart-empty-note"], valueMask(insights.status))}>{tReports("empty")}</p>}
+      {!hasFlows && <p className={clsx(styles["chart-empty-note"], valueMask(insights.status))}>{narrowed ? t("emptySelection") : tReports("empty")}</p>}
     </>
   );
 }

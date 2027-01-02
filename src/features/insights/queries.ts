@@ -7,10 +7,11 @@ import { serializeRange, type PeriodRange } from "@/lib/period-range";
 import type { Insights, NetWorthChangeComparison } from "./types";
 import type { TransactionPage } from "@/features/transactions/types";
 
-export function useInsights(range: PeriodRange, currency: string) {
+export function useInsights(range: PeriodRange, currency: string, account: string) {
   const filters = {
     range: serializeRange(range),
-    currency
+    currency,
+    account
   };
 
   return useQuery({
@@ -20,10 +21,11 @@ export function useInsights(range: PeriodRange, currency: string) {
   });
 }
 
-export function useNetWorthChange(range: PeriodRange, currency: string) {
+export function useNetWorthChange(range: PeriodRange, currency: string, account: string) {
   const filters = {
     range: serializeRange(range),
-    currency
+    currency,
+    account
   };
 
   return useQuery({
@@ -33,14 +35,14 @@ export function useNetWorthChange(range: PeriodRange, currency: string) {
   });
 }
 
-/** The first page of bookings in the range and currency, narrowed to a category when one is given (an ID, "uncategorized" or "" for all), listed at the end of the insights. */
-export function useRangeTransactions(range: PeriodRange, currency: string, category: string, type: string) {
+/** The first page of bookings in the range and currency, narrowed to an account and a category when given (an ID, or "uncategorized" for the category; "" for all), listed at the end of the insights. */
+export function useRangeTransactions(range: PeriodRange, currency: string, account: string, category: string, type: string) {
   const filters = {
     period: "",
     range: serializeRange(range),
     currency,
     search: "",
-    account: "",
+    account,
     category,
     type,
     syncRun: "",

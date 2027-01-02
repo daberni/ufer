@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { createClient } from "@libsql/client";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { Temporal } from "temporal-polyfill";
 import { initializeDatabase } from "../src/server/database/migrations";
 import * as schema from "../src/server/database/schema";
 import type { Database } from "../src/server/database/connection";
 import { readInsights, readNetWorthChange } from "../src/features/insights/server/insights-query";
+import { insightsFilters } from "../src/features/insights/server/insights-filters";
+import { filterInsights } from "../src/features/insights/category-filter";
 import { compareCategories } from "../src/features/insights/category-comparison";
+import { HttpError } from "../src/lib/errors";
 import { changeInterval, comparisonSpans, parseRange, precedingRanges, serializeRange, shiftRange, spanToJson } from "../src/lib/period-range";
 
 // 2026-11-25 midday in the product time zone.
@@ -90,6 +94,15 @@ test("switching the interval keeps the range's point in time", () => {
   assert.equal(serializeRange(changeInterval(range("2026-Q2"), "custom", today)), "2026-04-01..2026-06-30");
 });
 
+/** The insights request for a range in euros, narrowed to an account when given. */
+function filters(value: string, accountId: string | null = null) {
+  return {
+    range: range(value),
+    currency: "EUR",
+    accountId
+  };
+}
+
 async function seed(context: TestContext) {
   const client = createClient({
     url: ":memory:"
@@ -162,7 +175,7 @@ async function seed(context: TestContext) {
 test("insights read one column per interval and compare a running month with the same days of the previous month", async context => {
   await seed(context);
 
-  const insights = await readInsights(range("2026-11"), "EUR", now);
+  const insights = await readInsights(filters("2026-11"), now);
   const october = insights.columns.at(-2);
   const november = insights.columns.at(-1);
 
@@ -180,7 +193,7 @@ test("insights read one column per interval and compare a running month with the
 test("quarter columns group whole quarters and the running quarter compares with the first days of the previous one", async context => {
   await seed(context);
 
-  const insights = await readInsights(range("2026-Q4"), "EUR", now);
+  const insights = await readInsights(filters("2026-Q4"), now);
   const q3 = insights.columns.at(-2);
 
   assert.deepEqual([q3?.start, q3?.end, q3?.income, q3?.expenses], ["2026-07-01", "2026-09-30", 300000, 35000]);
@@ -191,13 +204,13 @@ test("quarter columns group whole quarters and the running quarter compares with
 test("net-worth change covers the compared spans and is unknown for a range that has not started", async context => {
   await seed(context);
 
-  const month = await readNetWorthChange(range("2026-11"), "EUR", now);
+  const month = await readNetWorthChange(filters("2026-11"), now);
 
   // November so far: salary minus groceries minus the transfer out of the account.
   assert.equal(month.current, 310000 - 50000 - 70000);
   assert.equal(month.previous, 300000 - 40000);
 
-  const future = await readNetWorthChange(range("2027-01"), "EUR", now);
+  const future = await readNetWorthChange(filters("2027-01"), now);
 
   assert.equal(future.current, null);
   assert.equal(future.previous, null);
@@ -238,7 +251,7 @@ test("the account breakdown sums each account's counted lines and compares them 
     }
   ]);
 
-  const insights = await readInsights(range("2026-11"), "EUR", now);
+  const insights = await readInsights(filters("2026-11"), now);
   const october = insights.columns.at(-2);
   const {
     current,
@@ -271,4 +284,122 @@ test("the account breakdown sums each account's counted lines and compares them 
   } = compareCategories(current.expensesByAccount, previous.expensesByAccount);
 
   assert.deepEqual(groups.map(group => [group.key, group.amount, changes?.get(group.key)]), [["checking", 50000, 10000], ["card", 0, -8000]]);
+});
+
+/** Adds a joint account beside the checking account, with a split booking, a refund, a hidden booking and transfers between the two. */
+async function seedJointAccount(context: TestContext) {
+  const db = await seed(context);
+
+  await db.insert(schema.accounts).values({
+    id: "joint",
+    name: "Synthetic joint",
+    kind: "checking",
+    provider: "manual"
+  });
+
+  const booking = (id: string, date: string, amount: number, type: "income" | "expense" | "transfer", category: string | null = null, hidden = false): typeof schema.transactions.$inferInsert => ({
+    id,
+    account_id: "joint",
+    provider_reference: `manual:${id}`,
+    date,
+    amount_minor: amount,
+    currency: "EUR",
+    counterparty: `Example ${id}`,
+    type,
+    category_id: category,
+    suppressed_at: hidden ? "2026-11-12T00:00:00Z" : null
+  });
+
+  await db.insert(schema.transactions).values([
+    booking("joint-october", "2026-10-15", -12000, "expense", "groceries"),
+    // Beyond the 25 days November has run, so only October's column counts it.
+    booking("joint-late", "2026-10-28", -7000, "expense", "groceries"),
+    booking("joint-transfer-in", "2026-11-11", 70000, "transfer"),
+    booking("joint-split", "2026-11-12", -30000, "expense"),
+    booking("joint-refund", "2026-11-13", 1000, "expense", "groceries"),
+    booking("joint-interest", "2026-11-14", 500, "income"),
+    booking("joint-hidden", "2026-11-15", -99000, "expense", "groceries", true)
+  ]);
+  await db.insert(schema.transactionSplits).values([{
+    id: "joint-split-groceries",
+    transaction_id: "joint-split",
+    position: 0,
+    amount_minor: -18000,
+    category_id: "groceries"
+  }, {
+    id: "joint-split-rent",
+    transaction_id: "joint-split",
+    position: 1,
+    amount_minor: -12000,
+    category_id: "synthetic-rent"
+  }]);
+
+  return db;
+}
+
+test("an account narrows every flow, with its split parts and the comparison, and leaves transfers out", async context => {
+  await seedJointAccount(context);
+
+  const insights = await readInsights(filters("2026-11", "joint"), now);
+  const {
+    current,
+    previous
+  } = insights.comparison;
+  const rows = (items: {
+    categoryId: string | null;
+    amount: number
+  }[]) => items.map(row => [row.categoryId, row.amount]);
+
+  assert.deepEqual(insights.columns.slice(-3).map(column => [column.income, column.expenses]), [[0, 0], [0, 19000], [500, 29000]]);
+  assert.deepEqual([current.income, current.expenses], [500, 29000]);
+  // The refund reduces the split's grocery part; the transfer and the hidden booking never count.
+  assert.deepEqual(rows(current.expenseBreakdown), [["groceries", 17000], ["synthetic-rent", 12000]]);
+  assert.deepEqual([previous.income, previous.expenses], [0, 12000]);
+  assert.deepEqual(rows(previous.expenseBreakdown), [["groceries", 12000]]);
+  assert.deepEqual(rows(current.expensesByAccount), [["joint", 29000]]);
+
+  const groceries = filterInsights(insights, "groceries");
+
+  assert.deepEqual([groceries.comparison.current.expenses, groceries.comparison.previous.expenses], [17000, 12000]);
+});
+
+test("the accounts' figures add up to the figures without an account", async context => {
+  await seedJointAccount(context);
+
+  const [all, checking, joint] = await Promise.all([null, "checking", "joint"].map(account => readInsights(filters("2026-Q4", account), now)));
+  const spans = (insights: typeof all) => [...insights.columns, insights.comparison.current, insights.comparison.previous];
+
+  spans(all).forEach((span, index) => {
+    assert.equal(spans(checking)[index].income + spans(joint)[index].income, span.income);
+    assert.equal(spans(checking)[index].expenses + spans(joint)[index].expenses, span.expenses);
+  });
+});
+
+test("an account's balance change counts its transfers, which cancel out across accounts", async context => {
+  await seedJointAccount(context);
+
+  const joint = await readNetWorthChange(filters("2026-11", "joint"), now);
+  const checking = await readNetWorthChange(filters("2026-11", "checking"), now);
+  const all = await readNetWorthChange(filters("2026-11"), now);
+
+  assert.equal(joint.current, 70000 - 30000 + 1000 + 500);
+  assert.equal(joint.previous, -12000);
+  assert.equal(checking.current, 310000 - 50000 - 70000);
+  assert.equal(all.current, Number(joint.current) + Number(checking.current));
+});
+
+test("an archived account keeps its figures and an unknown account is rejected", async context => {
+  const db = await seedJointAccount(context);
+  const notFound = (error: unknown) => error instanceof HttpError && error.status === 404;
+
+  await db.update(schema.accounts).set({
+    archived_at: "2026-11-20T00:00:00Z"
+  }).where(eq(schema.accounts.id, "joint"));
+
+  const archived = await readInsights(insightsFilters(new URLSearchParams("range=2026-11&account=joint")), now);
+
+  assert.equal(archived.comparison.current.expenses, 29000);
+  await assert.rejects(readInsights(filters("2026-11", "missing"), now), notFound);
+  await assert.rejects(readNetWorthChange(filters("2026-11", "missing"), now), notFound);
+  assert.equal(insightsFilters(new URLSearchParams("range=2026-11&account=")).accountId, null);
 });
