@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import { TransactionRollbackError } from "drizzle-orm/errors";
+import { existingTransactions } from "@/server/database/existing-transactions";
 import { database, type DatabaseTransaction } from "@/server/database/connection";
 import { transactions } from "@/server/database/schema";
 import { HttpError } from "@/lib/errors";
@@ -35,7 +36,7 @@ export type NewManualEntry = ManualEntry & {
   categoryRuleId: string | null;
 };
 
-export type ManualEntryResult = TypeChangeResult | "not_entered" | "follows_import" | "entered" | "hidden" | "split" | "split_mismatch";
+export type ManualEntryResult = TypeChangeResult | "not_entered" | "not_deletable" | "follows_import" | "entered" | "hidden" | "split" | "split_mismatch";
 
 /** Thrown inside a write transaction to roll it back and report why a change was refused. */
 class Refused extends TransactionRollbackError {
@@ -110,14 +111,14 @@ export async function createManualTransaction(entry: NewManualEntry) {
   };
 }
 
-/** The currency of a booking entered in Ufer; undefined for an unknown booking. */
-/** The currency of a booking and whether its account is bank-linked, whose syncs also write its opening balance. */
+/** The currency of a booking, whether it was entered in Ufer and whether its account is bank-linked, whose syncs also write its opening balance; undefined for an unknown booking. */
 export async function findEntryAccount(id: string) {
   const db = await database();
   const subject = await findSubject(db, id);
 
   return subject ? {
     currency: subject.currency,
+    entered: enteredInUfer(subject),
     bankLinked: subject.account_provider !== "manual"
   } : undefined;
 }
@@ -247,7 +248,7 @@ async function reapplyRuleCategory(tx: DatabaseTransaction, id: string, category
     description: transactions.description,
     counterparty_override: transactions.counterparty_override,
     description_override: transactions.description_override
-  }).from(transactions).where(automatic).get();
+  }).from(existingTransactions).where(automatic).get();
 
   if (!booking) {
     return;
@@ -311,7 +312,7 @@ export async function recordManualBalance(tx: DatabaseTransaction, account: {
   const booked = await tx.select({
     count: sql<number>`COUNT(*)`,
     onDate: sql<number>`COALESCE(SUM(CASE WHEN ${lte(transactions.date, date)} THEN ${transactions.amount_minor} ELSE 0 END),0)`
-  }).from(transactions).where(and(eq(transactions.account_id, account.id), isNull(transactions.suppressed_at))).get();
+  }).from(existingTransactions).where(and(eq(transactions.account_id, account.id), isNull(transactions.suppressed_at))).get();
   const booking = decideManualBalance({
     count: Number(booked?.count ?? 0),
     onDate: Number(booked?.onDate ?? 0)

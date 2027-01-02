@@ -17,10 +17,10 @@ import type { ImportDraft } from "./use-import-draft";
 import { useTranslations } from "next-intl";
 import type { ImportMessages } from "@/features/imports/import-messages";
 
-type Group = "undecided" | "updates" | "new" | "errors";
+type Group = "undecided" | "updates" | "new" | "deleted" | "errors";
 
 // Possible duplicates come first: they block the import. Matches that would change nothing are a no-op and not listed.
-const groupOrder: Group[] = ["undecided", "updates", "new", "errors"];
+const groupOrder: Group[] = ["undecided", "updates", "new", "deleted", "errors"];
 
 const pageSize = 100;
 
@@ -210,7 +210,7 @@ export function MatchReview({
   );
 }
 
-/** A new row or a row error: the file's values, without a decision. */
+/** A new or skipped row or a row error: the file's values, without a decision. */
 function PlainRow({
   line,
   row,
@@ -334,12 +334,13 @@ function MatchRows({
   );
 }
 
-/** Lines per group in file order: possible duplicates, matches whose update changes something, new rows and errors. */
+/** Lines per group in file order: possible duplicates, matches whose update changes something, new rows, rows skipped because their booking was deleted, and errors. */
 function groupRows(summary: ImportDraft["summary"], rows: ReadonlyMap<number, MappedRow>) {
   const groups: Record<Group, number[]> = {
     undecided: [],
     updates: [],
     new: [],
+    deleted: [],
     errors: []
   };
 
@@ -349,6 +350,7 @@ function groupRows(summary: ImportDraft["summary"], rows: ReadonlyMap<number, Ma
 
   const matched = new Set(summary.matches.map(match => match.line));
   const failed = new Set(summary.errors.map(error => error.line));
+  const deleted = new Set(summary.deletedLines);
 
   for (const match of summary.matches) {
     if (match.kind === "possible") {
@@ -359,12 +361,13 @@ function groupRows(summary: ImportDraft["summary"], rows: ReadonlyMap<number, Ma
   }
 
   for (const line of rows.keys()) {
-    if (!matched.has(line) && !failed.has(line)) {
+    if (!matched.has(line) && !failed.has(line) && !deleted.has(line)) {
       groups.new.push(line);
     }
   }
 
   groups.new.sort((left, right) => left - right);
+  groups.deleted = [...deleted].sort((left, right) => left - right);
   groups.errors = [...failed].sort((left, right) => left - right);
 
   return groups;

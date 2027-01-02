@@ -16,9 +16,8 @@ import { validateLiability } from "@/features/accounts/server/account-service";
 import { currencyAllows } from "../csv-values";
 import { importTypes, withSplitTags, maxAccountNameLength, maxCategoryLength, maxIdLength, maxSourceLength, type RowError } from "../import-rows";
 import { maxCategoryChoicesPerRequest, maxConsumedPerRequest, maxTargetsPerRequest } from "../import-batches";
-import { mappedReferencePrefix } from "@/lib/booking-references";
+import { contentReference, idReference } from "@/lib/import-reference";
 import { duplicateDateToleranceDays } from "@/lib/booking-matching";
-import { normalizeText } from "@/lib/text";
 import { rowDecisions, type DuplicateReason, type MatchedBooking, type SentRowMatch } from "../reimport-decisions";
 import type { SplitPartValues } from "@/features/transactions/server/split-repository";
 import { findImportOpening, findImportTarget, listCategoryNames, type MappedEntry, type NewImportAccount, type NewImportCategory, type OpeningBalance } from "./mapped-import-repository";
@@ -144,6 +143,8 @@ export type MappedImportResult = {
   errors: RowError[];
   /** Rows of exactly 0, which move no money and are left out. */
   zeroAmountLines: number[];
+  /** Rows whose booking a person deleted, which every later import skips. */
+  deletedLines: number[];
   /** CSV category names without a matching category or choice; their rows are categorized by rules. */
   unknownCategories: string[];
   /** Categories created for "create" choices; with `confirmed` they were saved. */
@@ -221,7 +222,7 @@ async function checkAndImport(input: z.infer<typeof mappedImportInput>, now: Tem
       line: item.line,
       accountId: destination.accountId,
       entry: {
-        reference: item.id === null ? importReference(item.date, amount, item.payee, item.description, item.occurrence) : idReference(item.id),
+        reference: item.id === null ? contentReference(item.date, amount, item.payee, item.description, item.occurrence) : idReference(item.id),
         date: item.date,
         amount,
         currency: destination.currency,
@@ -251,6 +252,7 @@ async function checkAndImport(input: z.infer<typeof mappedImportInput>, now: Tem
     undecided,
     matches,
     bookings,
+    deletedLines,
     createdCategories
   } = await classifyAndSave(planned, [...accountIds], targets, input.consumed, input.decisions, input.confirm, categories.created);
 
@@ -274,6 +276,7 @@ async function checkAndImport(input: z.infer<typeof mappedImportInput>, now: Tem
     })).sort((left, right) => left.line - right.line),
     errors,
     zeroAmountLines,
+    deletedLines: deletedLines.sort((left, right) => left - right),
     unknownCategories: [...unknownCategories].sort(),
     createdCategories,
     toleranceDays: duplicateDateToleranceDays
@@ -387,11 +390,6 @@ function rowFailure(item: z.infer<typeof row>, destination: Target | undefined, 
   }
 
   return null;
-}
-
-/** A reference from the export's ID, so a reimport recognizes the row even when its content changed. References are unique per account, so equal IDs in different accounts do not collide. */
-function idReference(id: string) {
-  return `${mappedReferencePrefix}${createHash("sha256").update(`id|${id}`).digest("hex").slice(0, 32)}`;
 }
 
 /** Lines whose ID another row for the same target account repeats; the client rejects them already, so this guards each batch. */
@@ -542,18 +540,12 @@ function splitParts(item: z.infer<typeof row>, amount: number, currency: string,
   }));
 }
 
-/** A stable reference from the row's content, so the same file imported again matches its earlier rows exactly. */
-function importReference(date: string, amount: number, payee: string, description: string, occurrence: number) {
-  const content = [date, amount, normalizeText(payee), normalizeText(description), occurrence].join("|");
-
-  return `${mappedReferencePrefix}${createHash("sha256").update(content).digest("hex").slice(0, 32)}`;
-}
-
 async function classifyAndSave(planned: PlannedRow[], accountIds: string[], targets: Map<string, Target>, consumed: z.infer<typeof matchedBooking>[], decisions: z.infer<typeof decision>[], confirm: boolean, newCategories: NewImportCategory[]) {
   const duplicates = new Map<number, DuplicateReason>();
   const matched: z.infer<typeof matchedBooking>[] = [];
   const possible: number[] = [];
   const undecided: number[] = [];
+  const deletedLines: number[] = [];
   const matches: SentRowMatch[] = [];
   const bookings: Record<string, MatchedBooking> = {};
   const decisionOf = new Map(decisions.map(item => [item.line, {
@@ -608,6 +600,7 @@ async function classifyAndSave(planned: PlannedRow[], accountIds: string[], targ
 
     possible.push(...result.possible.map(index => rows[index].line));
     undecided.push(...result.undecided.map(index => rows[index].line));
+    deletedLines.push(...result.deleted.map(index => rows[index].line));
     updatedRows += result.updated.length;
 
     Object.assign(bookings, result.bookings);
@@ -636,6 +629,7 @@ async function classifyAndSave(planned: PlannedRow[], accountIds: string[], targ
     undecided,
     matches,
     bookings,
+    deletedLines,
     createdCategories
   };
 }

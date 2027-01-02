@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, isNull, lt, lte, ne, sql, type SQL } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
+import { existingTransactions } from "@/server/database/existing-transactions";
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { accounts, transactions } from "@/server/database/schema";
 import { manualEntryPrefix } from "@/lib/booking-references";
@@ -28,7 +29,7 @@ export async function anchorOpeningBalance(tx: DatabaseTransaction, accountId: s
     id: transactions.id,
     date: transactions.date,
     amount: transactions.amount_minor
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), eq(transactions.type, "opening_balance"))).orderBy(asc(transactions.date)).get();
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), eq(transactions.type, "opening_balance"))).orderBy(asc(transactions.date)).get();
 
   if (!opening) {
     await bookOpeningBalance(tx, accountId, reported);
@@ -45,7 +46,7 @@ export async function keepBankOpeningBalanceFirst(tx: DatabaseTransaction, accou
     id: transactions.id,
     date: transactions.date,
     amount: transactions.amount_minor
-  }).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(eq(transactions.account_id, accountId), eq(transactions.type, "opening_balance"), ne(accounts.provider, "manual"))).orderBy(asc(transactions.date)).get();
+  }).from(existingTransactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(eq(transactions.account_id, accountId), eq(transactions.type, "opening_balance"), ne(accounts.provider, "manual"))).orderBy(asc(transactions.date)).get();
 
   if (opening) {
     await moveBefore(tx, accountId, opening, arrived);
@@ -61,11 +62,11 @@ async function moveBefore(tx: DatabaseTransaction, accountId: string, opening: {
     oldest: sql<string | null>`MIN(${transactions.date})`,
     // The opening balance contains only what the bank had booked by then; a booking valued earlier but booked later moves it without reducing it.
     visible: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.suppressed_at} IS NULL AND COALESCE(${transactions.booking_date},${transactions.date})<=${opening.date} THEN ${transactions.amount_minor} ELSE 0 END),0)`.mapWith(Number)
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, opening.id), lte(transactions.date, opening.date), arrived)).get() : undefined;
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, opening.id), lte(transactions.date, opening.date), arrived)).get() : undefined;
   // A stored booking a redelivery re-dated before the opening balance was already part of it: the opening balance moves before it without changing its amount.
   const redated = await tx.select({
     oldest: sql<string | null>`MIN(${transactions.date})`
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, opening.id), lt(transactions.date, opening.date))).get();
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, opening.id), lt(transactions.date, opening.date))).get();
   const oldest = [absorbed?.oldest, redated?.oldest].filter((date): date is string => Boolean(date)).sort()[0];
 
   if (oldest) {
@@ -89,7 +90,7 @@ async function bookOpeningBalance(tx: DatabaseTransaction, accountId: string, re
     oldest: sql<string | null>`MIN(${transactions.date})`,
     // The reported balance contains what the bank booked through its date, by the bank's booking date rather than the value date.
     throughDate: sql<number>`COALESCE(SUM(CASE WHEN COALESCE(${transactions.booking_date},${transactions.date})<=${reported.date} THEN ${transactions.amount_minor} ELSE 0 END),0)`.mapWith(Number)
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), isNull(transactions.suppressed_at))).get();
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), isNull(transactions.suppressed_at))).get();
   const beforeBookings = booked?.oldest ? dayBefore(booked.oldest) : reported.date;
   const id = randomUUID();
 

@@ -1,5 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
+import { existingTransactionsAs } from "@/server/database/existing-transactions";
 import { database, type Database } from "@/server/database/connection";
 import { currentMonth, periodToJson, trendMonths, type Period } from "@/lib/period";
 import { HttpError } from "@/lib/errors";
@@ -11,21 +12,21 @@ type Row = Record<string, unknown>;
 /**
  * The amounts reports count, one row per booking or part: an unsplit booking with its category, each part of a split booking with the part's category, and, when a split booking's amount changed after splitting, the difference as an uncategorized row. Every booking thus counts exactly once with its full amount, and balances keep reading the bookings themselves.
  */
-const countedLines = sql.raw(`(
+const countedLines = sql`(
   SELECT t.account_id,t.currency,t.date,t.type,t.suppressed_at,t.category_id,t.amount_minor
-  FROM transactions t
+  FROM ${existingTransactionsAs("t")}
   WHERE NOT EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id=t.id)
   UNION ALL
   SELECT t.account_id,t.currency,t.date,t.type,t.suppressed_at,s.category_id,s.amount_minor
   FROM transaction_splits s
-  JOIN transactions t ON t.id=s.transaction_id
+  JOIN ${existingTransactionsAs("t")} ON t.id=s.transaction_id
   UNION ALL
   SELECT t.account_id,t.currency,t.date,t.type,t.suppressed_at,NULL,t.amount_minor-SUM(s.amount_minor)
   FROM transaction_splits s
-  JOIN transactions t ON t.id=s.transaction_id
+  JOIN ${existingTransactionsAs("t")} ON t.id=s.transaction_id
   GROUP BY t.id
   HAVING SUM(s.amount_minor)<>t.amount_minor
-)`);
+)`;
 
 /** Counted lines in a date range: hidden bookings never count. Flows then select the types they cover. */
 function countedIn(range: SQL) {

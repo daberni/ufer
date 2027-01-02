@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { existingTransactions, notDeleted } from "@/server/database/existing-transactions";
 import { database, type DatabaseTransaction } from "@/server/database/connection";
 import { transactions } from "@/server/database/schema";
 import type { Rule, RuleAssignment, RuleText } from "@/features/categorization/server/rule-assignment";
@@ -36,7 +37,7 @@ export async function withStoredOverrides<Delivered extends Entry>(tx: DatabaseT
       reference: transactions.provider_reference,
       counterparty_override: transactions.counterparty_override,
       description_override: transactions.description_override
-    }).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, references), sql`(${transactions.counterparty_override} IS NOT NULL OR ${transactions.description_override} IS NOT NULL)`));
+    }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, references), sql`(${transactions.counterparty_override} IS NOT NULL OR ${transactions.description_override} IS NOT NULL)`));
 
     for (const row of rows) {
       overrides.set(String(row.reference), {
@@ -116,7 +117,7 @@ export async function upsertTransactions(tx: DatabaseTransaction, accountId: str
 /** Assigns a category manually; archiving freezes balances but not categories, so bookings on archived accounts take one too. */
 export async function setTransactionCategory(id: string, categoryId: string | null) {
   const db = await database();
-  const scope = and(eq(transactions.id, id), notSplit);
+  const scope = and(eq(transactions.id, id), notSplit, notDeleted);
   const [assignment] = await db.update(transactions).set({
     category_id: categoryId,
     category_source: "manual",
@@ -142,7 +143,7 @@ export async function returnTransactionToRules(id: string, assign: (rules: Rule[
     // A split booking keeps its categories in its parts.
     const returnable = await tx.select({
       id: transactions.id
-    }).from(transactions).where(and(eq(transactions.id, id), notSplit)).get();
+    }).from(existingTransactions).where(and(eq(transactions.id, id), notSplit)).get();
 
     if (!returnable) {
       return undefined;
@@ -157,7 +158,7 @@ export async function returnTransactionToRules(id: string, assign: (rules: Rule[
       category_id: transactions.category_id,
       category_source: transactions.category_source,
       category_rule_id: transactions.category_rule_id
-    }).from(transactions).where(eq(transactions.id, id)).get();
+    }).from(existingTransactions).where(eq(transactions.id, id)).get();
   });
 }
 
@@ -249,7 +250,7 @@ export async function saveTransactionDetails(
 async function isHidden(tx: DatabaseTransaction, id: string) {
   const booking = await tx.select({
     suppressed_at: transactions.suppressed_at
-  }).from(transactions).where(eq(transactions.id, id)).get();
+  }).from(existingTransactions).where(eq(transactions.id, id)).get();
 
   return Boolean(booking?.suppressed_at);
 }

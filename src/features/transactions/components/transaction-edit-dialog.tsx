@@ -131,7 +131,7 @@ function transferEdit(target: Target): TransactionEdit["transfer"] {
 type Step = "edit" | "delete" | "hide" | "trade";
 
 /**
- * Edits a transaction's type, category and, for a transfer, where it goes. A transaction entered in Ufer also edits its date, amount, payee and description and can be deleted; an imported one overrides its payee and description and can be hidden. One Save stores everything.
+ * Edits a transaction's type, category and, for a transfer, where it goes. A transaction entered in Ufer also edits its date, amount, payee and description and can be deleted; an imported one overrides its payee and description and can be hidden, and deleted when it came from a file into a manual account. One Save stores everything.
  */
 export function TransactionEditDialog({
   transaction,
@@ -389,9 +389,18 @@ function ShowAgain({
   );
 }
 
-/** What deleting a transaction entered in Ufer also changes. */
+/** What deleting a transaction also changes: for an imported one the later imports and, like for an entered one, its linked booking. */
 function deletionEffect(transaction: Transaction, t: EditTranslator) {
   const other = transaction.counterpart?.account_name;
+
+  if (!transaction.entered) {
+    const linked = transaction.counterpart?.entered ? "entered" : "imported";
+
+    return t("deleteEffectImported", {
+      linked: other ? linked : "none",
+      account: other ?? ""
+    });
+  }
 
   if (!other) {
     return t("deleteEffect");
@@ -518,6 +527,8 @@ function TransactionEditForm({
   const editsEntry = transaction.entered && !frozen;
   // On an archived account only a bank booking without a link can be hidden: a manual account's balance sums its shown bookings, and hiding ends a link.
   const hideable = imported && !frozen;
+  // Imports remember deleted rows; on a bank-linked account bookings can only be excluded, since its balance follows the bank.
+  const deletable = editsEntry || (hideable && transaction.manual_account && transaction.source === "file");
   const options = useTransferOptions(transaction.id, linkable);
   const target = chosenTarget ?? storedTarget(transaction, options.data);
   // A split booking stays income or expense, since only those count by category; the stored type stays listed.
@@ -724,7 +735,7 @@ function TransactionEditForm({
           <button className={clsx(ui["button"], ui["primary"])} disabled={pending || targetUnknown || splitBlocked || linkMissing}>
             {t("edit.save")} <Check size={16} />
           </button>
-          {editsEntry && (
+          {deletable && (
             <button
               type="button"
               className={clsx(ui["button"], styles["delete"])}

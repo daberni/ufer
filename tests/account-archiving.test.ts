@@ -19,7 +19,7 @@ import { dashboardFilters } from "../src/server/http/dashboard-filters";
 import { ValidationError } from "../src/lib/errors";
 import { listAccounts, readBalanceHistory, readNetWorth } from "../src/features/accounts/server/account-queries";
 import { archiveAccount, restoreAccount, updateManualValuation } from "../src/features/accounts/server/account-service";
-import { editManualTransaction, enterManualTransaction, hideTransaction, removeManualTransaction, transferOptions, updateTransactionCategory, updateTransactionDetails } from "../src/features/transactions/server/transaction-service";
+import { editManualTransaction, enterManualTransaction, hideTransaction, removeTransaction, transferOptions, updateTransactionCategory, updateTransactionDetails } from "../src/features/transactions/server/transaction-service";
 import { deleteCategory } from "../src/features/categorization/server/categorization-service";
 import { applyRulesToUncorrectedTransactions, createRule, updateRuleDetails } from "../src/features/transactions/server/rule-application-service";
 import { splitTransaction, unsplitTransaction } from "../src/features/transactions/server/split-service";
@@ -236,7 +236,7 @@ test("bookings on an archived account cannot be edited, deleted or linked, and a
     date: "2026-01-05",
     amount: "1.00"
   }), archived);
-  await assert.rejects(removeManualTransaction("salary"), archived);
+  await assert.rejects(removeTransaction("salary"), archived);
   await assert.rejects(updateTransactionDetails("groceries", {
     type: "transfer",
     transfer: {
@@ -262,7 +262,7 @@ test("bookings on an archived account cannot be edited, deleted or linked, and a
   assert.deepEqual(await db.select().from(schema.transactions), bookingsBefore);
 
   await restoreAccount("closed");
-  await removeManualTransaction("salary");
+  await removeTransaction("salary");
   assert.equal((await db.select().from(schema.transactions)).length, bookingsBefore.length - 1);
 });
 

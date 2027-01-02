@@ -2,7 +2,8 @@ import { keepBankOpeningBalanceFirst } from "@/features/transactions/server/open
 import { bookableAccount } from "@/features/transactions/server/booking-accounts";
 import type { ImportType } from "../import-rows";
 import { randomUUID } from "node:crypto";
-import { and, between, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, between, eq, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { existingTransactions, storedTransactions } from "@/server/database/existing-transactions";
 import { database, type DatabaseTransaction } from "@/server/database/connection";
 import { accounts, categories, transactionSplits, transactions } from "@/server/database/schema";
 import type { AccountKind } from "@/features/accounts/account-kinds";
@@ -116,7 +117,7 @@ export async function findImportTarget(id: string) {
   }).from(accounts).where(and(eq(accounts.id, id), bookableAccount)).get();
 }
 
-/** Rows that decide a new import account's opening balance: all but those the import itself saved hidden, which the shown balance never includes. */
+/** Stored rows that decide a new import account's opening balance, also those a person excluded or deleted later: all but those the import itself saved hidden, which the shown balance never includes. */
 const countedTowardOpening = sql`(${transactions.suppressed_at} IS NULL OR ${transactions.suppressed_at}<>${transactions.created_at})`;
 
 /** The opening balance an import booked on its new account under one of the given IDs, with the sum of the account's other transactions. */
@@ -126,16 +127,16 @@ export async function findImportOpening(accountId: string, ids: string[]) {
     id: transactions.id,
     date: transactions.date,
     amount: transactions.amount_minor
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.id, ids))).get();
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.id, ids))).get();
 
   if (!opening) {
     return null;
   }
 
-  // Rows a person hid later count here too: this sum identifies the import's stated balance, which they did not change. Rows hidden by the import never counted toward it.
+  // Rows a person hid or deleted later count here too: this sum identifies the import's stated balance, which they did not change. Rows hidden by the import never counted toward it.
   const others = await db.select({
     total: sql<number>`COALESCE(SUM(${transactions.amount_minor}),0)`.mapWith(Number)
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, opening.id), countedTowardOpening)).get();
+  }).from(storedTransactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, opening.id), countedTowardOpening)).get();
 
   return {
     ...opening,
@@ -143,13 +144,13 @@ export async function findImportOpening(accountId: string, ids: string[]) {
   };
 }
 
-/** Bookings that imported rows could duplicate, hidden ones included so a later import does not add them again; balance corrections are never imported rows. */
+/** Bookings that imported rows could duplicate, hidden ones included so a later import does not add them again, but not deleted ones, which only their own rows match; balance corrections are never imported rows. */
 function bookingsBetween(executor: Executor, accountId: string, from: string, to: string): Promise<StoredBooking[]> {
   // A bank booking may match on its value date or on the bank's booking date.
   const inWindow = or(between(transactions.date, from, to), between(transactions.booking_date, from, to));
   const scope = and(eq(transactions.account_id, accountId), inWindow, notInArray(transactions.type, ["opening_balance", "adjustment"]));
 
-  return executor.select(storedBooking).from(transactions).where(scope);
+  return executor.select(storedBooking).from(existingTransactions).where(scope);
 }
 
 export async function listCategoryNames() {
@@ -181,7 +182,26 @@ async function bookingsWithReferences(executor: Executor, accountId: string, ref
   for (let offset = 0; offset < references.length; offset += referenceChunkSize) {
     const chunk = references.slice(offset, offset + referenceChunkSize);
 
-    found.push(...await executor.select(storedBooking).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, chunk))));
+    found.push(...await executor.select(storedBooking).from(existingTransactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, chunk))));
+  }
+
+  return found;
+}
+
+/** The rows' references whose bookings a person deleted from the account. */
+export async function findDeletedReferences(accountId: string, entries: MappedEntry[], tx?: DatabaseTransaction) {
+  const executor: Executor = tx ?? await database();
+  const found = new Set<string>();
+
+  for (let offset = 0; offset < entries.length; offset += referenceChunkSize) {
+    const chunk = entries.slice(offset, offset + referenceChunkSize).map(entry => entry.reference);
+    const rows = await executor.select({
+      reference: transactions.provider_reference
+    }).from(storedTransactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, chunk), isNotNull(transactions.deleted_at)));
+
+    for (const row of rows) {
+      found.add(row.reference);
+    }
   }
 
   return found;
@@ -296,7 +316,7 @@ async function saveImportedParts(tx: DatabaseTransaction, inserted: {
 export async function readOpeningOthers(tx: DatabaseTransaction, accountId: string, openingId: string) {
   const others = await tx.select({
     total: sql<number>`COALESCE(SUM(${transactions.amount_minor}),0)`.mapWith(Number)
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, openingId), countedTowardOpening)).get();
+  }).from(storedTransactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, openingId), countedTowardOpening)).get();
 
   return others?.total ?? 0;
 }

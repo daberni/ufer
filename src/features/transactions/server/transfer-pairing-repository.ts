@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
+import { existingTransactions, existingTransactionsAs } from "@/server/database/existing-transactions";
 import { database, type DatabaseTransaction } from "@/server/database/connection";
 import { accounts, transactions } from "@/server/database/schema";
 import { automaticPairingDays, unambiguousPairs, type PairingCandidate } from "./transfer-pairing";
@@ -25,9 +26,9 @@ export async function pairTransfers(executor: DatabaseTransaction) {
     other_id: string;
   }>(sql`
     SELECT anchor.id AS anchor_id,anchor.amount_minor AS anchor_amount,other.id AS other_id
-    FROM transactions anchor
+    FROM ${existingTransactionsAs("anchor")}
     JOIN accounts anchor_account ON anchor_account.id=anchor.account_id
-    JOIN transactions other ON other.date BETWEEN date(anchor.date,${windowStart(automaticPairingDays)}) AND date(anchor.date,${windowEnd(automaticPairingDays)})
+    JOIN ${existingTransactionsAs("other")} ON other.date BETWEEN date(anchor.date,${windowStart(automaticPairingDays)}) AND date(anchor.date,${windowEnd(automaticPairingDays)})
       AND other.amount_minor=-anchor.amount_minor
       AND other.currency=anchor.currency
       AND other.account_id<>anchor.account_id
@@ -77,7 +78,7 @@ async function createRuleCounterparts(tx: DatabaseTransaction) {
     account_id: string;
   }>(sql`
     SELECT booking.id AS id,target.id AS account_id
-    FROM transactions booking
+    FROM ${existingTransactionsAs("booking")}
     JOIN accounts own ON own.id=booking.account_id
     JOIN accounts target ON target.id=booking.type_transfer_account_id
     WHERE target.provider='manual'
@@ -93,7 +94,7 @@ async function createRuleCounterparts(tx: DatabaseTransaction) {
     AND booking.suppressed_at IS NULL
     AND booking.amount_minor<>0
     AND NOT EXISTS (
-      SELECT 1 FROM transactions candidate
+      SELECT 1 FROM ${existingTransactionsAs("candidate")}
       WHERE candidate.account_id=target.id
       AND candidate.date BETWEEN date(booking.date,${windowStart(automaticPairingDays)}) AND date(booking.date,${windowEnd(automaticPairingDays)})
       AND candidate.amount_minor=-booking.amount_minor
@@ -104,7 +105,7 @@ async function createRuleCounterparts(tx: DatabaseTransaction) {
   `);
 
   for (const target of targets) {
-    const subject = await tx.select(subjectColumns).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(eq(transactions.id, String(target.id))).get();
+    const subject = await tx.select(subjectColumns).from(existingTransactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(eq(transactions.id, String(target.id))).get();
 
     if (subject) {
       await createCounterpart(tx, subject, String(target.account_id), "rule");

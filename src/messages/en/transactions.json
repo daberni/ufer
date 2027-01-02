@@ -64,6 +64,7 @@
     "deleteEffect": "This cannot be undone.",
     "deleteEffectKeepsLinked": "The booking on {account} stays. This cannot be undone.",
     "deleteEffectLinked": "Also deletes the booking on {account}. This cannot be undone.",
+    "deleteEffectImported": "Later imports will skip this row. {linked, select, entered {Ends the link with {account}; a booking Ufer created there for this transfer is deleted too. } imported {The booking on {account} stays. } other {}}This cannot be undone.",
     "type": "Type",
     "typeByRule": "Type set by a rule.",
     "category": "Category",

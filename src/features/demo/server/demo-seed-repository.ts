@@ -1,4 +1,5 @@
 import { and, count, eq, inArray, isNotNull, like, ne, not, notInArray, sql, or } from "drizzle-orm";
+import { storedTransactions } from "@/server/database/existing-transactions";
 import { database, type DatabaseTransaction } from "@/server/database/connection";
 import { accounts, balanceSnapshots, categories, categorizationRules, requisitions, securities, securityPrices, securitySplits, securityTrades, securityTransfers, syncRuns, transactions } from "@/server/database/schema";
 import { insertSettlementEntry, insertTrade } from "@/features/securities/server/security-repository";
@@ -67,11 +68,11 @@ async function inspectTarget(tx: DatabaseTransaction): Promise<DemoSeedTarget> {
   }).from(accounts).where(and(not(like(accounts.id, demoRows)), ne(accounts.provider, "enable_banking")));
   const manualTransactions = await tx.select({
     count: count()
-  }).from(transactions).where(and(inArray(transactions.account_id, foreignManualAccounts), notInArray(transactions.type, [...manualAccountTypes]))).get();
+  }).from(storedTransactions).where(and(inArray(transactions.account_id, foreignManualAccounts), notInArray(transactions.type, [...manualAccountTypes]))).get();
 
   const demoBookings = tx.select({
     id: transactions.id
-  }).from(transactions).where(like(transactions.account_id, demoRows));
+  }).from(storedTransactions).where(like(transactions.account_id, demoRows));
   // A trade that is not the seed's own counts when it sits on a demo account, holds a demo security or is settled through a demo booking.
   const foreignTrades = await tx.select({
     count: count()
@@ -91,7 +92,7 @@ async function inspectTarget(tx: DatabaseTransaction): Promise<DemoSeedTarget> {
 async function deleteDemoRows(tx: DatabaseTransaction) {
   const demoTransfers = tx.select({
     transfer_id: transactions.transfer_id
-  }).from(transactions).where(and(like(transactions.account_id, demoRows), isNotNull(transactions.transfer_id)));
+  }).from(storedTransactions).where(and(like(transactions.account_id, demoRows), isNotNull(transactions.transfer_id)));
 
   // A synced sandbox booking linked to a demo booking stays a transfer without a counterpart.
   await tx.update(transactions).set({
@@ -194,7 +195,7 @@ async function insertSplits(tx: DatabaseTransaction, splits: DemoSplit[]) {
   for (const split of splits) {
     const booking = await tx.select({
       id: transactions.id
-    }).from(transactions).where(and(eq(transactions.account_id, split.accountId), eq(transactions.provider_reference, split.reference))).get();
+    }).from(storedTransactions).where(and(eq(transactions.account_id, split.accountId), eq(transactions.provider_reference, split.reference))).get();
 
     if (!booking) {
       throw new Error("A demo split refers to a booking the seed did not store.");
@@ -344,7 +345,7 @@ export async function countDemoRows() {
     total: count(),
     // Opening balances and adjustments have no purpose to categorize.
     uncategorized: sql<number>`SUM(CASE WHEN ${transactions.category_id} IS NULL AND ${notInArray(transactions.type, [...manualAccountTypes])} THEN 1 ELSE 0 END)`
-  }).from(transactions).where(like(transactions.account_id, demoRows)).get();
+  }).from(storedTransactions).where(like(transactions.account_id, demoRows)).get();
   const accountCount = await db.select({
     count: count()
   }).from(accounts).where(like(accounts.id, demoRows)).get();

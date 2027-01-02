@@ -10,12 +10,14 @@ import { requireWritableManualAccount } from "./booking-accounts";
 import { categoryExists } from "@/features/categorization/server/category-repository";
 import { listRules } from "@/features/categorization/server/rule-repository";
 import { entryTransactionTypes } from "@/lib/transaction-types";
-import { createManualTransaction, deleteManualTransaction, findEntryAccount, updateManualTransaction, type ManualEntryResult } from "./manual-transaction-repository";
+import { createManualTransaction, deleteManualTransaction, findEntryAccount, refusable, updateManualTransaction, type ManualEntryResult } from "./manual-transaction-repository";
+import { markDeleted } from "./imported-transaction-repository";
+import { deletionRefusal } from "./deletion-decision";
 import { returnTransactionToRules, saveTransactionDetails, setTransactionCategory, setTransactionHidden } from "./transaction-repository";
 import { isSplit, type SplitChange } from "./split-repository";
 import { splitDecision, splitInput } from "./split-service";
 import { manualLinkDays } from "./transfer-pairing";
-import { readTransferOptions } from "./transfer-subjects";
+import { findCounterpart, findSubject, readTransferOptions } from "./transfer-subjects";
 import type { TransferTarget } from "./type-change-decision";
 import { formatCount } from "@/lib/locale";
 import { currentFormatLocale } from "@/server/http/request-locale";
@@ -106,6 +108,7 @@ const typeFailures: Record<Exclude<ManualEntryResult, "saved" | "not_found" | "h
   zero_amount: "A booking without an amount cannot be a transfer to another account.",
   created_counterpart: "Ufer created this booking for the transfer of its linked booking. Change where the transfer goes on that booking, or remove this one.",
   not_entered: "Only transactions entered in Ufer on a manual account can be edited or deleted this way.",
+  not_deletable: "Only transactions entered in Ufer or imported from a file into a manual account can be deleted. Exclude this one instead.",
   follows_import: "This booking is linked with an imported booking and keeps its date and amount. Unlink it to change them.",
   entered: "This transaction was entered in Ufer. Edit or delete it instead.",
   split: "Remove the split before changing this transaction to another type.",
@@ -284,8 +287,39 @@ async function withBankSyncLease(bankLinked: boolean, write: () => Promise<Manua
   return withLease(syncLease, "A sync is running. Change the booking after it has finished.", write);
 }
 
-export async function removeManualTransaction(id: string) {
+/** Deletes a booking a file import saved on a manual account; the decision and the write share one transaction. */
+function deleteImportedTransaction(id: string, at: string) {
+  return refusable(async tx => {
+    const subject = await findSubject(tx, id);
+
+    if (!subject) {
+      return "not_found";
+    }
+
+    const refusal = deletionRefusal(subject, await findCounterpart(tx, subject));
+
+    if (refusal) {
+      return refusal;
+    }
+
+    await markDeleted(tx, subject, at);
+
+    return "saved";
+  });
+}
+
+/** Deletes a transaction entered in Ufer or imported from a file into a manual account; later imports skip a deleted file row. */
+export async function removeTransaction(id: string, now = Temporal.Now.instant()) {
   const account = await findEntryAccount(id);
+
+  // Imports and syncs decide on the stored file bookings, so deleting one waits for both.
+  if (account && !account.entered) {
+    await requireSaved(await withLease(syncLease, "A sync or import is running. Delete the transaction after it has finished.", () => deleteImportedTransaction(id, now.toString())));
+
+    return {
+      ok: true
+    };
+  }
 
   await requireSaved(await withBankSyncLease(account?.bankLinked ?? false, () => deleteManualTransaction(id, account?.bankLinked ?? false)));
 

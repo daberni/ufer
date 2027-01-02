@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { existingTransactions } from "@/server/database/existing-transactions";
 import { database, type Database, type DatabaseTransaction } from "@/server/database/connection";
 import { securities, securityPrices, securitySplits, securityTrades, transactions } from "@/server/database/schema";
 import { resolveTransferCosts } from "../transfers";
@@ -49,7 +50,7 @@ export async function readHoldingInputs(accountIds: string[], selection: PriceSe
     // A hidden cash booking counts toward no balance, so it settles nothing either.
     cash_date: transactions.date,
     amount_minor: transactions.amount_minor
-  }).from(securityTrades).innerJoin(transactions, eq(transactions.id, securityTrades.settlement_transaction_id)).where(and(inArray(securityTrades.account_id, accountIds), isNull(transactions.suppressed_at))).orderBy(asc(securityTrades.date), asc(securityTrades.sequence));
+  }).from(securityTrades).innerJoin(existingTransactions, eq(transactions.id, securityTrades.settlement_transaction_id)).where(and(inArray(securityTrades.account_id, accountIds), isNull(transactions.suppressed_at))).orderBy(asc(securityTrades.date), asc(securityTrades.sequence));
   // No account's value can change before its earliest trade, transfer or cash booking, so a history starts there.
   const from = [...resolved.map(leg => leg.date), ...settlements.map(settlement => settlement.cash_date)].toSorted()[0] ?? "9999-12-31";
   const prices = await db.select({

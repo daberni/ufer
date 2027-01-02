@@ -661,13 +661,15 @@ test("the manual account upgrade turns balance history into transactions without
     const transactionsBefore = await originalTransactions(client, transactionColumns);
     const balancesBefore = (await client.execute("SELECT id,balance_minor FROM accounts ORDER BY id")).rows.map(row => [row.id, row.balance_minor]);
 
-    // The current cash-flow query reads the hidden-booking column and the split table of later changesets and the date column changeset 0018 renames; they exist only while the previous result is read.
+    // The current cash-flow query reads the hidden-booking and deletion columns and the split table of later changesets and the date column changeset 0018 renames; they exist only while the previous result is read.
     await client.execute("ALTER TABLE transactions ADD COLUMN suppressed_at TEXT");
+    await client.execute("ALTER TABLE transactions ADD COLUMN deleted_at TEXT");
     await client.execute("ALTER TABLE transactions RENAME COLUMN booking_date TO date");
     await client.execute("CREATE TABLE transaction_splits(transaction_id TEXT,category_id TEXT,amount_minor INTEGER)");
     const flowsBefore = await Promise.all(months.map(month => readCashFlow(monthPeriod(Temporal.PlainYearMonth.from(month)), "EUR")));
 
     await client.execute("DROP TABLE transaction_splits");
+    await client.execute("ALTER TABLE transactions DROP COLUMN deleted_at");
     await client.execute("ALTER TABLE transactions DROP COLUMN suppressed_at");
     await client.execute("ALTER TABLE transactions RENAME COLUMN date TO booking_date");
 

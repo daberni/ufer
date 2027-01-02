@@ -119,6 +119,7 @@ An item is checked only when its acceptance criterion is met and evidence is rec
 - [x] **E-02 · File imports**
   - [x] CSV with preview, column mapping and saved templates; Buxfer detection with splits; OFX, QIF and CAMT.053 ([#313](https://github.com/daberni/ufer/issues/313))
   - [x] Duplicate handling: content matching across files, reimports update matched bookings and ask about possible duplicates, excluded duplicates stay excluded ([#284](https://github.com/daberni/ufer/issues/284), [#228](https://github.com/daberni/ufer/issues/228))
+  - [x] Imported bookings on manual accounts can be deleted, and later imports skip their rows ([#507](https://github.com/daberni/ufer/issues/507))
   - [x] Balances derive from transactions; the fixed-schema balance import is retired ([#282](https://github.com/daberni/ufer/issues/282))
 - [x] **E-03 · Backup and restore**
   - [x] Offline backup verification and synthetic restore rehearsal

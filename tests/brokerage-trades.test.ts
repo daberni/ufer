@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import * as schema from "../src/server/database/schema";
 import { archiveAccount, deleteAccount } from "../src/features/accounts/server/account-service";
 import { readCashFlow } from "../src/features/reports/server/cash-flow-query";
-import { enterManualTransaction, hideTransaction, readBooking, removeManualTransaction, updateTransactionDetails } from "../src/features/transactions/server/transaction-service";
+import { enterManualTransaction, hideTransaction, readBooking, removeTransaction, updateTransactionDetails } from "../src/features/transactions/server/transaction-service";
 import { tradeCashAmount } from "../src/features/securities/trade-decisions";
 import { correctTrade, createBrokerageAccount, createSecurity, readBrokerageTrades, removeTrade } from "../src/features/securities/server/security-service";
 import { settlementCandidates } from "../src/features/securities/server/trade-settlement-service";
@@ -256,7 +256,7 @@ test("a trade's cash side cannot be edited, retyped, hidden, linked or deleted o
     }
   }), 409);
   await rejectsWith(hideTransaction(booking.id, true, now), 409);
-  await rejectsWith(removeManualTransaction(entered.id), 409);
+  await rejectsWith(removeTransaction(entered.id), 409);
 
   // A transfer of the opposite amount on another account must not link with the trade's cash side.
   const { id: incoming } = await enterManualTransaction(other, {

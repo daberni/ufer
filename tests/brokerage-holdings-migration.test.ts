@@ -1,44 +1,9 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
-import { createClient, type Client } from "@libsql/client";
-import { migrateDatabase } from "../src/server/database/migrations";
+import type { Client } from "@libsql/client";
+import { applyThrough, databaseBefore } from "./fixtures/changesets";
 
 const changeset = "0022_brokerage_holdings";
-
-async function databaseBefore(context: test.TestContext) {
-  const directory = mkdtempSync(join(tmpdir(), "ufer-before-brokerage-holdings-"));
-  const journal = JSON.parse(readFileSync("drizzle/sqlite/meta/_journal.json", "utf8"));
-  const previousEntries = journal.entries.slice(0, journal.entries.findIndex((entry: {
-    tag: string
-  }) => entry.tag === changeset));
-  const client = createClient({
-    url: ":memory:"
-  });
-
-  context.after(() => {
-    client.close();
-    rmSync(directory, {
-      recursive: true,
-      force: true
-    });
-  });
-  mkdirSync(join(directory, "meta"));
-
-  for (const entry of previousEntries) {
-    cpSync(`drizzle/sqlite/${entry.tag}.sql`, join(directory, `${entry.tag}.sql`));
-  }
-
-  writeFileSync(join(directory, "meta/_journal.json"), JSON.stringify({
-    ...journal,
-    entries: previousEntries
-  }));
-  await migrateDatabase(client, directory);
-
-  return client;
-}
 
 async function rows(client: Client, sql: string) {
   return (await client.execute(sql)).rows.map(row => ({
@@ -75,7 +40,7 @@ async function snapshot(client: Client) {
 }
 
 test("changeset 0022 keeps every account, booking, split, identifier and snapshot and their indexes", async context => {
-  const client = await databaseBefore(context);
+  const client = await databaseBefore(context, changeset);
 
   await client.batch([
     "INSERT INTO categories(id,name,color) VALUES('food','Synthetic food','#123456')",
@@ -93,7 +58,7 @@ test("changeset 0022 keeps every account, booking, split, identifier and snapsho
   const before = await snapshot(client);
   const indexes = await indexDefinitions(client);
 
-  await migrateDatabase(client);
+  await applyThrough(client, changeset);
 
   assert.deepEqual(await snapshot(client), before);
   assert.deepEqual(await indexDefinitions(client), indexes);
@@ -106,9 +71,9 @@ test("changeset 0022 keeps every account, booking, split, identifier and snapsho
 });
 
 test("changeset 0022 accepts brokerage accounts, trade bookings, securities, prices, splits and trades and enforces their constraints", async context => {
-  const client = await databaseBefore(context);
+  const client = await databaseBefore(context, changeset);
 
-  await migrateDatabase(client);
+  await applyThrough(client, changeset);
   await client.execute("PRAGMA foreign_keys = ON");
   await client.batch([
     "INSERT INTO accounts(id,name,kind) VALUES('depot','Synthetic depot','brokerage')",

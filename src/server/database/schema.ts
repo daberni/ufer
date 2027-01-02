@@ -137,7 +137,9 @@ export const transactions = sqliteTable("transactions", {
   counterparty_override: text("counterparty_override"),
   description_override: text("description_override"),
   // Hidden imported booking: kept so a later sync or import finds and leaves it, excluded from balances, reports and pairing.
-  suppressed_at: text("suppressed_at")
+  suppressed_at: text("suppressed_at"),
+  // Imported booking a person deleted: kept only so later imports skip its row, shown nowhere. Always set together with suppressed_at.
+  deleted_at: text("deleted_at")
 }, table => [
   unique("transactions_account_id_provider_reference_unique").on(table.account_id, table.provider_reference),
   index("transactions_date").on(desc(table.date)),

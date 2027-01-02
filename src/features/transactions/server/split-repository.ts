@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, sql, type AnyColumn } from "drizzle-orm";
+import { existingTransactions } from "@/server/database/existing-transactions";
 import { database, type DatabaseTransaction } from "@/server/database/connection";
 import { accounts, categories, categorizationRules, transactionSplits, transactions } from "@/server/database/schema";
 import { ValidationError } from "@/lib/errors";
@@ -66,7 +67,7 @@ export async function replaceSplit(id: string, decide: (subject: SplitSubject) =
   return db.transaction(async tx => {
     const subject = await tx.select({
       account_id: transactions.account_id
-    }).from(transactions).where(scope).get();
+    }).from(existingTransactions).where(scope).get();
 
     if (!subject) {
       return undefined;
@@ -82,7 +83,7 @@ export async function writeSplit(tx: DatabaseTransaction, id: string, decide: (s
     amount_minor: transactions.amount_minor,
     currency: transactions.currency,
     type: transactions.type
-  }).from(transactions).where(eq(transactions.id, id)).get();
+  }).from(existingTransactions).where(eq(transactions.id, id)).get();
 
   if (!subject) {
     throw new Error("The booking to split was not found in its write transaction.");
@@ -133,7 +134,7 @@ export async function splitMatchesAmount(tx: DatabaseTransaction, id: string) {
 
   const booking = await tx.select({
     amount_minor: transactions.amount_minor
-  }).from(transactions).where(eq(transactions.id, id)).get();
+  }).from(existingTransactions).where(eq(transactions.id, id)).get();
 
   return booking?.amount_minor === split.total;
 }
@@ -151,7 +152,7 @@ export async function removeSplit(id: string, assign: (rules: Rule[], text: Rule
   return db.transaction(async tx => {
     const found = await tx.select({
       account_id: transactions.account_id
-    }).from(transactions).where(scope).get();
+    }).from(existingTransactions).where(scope).get();
 
     if (!found) {
       return undefined;
@@ -191,7 +192,7 @@ export async function assignRuleDecision(tx: DatabaseTransaction, id: string, as
     description: transactions.description,
     counterparty_override: transactions.counterparty_override,
     description_override: transactions.description_override
-  }).from(transactions).where(eq(transactions.id, id)).get();
+  }).from(existingTransactions).where(eq(transactions.id, id)).get();
   const rules = await tx.select().from(categorizationRules);
   const assignment = assign(rules, text ?? {
     account_id: "",
@@ -233,7 +234,7 @@ export async function splitRefusesType(tx: DatabaseTransaction, id: string, type
 
   const part = await tx.select({
     id: transactionSplits.id
-  }).from(transactionSplits).innerJoin(transactions, eq(transactions.id, transactionSplits.transaction_id)).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(eq(transactionSplits.transaction_id, id)).limit(1).get();
+  }).from(transactionSplits).innerJoin(existingTransactions, eq(transactions.id, transactionSplits.transaction_id)).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(eq(transactionSplits.transaction_id, id)).limit(1).get();
 
   return part !== undefined;
 }
@@ -243,7 +244,7 @@ export async function isSplit(id: string) {
   const db = await database();
   const part = await db.select({
     id: transactionSplits.id
-  }).from(transactionSplits).innerJoin(transactions, eq(transactions.id, transactionSplits.transaction_id)).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(eq(transactionSplits.transaction_id, id)).limit(1).get();
+  }).from(transactionSplits).innerJoin(existingTransactions, eq(transactions.id, transactionSplits.transaction_id)).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(eq(transactionSplits.transaction_id, id)).limit(1).get();
 
   return part !== undefined;
 }
@@ -283,7 +284,7 @@ export async function dropSplitsOnCurrencyChange(tx: DatabaseTransaction, accoun
     id: transactions.id,
     reference: transactions.provider_reference,
     currency: transactions.currency
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, [...delivered.keys()]), sql`NOT ${notSplit}`));
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, [...delivered.keys()]), sql`NOT ${notSplit}`));
   const changed = stored.filter(row => delivered.get(row.reference) !== row.currency).map(row => row.id);
 
   if (changed.length === 0) {
