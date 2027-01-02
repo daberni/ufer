@@ -30,7 +30,7 @@ export function usePeriodScope() {
   return isPeriodAware(view) ? periodScope(searchParams) : remembered;
 }
 
-/** Every parameter the current view's data depends on; the transaction list filters are empty outside the transactions view. */
+/** Every parameter the current view's data depends on; the transaction list filters are empty outside the transactions view, except the account, which the insights share. */
 export function useViewQuery(): ViewQuery {
   const pathname = usePathname();
   const scope = usePeriodScope();
@@ -178,9 +178,11 @@ export function selectPeriod(period: Period | PeriodRange) {
   }, "push");
 }
 
+/** Selects a display currency. An account has one currency, so a selected account is cleared instead of leaving every figure empty. */
 export function setCurrency(currency: string) {
   updateQuery({
     currency,
+    account: "",
     page: 1
   }, "push");
 }
@@ -197,6 +199,13 @@ export function setAccountFilter(account: string) {
     account,
     page: 1
   }, "push");
+}
+
+/** Drops an account filter that names no account, such as a deleted one from a bookmark, in place. */
+export function dropAccountFilter() {
+  updateQuery({
+    account: ""
+  }, "replace");
 }
 
 export function setCategoryFilter(category: string) {

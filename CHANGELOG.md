@@ -4,8 +4,13 @@ All notable changes to Ufer are documented here. Versions follow [Semantic Versi
 
 ## [Unreleased]
 
+### Insights
+
+- Insights can be narrowed to one account. The figures, the comparison, the chart, the category breakdown and the transactions follow it, and the address keeps it. The net-worth change becomes the account's balance change.
+
 ### Transactions
 
+- The account filter also offers archived accounts, in a group of their own, and switching the currency clears it.
 - A trade can be linked to an existing cash booking on a manual account, also an excluded one, so the payment is listed and counted once; unlinking restores both.
 - A booking without a payee shows its description in the muted description style instead of as a bold title, so it no longer looks like a payee.
 

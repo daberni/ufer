@@ -115,6 +115,7 @@ test("selecting a range writes it to the period, and the current month leaves th
 });
 
 test("the insights link to the transactions of exactly their range", () => {
-  assert.equal(rangeTransactionsHref(parseRange("2026-Q3")!, "EUR", "food", "expense"), "/transactions?period=2026-Q3&category=food&type=expense");
-  assert.equal(rangeTransactionsHref(parseRange("2025-11")!, "USD", "", ""), "/transactions?period=2025-11&currency=USD");
+  assert.equal(rangeTransactionsHref(parseRange("2026-Q3")!, "EUR", "", "food", "expense"), "/transactions?period=2026-Q3&category=food&type=expense");
+  assert.equal(rangeTransactionsHref(parseRange("2026-Q3")!, "EUR", "joint", "food", "expense"), "/transactions?period=2026-Q3&account=joint&category=food&type=expense");
+  assert.equal(rangeTransactionsHref(parseRange("2025-11")!, "USD", "", "", ""), "/transactions?period=2025-11&currency=USD");
 });

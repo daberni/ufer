@@ -28,7 +28,7 @@ import { useAppStore } from "@/client/app-store";
 import { mapArea, useAreaResult, type Area } from "@/components/ui/use-area-result";
 import { Empty } from "@/components/ui/empty-state";
 import { useAccountCashFlow, useCashFlow, useNetWorthHistory } from "@/features/reports/queries";
-import { acceptsFileImport, accountGroups, activeAccounts, useAccounts, useBalanceHistory, useNetWorth } from "@/features/accounts/queries";
+import { acceptsFileImport, accountGroups, activeAccounts, filterableAccounts, useAccounts, useBalanceHistory, useNetWorth } from "@/features/accounts/queries";
 import { useCategories, useRules } from "@/features/categorization/queries";
 import { useBankingConfiguration } from "@/features/banking/banking-configuration";
 import { useConnections, useSyncRuns } from "@/features/banking/queries";
@@ -93,7 +93,7 @@ export function TransactionsPage() {
     <TransactionsPanel
       categories={categories}
       emptyState={query.syncRun ? runEmptyState : undefined}
-      filterAccounts={query.syncRun ? mapArea(accounts, activeAccounts) : mapArea(groups, data => data.currencyAccounts)}
+      filterAccounts={query.syncRun ? mapArea(accounts, activeAccounts) : mapArea(accounts, data => filterableAccounts(data, query.currency, query.account))}
       list={list}
       page={list.page}
       periodControls={query.syncRun ? null : (

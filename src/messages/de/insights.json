@@ -8,6 +8,7 @@
     "expenses": "Ausgaben",
     "saved": "Gespart",
     "netWorthChange": "Vermögensänderung",
+    "balanceChange": "Saldoänderung",
     "change": "{amount}",
     "changeWithRate": "{amount} · {percent}",
     "savedChange": "{amount} · vorher {rate}",
@@ -25,7 +26,8 @@
       "year": "Jahr",
       "custom": "Zeitraum"
     },
-    "average": "Durchschnitt"
+    "average": "Durchschnitt",
+    "emptySelection": "Keine Einnahmen oder Ausgaben in dieser Auswahl."
   },
   "breakdown": {
     "noIncome": "Keine Einnahmen in diesem Zeitraum.",

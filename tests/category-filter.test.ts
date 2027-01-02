@@ -26,6 +26,15 @@ function range(value: string) {
   return parsed;
 }
 
+/** The insights request for a range in euros, narrowed to an account when given. */
+function filters(value: string, accountId: string | null = null) {
+  return {
+    range: range(value),
+    currency: "EUR",
+    accountId
+  };
+}
+
 async function seed(context: TestContext) {
   const client = createClient({
     url: ":memory:"
@@ -111,7 +120,7 @@ async function seed(context: TestContext) {
 test("narrowing the insights to a category keeps the interval columns with only its counted amounts", async context => {
   await seed(context);
 
-  const insights = filterInsights(await readInsights(range("2026-Q4"), "EUR", now), "synthetic-food");
+  const insights = filterInsights(await readInsights(filters("2026-Q4"), now), "synthetic-food");
   const columns = insightsColumns(insights);
 
   assert.equal(columns.length, 12);
@@ -129,7 +138,7 @@ test("narrowing the insights to a category keeps the interval columns with only 
   assert.equal(averageNet(columns.slice(-2)), -32500);
   assert.equal(averageNet([]), 0);
 
-  const uncategorized = insightsColumns(filterInsights(await readInsights(range("2026-Q4"), "EUR", now), "uncategorized"));
+  const uncategorized = insightsColumns(filterInsights(await readInsights(filters("2026-Q4"), now), "uncategorized"));
 
   assert.equal(uncategorized.at(-1)?.expenses, 12000);
 });
@@ -137,7 +146,7 @@ test("narrowing the insights to a category keeps the interval columns with only 
 test("the narrowed insights list the category's bookings in the selected range", async context => {
   await seed(context);
 
-  const filters = transactionListRequest({
+  const request = transactionListRequest({
     period: "2026-11",
     range: "2026-Q3",
     currency: "EUR",
@@ -145,7 +154,7 @@ test("the narrowed insights list the category's bookings in the selected range",
     type: "expense",
     page: 1
   });
-  const page = await readTransactionPage(filters, null);
+  const page = await readTransactionPage(request, null);
 
   // The refund and the hidden booking are listed; the transfer is not an expense and a booking outside the quarter is out of range.
   assert.deepEqual(page.transactions.map(transaction => transaction.date), ["2026-09-01", "2026-08-12", "2026-07-10"]);
@@ -178,7 +187,8 @@ test("a category row opens the insights narrowed to it, over the years up to thi
     currency: "EUR",
     key: "uncategorized"
   }), "/insights?range=2026-07&category=uncategorized");
-  assert.equal(categoryRangeHref(range("2026-Q2"), "EUR", "synthetic-food"), "/insights?range=2026-Q2&category=synthetic-food");
+  assert.equal(categoryRangeHref(range("2026-Q2"), "EUR", "", "synthetic-food"), "/insights?range=2026-Q2&category=synthetic-food");
+  assert.equal(categoryRangeHref(range("2026-Q2"), "EUR", "checking", "synthetic-food"), "/insights?range=2026-Q2&account=checking&category=synthetic-food");
 });
 
 test("the uncategorized filter lists only income and expenses, which reports count", async context => {

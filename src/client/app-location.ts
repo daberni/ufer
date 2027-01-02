@@ -169,11 +169,12 @@ function currencyOrDefault(value: string | null) {
   return value && parseCurrencyCode(value) || defaultCurrency;
 }
 
-/** The data query for the view at a path: the shared period scope (the overview always shows the current month and keeps the scope only for its links) plus, on the transaction list, its own filters, and on an account's details that account and the page. */
+/** The data query for the view at a path: the shared period scope (the overview always shows the current month and keeps the scope only for its links) plus, on the transaction list, its own filters, on the insights their account filter, and on an account's details that account and the page. */
 export function viewQuery(pathname: string, scope: string, params: SearchParams): ViewQuery {
   const view = viewFromPathname(pathname);
   const scoped = new URLSearchParams(scope);
   const listParams = view === "transactions" ? params : new URLSearchParams();
+  const accountParams = view === "insights" ? params : listParams;
   const type = listParams.get("type") || "";
   const pageParams = view === "account" ? params : listParams;
 
@@ -184,7 +185,7 @@ export function viewQuery(pathname: string, scope: string, params: SearchParams)
     range: view === "transactions" ? listRange(scoped.get("period") || "", period) : null,
     currency: currencyOrDefault(scoped.get("currency")),
     search: listParams.get("search") || "",
-    account: viewAccount(view, pathname) ?? (listParams.get("account") || ""),
+    account: viewAccount(view, pathname) ?? (accountParams.get("account") || ""),
     category: listParams.get("category") || "",
     type: isTransactionType(type) ? type : "",
     syncRun: listParams.get("syncRun") || "",
@@ -273,11 +274,12 @@ export function categoryTransactionsHref(currency: string, category: string) {
   });
 }
 
-/** The transaction list behind a range, narrowed to a category and type when given. */
-export function rangeTransactionsHref(range: PeriodRange, currency: string, category: string, type: string) {
+/** The transaction list behind a range, narrowed to an account, category and type when given. */
+export function rangeTransactionsHref(range: PeriodRange, currency: string, account: string, category: string, type: string) {
   return withQueryChanges(viewPaths.transactions, "", {
     period: range,
     currency,
+    account,
     category,
     type,
     page: 1
@@ -290,11 +292,11 @@ export function categoryInsightsHref(filter: Pick<BreakdownTransactions, "period
     day: 1
   }));
 
-  return categoryRangeHref(range, filter.currency, filter.key);
+  return categoryRangeHref(range, filter.currency, "", filter.key);
 }
 
-/** The insights narrowed to one category over a range of any interval, in a currency; the current month stays implicit. */
-export function categoryRangeHref(range: PeriodRange, currency: string, category: string) {
+/** The insights narrowed to one category over a range of any interval, in a currency and within an account when given; the current month stays implicit. */
+export function categoryRangeHref(range: PeriodRange, currency: string, account: string, category: string) {
   const params = new URLSearchParams();
   const value = serializeRange(range);
 
@@ -304,6 +306,10 @@ export function categoryRangeHref(range: PeriodRange, currency: string, category
 
   if (currency !== defaultCurrency) {
     params.set("currency", currency);
+  }
+
+  if (account) {
+    params.set("account", account);
   }
 
   params.set("category", category);

@@ -2,7 +2,7 @@
 
 import ui from "./primitives.module.css";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { useTranslations } from "next-intl";
 import styles from "./period-bar.module.css";
@@ -26,6 +26,8 @@ type Props = {
   offersAllMonths?: boolean;
   /** A note on the selection after the stepper, such as what it is compared with. */
   note?: string;
+  /** A further filter of the view after the period, such as the insights' account. */
+  filter?: ReactNode;
   /** The currencies in use and the selected one; until they load, no currency choice is offered. */
   currencies: Area<string[]>;
 };
@@ -39,6 +41,7 @@ export function PeriodBar({
   onSelect,
   offersAllMonths = false,
   note,
+  filter,
   currencies
 }: Props) {
   const t = useTranslations("common.periodBar");
@@ -95,6 +98,7 @@ export function PeriodBar({
       )}
       {range?.interval === "custom" && <CustomRange key={`${range.start}:${range.end}`} range={range} onSelect={onSelect} />}
       {note && <span className={clsx(ui["subtle"], styles["note"])}>{note}</span>}
+      {filter}
       <CurrencyChoice className={styles["currency"]} currencies={currencies.data ?? []} />
     </div>
   );

@@ -50,6 +50,11 @@ export function activeAccounts(accounts: Account[]) {
   return accounts.filter(account => account.archived_at === null);
 }
 
+/** The accounts an account filter offers: those in the currency, archived ones included since their bookings still count, and the selected one in any currency, so the filter always names what it shows. */
+export function filterableAccounts(accounts: Account[], currency: string, selected: string) {
+  return accounts.filter(account => account.currency === currency || account.id === selected);
+}
+
 /** The account groupings the dashboard shows for a display currency; archived and detached bank accounts do not sync, so they offer no sync or expiry reminder. */
 export function accountGroups(accounts: Account[], currency: string, now = Temporal.Now.instant()) {
   const bankAccounts = activeAccounts(accounts).filter(account => account.provider === "enable_banking" && account.requisition_id !== null);

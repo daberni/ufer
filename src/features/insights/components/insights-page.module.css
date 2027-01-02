@@ -1,0 +1,14 @@
+/* The account filter follows the period at its controls' height; a long account name is cut off instead of widening the bar. */
+.account-filter {
+  max-width: 16rem;
+  min-height: 36px;
+  font-size: var(--text-sm);
+}
+@media (--mobile) {
+  .account-filter {
+    width: 100%;
+    max-width: 100%;
+    min-height: 44px;
+    font-size: var(--text-md);
+  }
+}

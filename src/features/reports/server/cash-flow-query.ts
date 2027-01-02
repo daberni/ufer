@@ -34,9 +34,11 @@ function countedIn(range: SQL) {
 }
 
 /**
- * Transactions that count toward cash flow and spending in a date range: visible income and expenses in one currency. Transfers, opening balances, adjustments and hidden bookings never count, whatever their category. A split booking counts as its parts. Every cash-flow figure reads through this one definition so totals, breakdowns and the trend agree.
+ * Transactions that count toward cash flow and spending in a date range: visible income and expenses in one currency. Transfers, opening balances, adjustments and hidden bookings never count, whatever their category. A split booking counts as its parts. With an account ID, only that account's transactions count. Every cash-flow figure reads through this one definition so totals, breakdowns and the trend agree.
  */
-export function countedTransactions(currency: string, range: SQL) {
+export function countedTransactions(currency: string, range: SQL, accountId: string | null = null) {
+  const inAccount = accountId === null ? sql.empty() : sql`AND t.account_id=${accountId}`;
+
   return sql`
     FROM ${countedLines} t
     JOIN accounts a ON a.id=t.account_id
@@ -44,6 +46,7 @@ export function countedTransactions(currency: string, range: SQL) {
     WHERE t.currency=${currency}
     AND ${countedIn(range)}
     AND t.type IN ('income','expense')
+    ${inAccount}
   `;
 }
 
@@ -149,24 +152,24 @@ function spanIndex(spans: DaySpan[]) {
 }
 
 /** The counted lines of consecutive spans and the expression that tells which span a line falls in. */
-function spanSource(currency: string, spans: DaySpan[]) {
+function spanSource(currency: string, spans: DaySpan[], accountId: string | null) {
   const outer = spanBounds({
     start: spans[0].start,
     end: spans[spans.length - 1].end
   });
 
   return {
-    source: countedTransactions(currency, dateRangeCondition(outer.from, outer.until)),
+    source: countedTransactions(currency, dateRangeCondition(outer.from, outer.until), accountId),
     bucket: spanIndex(spans)
   };
 }
 
-/** Income and expenses by category or account for each of the given consecutive spans; each span's rows sum to its totals. */
-export async function readSpanBreakdowns(db: Database, currency: string, spans: DaySpan[], grouping: BreakdownGrouping) {
+/** Income and expenses by category or account for each of the given consecutive spans, of every account or only the given one; each span's rows sum to its totals. */
+export async function readSpanBreakdowns(db: Database, currency: string, spans: DaySpan[], grouping: BreakdownGrouping, accountId: string | null = null) {
   const {
     source,
     bucket
-  } = spanSource(currency, spans);
+  } = spanSource(currency, spans, accountId);
   const [income, expenses] = await Promise.all([
     db.all<Row>(flowByGroup(source, "income", bucket, grouping)),
     db.all<Row>(flowByGroup(source, "expenses", bucket, grouping))
@@ -182,15 +185,15 @@ export async function readSpanBreakdowns(db: Database, currency: string, spans: 
   });
 }
 
-/** Income, expenses and both by category for each of the given consecutive spans, such as months, quarters or custom ranges, read through the counted lines in one pass per figure. */
-export async function readSpanFlows(db: Database, currency: string, spans: DaySpan[]) {
+/** Income, expenses and both by category for each of the given consecutive spans, such as months, quarters or custom ranges, of every account or only the given one, read through the counted lines in one pass per figure. */
+export async function readSpanFlows(db: Database, currency: string, spans: DaySpan[], accountId: string | null = null) {
   const {
     source,
     bucket
-  } = spanSource(currency, spans);
+  } = spanSource(currency, spans, accountId);
   const [totals, breakdowns] = await Promise.all([
     db.all<Row>(sql`SELECT ${bucket} AS month,${flowTotal("income")} AS income,${flowTotal("expenses")} AS expenses ${source} GROUP BY ${bucket}`),
-    readSpanBreakdowns(db, currency, spans, "category")
+    readSpanBreakdowns(db, currency, spans, "category", accountId)
   ]);
 
   return spans.map((_, index) => {

@@ -22,14 +22,16 @@ const titles = {
   expense: "expensesTitle"
 } as const;
 
-/** The overview's recent-transactions excerpt for the chosen chart column, otherwise the selected range, within the category; it ends the insights. */
+/** The overview's recent-transactions excerpt for the chosen chart column, otherwise the selected range, within the account and category; it ends the insights. */
 export function InsightsTransactions({
   range,
+  account,
   category,
   selection,
   onClear
 }: {
   range: PeriodRange;
+  account: string;
   category: string | null;
   /** The chart column, and possibly one of its flows, the excerpt shows instead of the whole range. */
   selection: ColumnSelection | null;
@@ -41,7 +43,7 @@ export function InsightsTransactions({
   const shown = selection?.range ?? range;
   const type = selection?.type ?? "";
   const categories = useAreaResult(useCategories());
-  const list = useAreaResult(useRangeTransactions(shown, currency, category ?? "", type));
+  const list = useAreaResult(useRangeTransactions(shown, currency, account, category ?? "", type));
 
   return (
     <TransactionsPanel
@@ -57,7 +59,7 @@ export function InsightsTransactions({
           })}
         </button>
       )}
-      viewAllHref={rangeTransactionsHref(shown, currency, category ?? "", type)}
+      viewAllHref={rangeTransactionsHref(shown, currency, account, category ?? "", type)}
       categories={categories}
       list={list}
       page={1}

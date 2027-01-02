@@ -157,7 +157,7 @@ An item is checked only when its acceptance criterion is met and evidence is rec
 - [ ] **UX-01 · Simple onboarding:** guided hosted bank connection without provider setup by users
 - [ ] **UX-02 · Useful report defaults**
   - [x] Overview with monthly cash flow, category breakdowns, savings rate and net-worth composition
-  - [x] Insights page comparing any period with the previous one, filterable by category ([#408](https://github.com/daberni/ufer/issues/408), [#410](https://github.com/daberni/ufer/issues/410), [#422](https://github.com/daberni/ufer/issues/422))
+  - [x] Insights page comparing any period with the previous one, filterable by category and account ([#408](https://github.com/daberni/ufer/issues/408), [#410](https://github.com/daberni/ufer/issues/410), [#422](https://github.com/daberni/ufer/issues/422), [#516](https://github.com/daberni/ufer/issues/516))
   - [x] Transaction list filtered by the same months, quarters, years and custom ranges, or all months ([#477](https://github.com/daberni/ufer/issues/477))
   - [ ] Long-term category trends and wealth or investment summaries ([#249](https://github.com/daberni/ufer/issues/249))
 - [ ] **UX-03 · Optional widget editing**

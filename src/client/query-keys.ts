@@ -24,6 +24,8 @@ export type CashFlowFilters = {
 export type InsightsFilters = {
   range: string;
   currency: string;
+  /** The account the insights are narrowed to; empty for every account. */
+  account: string;
 };
 
 export type AccountCashFlowFilters = {

@@ -184,6 +184,7 @@
   "filters": {
     "account": "Account filter",
     "allAccounts": "All accounts",
+    "archivedAccounts": "Archived accounts",
     "type": "Transaction type filter",
     "allTypes": "All types",
     "category": "Category filter",
