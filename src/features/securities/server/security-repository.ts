@@ -8,6 +8,7 @@ import { derivedTransactionType } from "@/lib/transaction-types";
 import { bookableAccount } from "@/features/transactions/server/booking-accounts";
 import { notSplit, notSplitBooking } from "@/features/transactions/server/split-repository";
 import { notTradeLeg, tradeLeg } from "@/features/transactions/server/trade-leg-rules";
+import { notDeleted } from "@/features/transactions/server/deleted-bookings";
 import type { LegSide, TradeSide } from "../trade-sides";
 import type { SecurityLeg } from "../transfers";
 import { settlementWindowDays } from "../trade-decisions";
@@ -122,7 +123,7 @@ const bookingFacts = {
 };
 
 export async function findSettlementBooking(executor: Executor, id: string) {
-  return executor.select(bookingFacts).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(eq(transactions.id, id)).get();
+  return executor.select(bookingFacts).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(eq(transactions.id, id), notDeleted)).get();
 }
 
 /** Bookings that can be the cash side of a trade of `amount` on `date`, closest date first; mirrors `settlementRefusal`. */
@@ -140,7 +141,7 @@ export async function readSettlementCandidates(currency: string, amount: number,
     counterparty: sql<string>`COALESCE(${transactions.counterparty_override},${transactions.counterparty})`,
     description: sql<string>`COALESCE(${transactions.description_override},${transactions.description})`,
     hidden: sql`${transactions.suppressed_at} IS NOT NULL`.mapWith(Boolean)
-  }).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(bookableAccount, isNull(accounts.archived_at), eq(transactions.currency, currency), eq(transactions.amount_minor, amount), isNull(transactions.transfer_id), notInArray(transactions.type, ["opening_balance", "adjustment"]), notSplitBooking(transactions), notTradeLeg, window)).orderBy(sql`abs(julianday(${transactions.date})-julianday(${date}))`, asc(transactions.date), asc(transactions.id));
+  }).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(bookableAccount, isNull(accounts.archived_at), eq(transactions.currency, currency), eq(transactions.amount_minor, amount), isNull(transactions.transfer_id), notInArray(transactions.type, ["opening_balance", "adjustment"]), notSplitBooking(transactions), notTradeLeg, notDeleted, window)).orderBy(sql`abs(julianday(${transactions.date})-julianday(${date}))`, asc(transactions.date), asc(transactions.id));
 }
 
 /**

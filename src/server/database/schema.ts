@@ -137,7 +137,9 @@ export const transactions = sqliteTable("transactions", {
   counterparty_override: text("counterparty_override"),
   description_override: text("description_override"),
   // Hidden imported booking: kept so a later sync or import finds and leaves it, excluded from balances, reports and pairing.
-  suppressed_at: text("suppressed_at")
+  suppressed_at: text("suppressed_at"),
+  // Imported booking a person deleted: kept only so later imports skip its row, shown nowhere. Always set together with suppressed_at.
+  deleted_at: text("deleted_at")
 }, table => [
   unique("transactions_account_id_provider_reference_unique").on(table.account_id, table.provider_reference),
   index("transactions_date").on(desc(table.date)),
@@ -213,19 +215,6 @@ export const importTemplates = sqliteTable("import_templates", {
 }, table => [
   uniqueIndex("import_templates_header_key").on(table.header_key),
   uniqueIndex("import_templates_name_key").on(table.name_key)
-]);
-
-/** Rows of file imports whose bookings a person deleted, by the reference the row derives; later imports into the account skip them. */
-export const deletedImportRows = sqliteTable("deleted_import_rows", {
-  account_id: text("account_id").notNull().references(() => accounts.id, {
-    onDelete: "cascade"
-  }),
-  reference: text("reference").notNull(),
-  deleted_at: text("deleted_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`)
-}, table => [
-  primaryKey({
-    columns: [table.account_id, table.reference]
-  })
 ]);
 
 export { authUsers, authSessions, authAccounts, authVerifications, authRateLimits, workspaces, memberships } from "./auth-schema";

@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import * as schema from "../src/server/database/schema";
 import type { Database } from "../src/server/database/connection";
 import { importMappedRows } from "../src/features/imports/server/mapped-import-service";
-import { removeTransaction, updateTransactionDetails } from "../src/features/transactions/server/transaction-service";
-import { deleteAccount } from "../src/features/accounts/server/account-service";
+import { hideTransaction, readBooking, removeTransaction, updateTransactionCategory, updateTransactionDetails } from "../src/features/transactions/server/transaction-service";
+import { readTransactionPage } from "../src/features/transactions/server/transaction-list-query";
+import { findManualAssignments, findUncorrectedTransactions } from "../src/features/transactions/server/rule-booking-repository";
+import { readCategoryUsage } from "../src/features/categorization/server/category-repository";
+import { readSettlementCandidates } from "../src/features/securities/server/security-repository";
+import { dashboardFilters } from "../src/server/http/dashboard-filters";
 import { linkTradeSettlement } from "../src/features/securities/server/trade-settlement-service";
 import { syncLease, withLease } from "../src/server/jobs/lease";
 import { balanceOf, depot, isolatedDatabase, now, rejectsWith, security, settlementAccount, syncBooking, trade } from "./fixtures/brokerage";
@@ -22,6 +26,10 @@ function importInto(accountId: string, rows: ReturnType<typeof importRow>[], con
     decisions,
     confirm
   }, now);
+}
+
+function deletedBookings(db: Database) {
+  return db.select().from(schema.transactions).where(isNotNull(schema.transactions.deleted_at));
 }
 
 async function bookingOf(db: Database, accountId: string, payee: string) {
@@ -73,7 +81,7 @@ test("a deleted imported booking stays away when its file is imported again, whi
   assert.equal((await importInto(await settlementAccount(), rows)).newRows, 3);
 });
 
-test("a row identified by its export ID stays deleted when its text changes, and a split booking is deleted with its parts", async context => {
+test("a row identified by its export ID stays deleted when its text changes, and the parts of a deleted split count nowhere", async context => {
   const db = await isolatedDatabase(context);
   const account = await settlementAccount();
   const split = importRow(2, "2026-09-10", "-30.00", "Synthetic Market", {
@@ -90,7 +98,10 @@ test("a row identified by its export ID stays deleted when its text changes, and
   await importInto(account, [split]);
   assert.equal((await db.select().from(schema.transactionSplits)).length, 2);
   await removeTransaction((await bookingOf(db, account, "Synthetic Market")).id);
-  assert.equal((await db.select().from(schema.transactionSplits)).length, 0);
+  const groceries = await db.select().from(schema.categories).where(eq(schema.categories.name, "Groceries")).get();
+
+  assert.ok(groceries);
+  assert.equal((await readCategoryUsage(groceries.id))?.transactions, 0);
 
   const again = await importInto(account, [{
     ...split,
@@ -226,7 +237,7 @@ test("a booking linked by hand to a trade, a synced booking, an archived account
     archived_at: "2026-10-01T00:00:00Z"
   }).where(eq(schema.accounts.id, cash));
   await rejectsWith(removeTransaction(kiosk.id), 409);
-  assert.equal((await db.select().from(schema.deletedImportRows)).length, 0);
+  assert.equal((await deletedBookings(db)).length, 0);
 });
 
 test("on a bank-linked account the server refuses deletion, also of a counterpart Ufer created there, and the balances stay", async context => {
@@ -254,18 +265,80 @@ test("on a bank-linked account the server refuses deletion, also of a counterpar
   }
 
   assert.deepEqual(await db.select().from(schema.transactions), before);
-  assert.equal((await db.select().from(schema.deletedImportRows)).length, 0);
+  assert.equal((await deletedBookings(db)).length, 0);
 });
 
-test("deleting the account forgets its deleted rows", async context => {
+test("a deleted booking is found nowhere: not in the list, rules, category usage or trade candidates, and not by its ID", async context => {
   const db = await isolatedDatabase(context);
   const account = await settlementAccount();
 
-  await importInto(account, [importRow(2, "2026-09-10", "-4.50", "Synthetic Cafe")]);
-  await removeTransaction((await bookingOf(db, account, "Synthetic Cafe")).id);
-  assert.equal((await db.select().from(schema.deletedImportRows)).length, 1);
-  await deleteAccount(account, {
-    name: "Synthetic settlement"
+  await db.delete(schema.transactions);
+  await importInto(account, [
+    importRow(2, "2026-09-10", "-30.00", "Synthetic Market", {
+      category: "Groceries"
+    }),
+    importRow(3, "2026-09-11", "-12.00", "Synthetic Kiosk")
+  ]);
+  const categoryId = (await db.select().from(schema.categories).where(eq(schema.categories.name, "Groceries")).get())?.id;
+
+  assert.ok(categoryId);
+  const market = await bookingOf(db, account, "Synthetic Market");
+  const kiosk = await bookingOf(db, account, "Synthetic Kiosk");
+
+  await updateTransactionCategory(market.id, {
+    category_id: categoryId
   });
-  assert.equal((await db.select().from(schema.deletedImportRows)).length, 0);
+
+  const filters = dashboardFilters(new URLSearchParams({
+    period: "2026-09",
+    account
+  }));
+  const listed = async () => (await readTransactionPage(filters, null)).transactions.map(transaction => transaction.id);
+  const candidates = async () => (await readSettlementCandidates("EUR", -30_00, "2026-09-10")).map(candidate => candidate.id);
+
+  assert.deepEqual((await listed()).toSorted(), [market.id, kiosk.id].toSorted());
+  assert.deepEqual(await candidates(), [market.id]);
+  assert.equal((await readCategoryUsage(categoryId))?.transactions, 1);
+
+  await removeTransaction(market.id);
+  await removeTransaction(kiosk.id);
+
+  const page = await readTransactionPage(filters, null);
+
+  assert.equal(page.transactionCount, 0);
+  assert.equal(page.hasTransactions, false);
+  assert.deepEqual(await candidates(), []);
+  assert.equal((await readCategoryUsage(categoryId))?.transactions, 0);
+  assert.deepEqual(await findManualAssignments(db), []);
+  assert.deepEqual(await findUncorrectedTransactions(db), []);
+
+  await rejectsWith(readBooking(market.id), 404);
+  await rejectsWith(hideTransaction(market.id, false), 404);
+  await rejectsWith(removeTransaction(market.id), 404);
+  await rejectsWith(updateTransactionCategory(market.id, {
+    category_id: null
+  }), 404);
+  assert.equal(await balanceOf(account) ?? 0, 0);
+});
+
+test("a bank sync does not take over a deleted file booking, so the bank's own booking appears", async context => {
+  const db = await isolatedDatabase(context);
+  const account = await settlementAccount();
+
+  await importInto(account, [importRow(2, "2026-09-10", "-20.00", "Example counterparty", {
+    description: "Synthetic bank-1"
+  })]);
+  const imported = await bookingOf(db, account, "Example counterparty");
+
+  await removeTransaction(imported.id);
+  // The manual account is connected to a bank since, which then delivers the same booking.
+  await db.update(schema.transactions).set({
+    account_id: "checking"
+  }).where(eq(schema.transactions.id, imported.id));
+
+  const synced = await syncBooking(db, "bank-1", "2026-09-10", -20_00);
+
+  assert.notEqual(synced.id, imported.id);
+  assert.equal(synced.deleted_at, null);
+  assert.equal(synced.suppressed_at, null);
 });

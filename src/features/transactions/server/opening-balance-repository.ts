@@ -4,6 +4,7 @@ import { Temporal } from "temporal-polyfill";
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { accounts, transactions } from "@/server/database/schema";
 import { manualEntryPrefix } from "@/lib/booking-references";
+import { notDeleted } from "./deleted-bookings";
 
 /** A balance the bank reported for the end of a date. */
 export type ReportedBalance = {
@@ -65,7 +66,7 @@ async function moveBefore(tx: DatabaseTransaction, accountId: string, opening: {
   // A stored booking a redelivery re-dated before the opening balance was already part of it: the opening balance moves before it without changing its amount.
   const redated = await tx.select({
     oldest: sql<string | null>`MIN(${transactions.date})`
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, opening.id), lt(transactions.date, opening.date))).get();
+  }).from(transactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, opening.id), lt(transactions.date, opening.date), notDeleted)).get();
   const oldest = [absorbed?.oldest, redated?.oldest].filter((date): date is string => Boolean(date)).sort()[0];
 
   if (oldest) {

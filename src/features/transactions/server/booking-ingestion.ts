@@ -4,6 +4,7 @@ import { transactions } from "@/server/database/schema";
 import { createdCounterpartPrefix, isCounterBooking, mappedReferencePrefix, tradeSettlementPrefix } from "@/lib/booking-references";
 import { bookingDays, matchBooking, matchingWindow, prepareBooking, prepareBookings } from "@/lib/booking-matching";
 import { derivedTransactionType } from "@/lib/transaction-types";
+import { notDeleted } from "./deleted-bookings";
 import type { CategorizedEntry } from "./transaction-entry";
 import { createdCounterpart, enteredInUfer } from "./transfer-rules";
 import { findCounterpart, findSubject } from "./transfer-subjects";
@@ -15,6 +16,7 @@ const referenceChunkSize = 500;
 /**
  * Lets a bank delivery take over rows a mapped CSV import saved for the same bookings, matched by the import's duplicate rule. The row gets the bank reference, so the following upsert updates it with the provider data instead of inserting a duplicate; the returned entries carry the row's category, so it survives that upsert, and an income or expense type the file stated against the amount's direction (a refund), unless a rule decides the delivery's type.
  * A manual account connected to a bank may also hold counter-bookings Ufer created for transfers and trades; the delivery takes those over without comparing texts, and each stays linked with its transfer or trade.
+ * A deleted row is never taken over, or the bank's booking would stay invisible.
  */
 export async function adoptImportedRows(tx: DatabaseTransaction, accountId: string, entries: CategorizedEntry[]) {
   if (entries.length === 0) {
@@ -34,7 +36,7 @@ export async function adoptImportedRows(tx: DatabaseTransaction, accountId: stri
     type: transactions.type,
     typeSource: transactions.type_source,
     typeRuleId: transactions.type_rule_id
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), or(like(transactions.provider_reference, `${mappedReferencePrefix}%`), like(transactions.provider_reference, `${createdCounterpartPrefix}%`), like(transactions.provider_reference, `${tradeSettlementPrefix}%`)), between(transactions.date, window.from, window.to)));
+  }).from(transactions).where(and(eq(transactions.account_id, accountId), or(like(transactions.provider_reference, `${mappedReferencePrefix}%`), like(transactions.provider_reference, `${createdCounterpartPrefix}%`), like(transactions.provider_reference, `${tradeSettlementPrefix}%`)), between(transactions.date, window.from, window.to), notDeleted));
 
   if (imported.length === 0) {
     return entries;

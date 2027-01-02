@@ -5,6 +5,7 @@ import type { TransferBooking, TransferOptions } from "@/features/transactions/t
 import { createdCounterpart, enteredInUfer, linkCandidate, touchesArchived } from "./transfer-rules";
 import { tradeLeg } from "./trade-leg-rules";
 import { bookableAccount } from "./booking-accounts";
+import { notDeleted } from "./deleted-bookings";
 
 type Executor = Database | DatabaseTransaction;
 
@@ -28,8 +29,9 @@ export const subjectColumns = {
 
 export type Subject = NonNullable<Awaited<ReturnType<typeof findSubject>>>;
 
+/** The booking `id`; undefined for an unknown or deleted one. */
 export async function findSubject(executor: Executor, id: string) {
-  return executor.select(subjectColumns).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(eq(transactions.id, id)).get();
+  return executor.select(subjectColumns).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(eq(transactions.id, id), notDeleted)).get();
 }
 
 export async function findCounterpart(executor: Executor, subject: Subject) {

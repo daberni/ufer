@@ -2,11 +2,12 @@ import { keepBankOpeningBalanceFirst } from "@/features/transactions/server/open
 import { bookableAccount } from "@/features/transactions/server/booking-accounts";
 import type { ImportType } from "../import-rows";
 import { randomUUID } from "node:crypto";
-import { and, between, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, between, eq, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { database, type DatabaseTransaction } from "@/server/database/connection";
-import { accounts, categories, deletedImportRows, transactionSplits, transactions } from "@/server/database/schema";
+import { accounts, categories, transactionSplits, transactions } from "@/server/database/schema";
 import type { AccountKind } from "@/features/accounts/account-kinds";
 import { manualEntryPrefix } from "@/lib/booking-references";
+import { notDeleted } from "@/features/transactions/server/deleted-bookings";
 import { newCategoryColor } from "@/features/categorization/category-color-suggestions";
 import { suggestCategoryIcon, type CategoryIconKey } from "@/features/categorization/category-icons";
 import { createCategory } from "@/features/categorization/server/category-repository";
@@ -143,11 +144,11 @@ export async function findImportOpening(accountId: string, ids: string[]) {
   };
 }
 
-/** Bookings that imported rows could duplicate, hidden ones included so a later import does not add them again; balance corrections are never imported rows. */
+/** Bookings that imported rows could duplicate, hidden ones included so a later import does not add them again, but not deleted ones, which only their own rows match; balance corrections are never imported rows. */
 function bookingsBetween(executor: Executor, accountId: string, from: string, to: string): Promise<StoredBooking[]> {
   // A bank booking may match on its value date or on the bank's booking date.
   const inWindow = or(between(transactions.date, from, to), between(transactions.booking_date, from, to));
-  const scope = and(eq(transactions.account_id, accountId), inWindow, notInArray(transactions.type, ["opening_balance", "adjustment"]));
+  const scope = and(eq(transactions.account_id, accountId), notDeleted, inWindow, notInArray(transactions.type, ["opening_balance", "adjustment"]));
 
   return executor.select(storedBooking).from(transactions).where(scope);
 }
@@ -181,7 +182,7 @@ async function bookingsWithReferences(executor: Executor, accountId: string, ref
   for (let offset = 0; offset < references.length; offset += referenceChunkSize) {
     const chunk = references.slice(offset, offset + referenceChunkSize);
 
-    found.push(...await executor.select(storedBooking).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, chunk))));
+    found.push(...await executor.select(storedBooking).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, chunk), notDeleted)));
   }
 
   return found;
@@ -195,8 +196,8 @@ export async function findDeletedReferences(accountId: string, entries: MappedEn
   for (let offset = 0; offset < entries.length; offset += referenceChunkSize) {
     const chunk = entries.slice(offset, offset + referenceChunkSize).map(entry => entry.reference);
     const rows = await executor.select({
-      reference: deletedImportRows.reference
-    }).from(deletedImportRows).where(and(eq(deletedImportRows.account_id, accountId), inArray(deletedImportRows.reference, chunk)));
+      reference: transactions.provider_reference
+    }).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, chunk), isNotNull(transactions.deleted_at)));
 
     for (const row of rows) {
       found.add(row.reference);

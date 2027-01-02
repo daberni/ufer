@@ -3,6 +3,7 @@ import { database, type DatabaseTransaction } from "@/server/database/connection
 import type { Transaction } from "@/server/database/models";
 import { transactions } from "@/server/database/schema";
 import { readActiveAccountIds } from "./booking-accounts";
+import { notDeleted } from "./deleted-bookings";
 import { pairTransfers } from "./transfer-pairing-repository";
 import { notSplit } from "./split-repository";
 import { ruleTypeable } from "./rule-typeability";
@@ -49,7 +50,7 @@ function onActiveAccount(activeAccountIds: string[]) {
   return inArray(transactions.account_id, activeAccountIds);
 }
 
-const manualScope = and(eq(transactions.category_source, "manual"), notSplit);
+const manualScope = and(eq(transactions.category_source, "manual"), notSplit, notDeleted);
 
 /** Manually categorized, unsplit bookings with the text rules match. */
 export function readManualCandidates(tx: DatabaseTransaction) {
@@ -71,7 +72,7 @@ export async function adoptManualAssignments(tx: DatabaseTransaction, rule: {
 }
 
 function sourceScope(transactionId: string, categoryId: string) {
-  return and(eq(transactions.id, transactionId), eq(transactions.category_source, "manual"), eq(transactions.category_id, categoryId));
+  return and(eq(transactions.id, transactionId), eq(transactions.category_source, "manual"), eq(transactions.category_id, categoryId), notDeleted);
 }
 
 /** The transaction a rule is created from, while it is still manually categorized with the rule's category. */
@@ -92,7 +93,7 @@ export async function adoptSourceTransaction(tx: DatabaseTransaction, rule: {
 
 /** Uncategorized bookings rules may categorize. */
 export function readUncategorizedCandidates(tx: DatabaseTransaction) {
-  return tx.select(ruleText).from(transactions).where(and(eq(transactions.category_source, "rule"), isNull(transactions.category_id)));
+  return tx.select(ruleText).from(transactions).where(and(eq(transactions.category_source, "rule"), isNull(transactions.category_id), notDeleted));
 }
 
 /** Gives the bookings the rule's category; resolves to the number of categorized bookings. */
@@ -179,7 +180,7 @@ export async function findUncorrectedTransactions(reader: Reader) {
     date: transactions.date,
     category_id: transactions.category_id,
     category_rule_id: transactions.category_rule_id
-  }).from(transactions).where(eq(transactions.category_source, "rule"));
+  }).from(transactions).where(and(eq(transactions.category_source, "rule"), notDeleted));
 }
 
 /** The bookings a rule preview lists, with the payee a person sees. */

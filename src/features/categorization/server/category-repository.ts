@@ -1,4 +1,4 @@
-import { count, eq, inArray, or, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { sameCategoryName } from "@/lib/category-name";
 import type { CategoryIconKey } from "@/features/categorization/category-icons";
 import type { ColoredCategory } from "@/features/categorization/category-color-suggestions";
@@ -121,9 +121,9 @@ export async function readCategoryUsage(id: string): Promise<CategoryUsage | nul
     db.select({
       total: count(),
       manual: sql<number>`COALESCE(SUM(${transactions.category_source}='manual'),0)`
-    }).from(transactions).where(or(eq(transactions.category_id, id), inArray(transactions.id, db.select({
+    }).from(transactions).where(and(isNull(transactions.deleted_at), or(eq(transactions.category_id, id), inArray(transactions.id, db.select({
       id: transactionSplits.transaction_id
-    }).from(transactionSplits).where(eq(transactionSplits.category_id, id))))).get(),
+    }).from(transactionSplits).where(eq(transactionSplits.category_id, id)))))).get(),
     db.select({
       total: count()
     }).from(categorizationRules).where(eq(categorizationRules.category_id, id)).get()
@@ -191,9 +191,9 @@ export async function deleteCategory(id: string, deletion: CategoryDeletion): Pr
     // A split booking keeps no category of its own, so its parts count it once alongside the bookings in the category.
     const affected = await tx.select({
       count: count()
-    }).from(transactions).where(or(eq(transactions.category_id, id), inArray(transactions.id, tx.selectDistinct({
+    }).from(transactions).where(and(isNull(transactions.deleted_at), or(eq(transactions.category_id, id), inArray(transactions.id, tx.selectDistinct({
       id: transactionSplits.transaction_id
-    }).from(transactionSplits).where(eq(transactionSplits.category_id, id))))).get();
+    }).from(transactionSplits).where(eq(transactionSplits.category_id, id)))))).get();
 
     await tx.update(transactions).set({
       category_id: deletion.replacementId

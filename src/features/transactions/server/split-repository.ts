@@ -7,6 +7,7 @@ import type { Rule, RuleAssignment, RuleText } from "@/features/categorization/s
 import type { TransactionType } from "@/lib/transaction-types";
 import type { SplitPart } from "@/features/transactions/types";
 import { readActiveAccountIds } from "./booking-accounts";
+import { notDeleted } from "./deleted-bookings";
 import type { Entry } from "./transaction-entry";
 import { pairTransfers } from "./transfer-pairing-repository";
 
@@ -49,7 +50,7 @@ async function scopedTransaction(id: string) {
 
   return {
     db,
-    scope: and(eq(transactions.id, id), inArray(transactions.account_id, scopedAccounts))
+    scope: and(eq(transactions.id, id), notDeleted, inArray(transactions.account_id, scopedAccounts))
   };
 }
 
@@ -243,7 +244,7 @@ export async function isSplit(id: string) {
   const db = await database();
   const part = await db.select({
     id: transactionSplits.id
-  }).from(transactionSplits).innerJoin(transactions, eq(transactions.id, transactionSplits.transaction_id)).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(eq(transactionSplits.transaction_id, id)).limit(1).get();
+  }).from(transactionSplits).innerJoin(transactions, eq(transactions.id, transactionSplits.transaction_id)).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(eq(transactionSplits.transaction_id, id), notDeleted)).limit(1).get();
 
   return part !== undefined;
 }

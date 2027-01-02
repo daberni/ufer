@@ -8,6 +8,7 @@ import { refusable, type ManualEntryResult } from "./manual-transaction-reposito
 import { assignRuleDecision, dissolveSplit, dropSplitsOnCurrencyChange, notSplit, splitRefusesType, writeSplit, type SplitChange } from "./split-repository";
 import type { CategorizedEntry, Entry, ProviderDetails } from "./transaction-entry";
 import { followImportedCorrections, releaseOutdatedLinks } from "./booking-ingestion";
+import { notDeleted } from "./deleted-bookings";
 import { applyTransactionType } from "./transaction-type-change";
 import { dissolveLink } from "./transfer-link-repository";
 import { pairTransfers } from "./transfer-pairing-repository";
@@ -116,7 +117,7 @@ export async function upsertTransactions(tx: DatabaseTransaction, accountId: str
 /** Assigns a category manually; archiving freezes balances but not categories, so bookings on archived accounts take one too. */
 export async function setTransactionCategory(id: string, categoryId: string | null) {
   const db = await database();
-  const scope = and(eq(transactions.id, id), notSplit);
+  const scope = and(eq(transactions.id, id), notSplit, notDeleted);
   const [assignment] = await db.update(transactions).set({
     category_id: categoryId,
     category_source: "manual",
@@ -142,7 +143,7 @@ export async function returnTransactionToRules(id: string, assign: (rules: Rule[
     // A split booking keeps its categories in its parts.
     const returnable = await tx.select({
       id: transactions.id
-    }).from(transactions).where(and(eq(transactions.id, id), notSplit)).get();
+    }).from(transactions).where(and(eq(transactions.id, id), notSplit, notDeleted)).get();
 
     if (!returnable) {
       return undefined;

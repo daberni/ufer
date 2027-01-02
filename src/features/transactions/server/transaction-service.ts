@@ -287,12 +287,12 @@ async function withBankSyncLease(bankLinked: boolean, write: () => Promise<Manua
 }
 
 /** Deletes a transaction entered in Ufer or imported from a file into a manual account; later imports skip a deleted file row. */
-export async function removeTransaction(id: string) {
+export async function removeTransaction(id: string, now = Temporal.Now.instant()) {
   const account = await findEntryAccount(id);
 
   // Imports and syncs decide on the stored file bookings, so deleting one waits for both.
   if (account && !account.entered) {
-    await requireSaved(await withLease(syncLease, "A sync or import is running. Delete the transaction after it has finished.", () => deleteImportedTransaction(id)));
+    await requireSaved(await withLease(syncLease, "A sync or import is running. Delete the transaction after it has finished.", () => deleteImportedTransaction(id, now.toString())));
 
     return {
       ok: true

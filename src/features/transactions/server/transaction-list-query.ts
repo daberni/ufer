@@ -98,14 +98,14 @@ function listScope(db: Database, filters: DashboardFilters, syncRun: ListedSyncR
       id: transactions.id
     }).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(syncRunTransactions(syncRun.started_at));
 
-    return [sql`t.id IN (${inserted})`];
+    return [sql`t.deleted_at IS NULL`, sql`t.id IN (${inserted})`];
   }
 
   const dates = filters.range ? dateRangeCondition(filters.range.start.toString(), filters.range.end.add({
     days: 1
   }).toString()) : periodCondition(filters.period);
 
-  return [sql`t.currency=${filters.currency}`, dates];
+  return [sql`t.deleted_at IS NULL`, sql`t.currency=${filters.currency}`, dates];
 }
 
 /**
@@ -167,7 +167,7 @@ export async function readTransactionPage<Run extends ListedSyncRun>(filters: Da
 
 /** Whether any booking exists at all, so an empty list can tell a first start from a selection without matches. */
 async function anyTransactions(db: Database) {
-  const rows = await db.all<Record<string, unknown>>(sql`SELECT EXISTS (SELECT 1 FROM transactions) AS found`);
+  const rows = await db.all<Record<string, unknown>>(sql`SELECT EXISTS (SELECT 1 FROM transactions WHERE deleted_at IS NULL) AS found`);
 
   return Boolean(rows[0].found);
 }
@@ -256,7 +256,7 @@ async function toTransactions(rows: Record<string, unknown>[]): Promise<Transact
 /** One booking as the transaction list shows it, for opening it from elsewhere, such as a brokerage trade; undefined when it does not exist. */
 export async function readTransaction(id: string) {
   const db = await database();
-  const [transaction] = await toTransactions(await selectTransactions(db, sql`t.id=${id}`, 1, 0));
+  const [transaction] = await toTransactions(await selectTransactions(db, sql`t.id=${id} AND t.deleted_at IS NULL`, 1, 0));
 
   return transaction;
 }
