@@ -17,7 +17,7 @@ import { useInsights, useNetWorthChange } from "@/features/insights/queries";
 import { accountGroups, filterableAccounts, useAccounts } from "@/features/accounts/queries";
 import { AccountFilter } from "@/features/transactions/components/account-filter";
 import { useChartDetails } from "@/features/reports/use-chart-details";
-import { dropAccountFilter, useAccountFilter, useCurrency } from "@/client/use-app-url";
+import { useAccountFilter, useCurrency, useDropAccountFilter } from "@/client/use-app-url";
 import { mapArea, useAreaResult, type Area } from "@/components/ui/use-area-result";
 import { comparisonSpans, serializeRange, spanToJson, type PeriodRange } from "@/lib/period-range";
 import { filterInsights } from "@/features/insights/category-filter";
@@ -35,20 +35,22 @@ export function InsightsPage() {
   const t = useTranslations("insights.period");
   const locale = useLocale();
   const range = useInsightsRange();
-  const account = useAccountFilter();
+  const selectedAccount = useAccountFilter();
+  const dropAccountFilter = useDropAccountFilter();
   const category = useInsightsCategory();
   const currency = useCurrency();
   const accounts = useAreaResult(useAccounts());
+  const unknownAccount = selectedAccount !== "" && accounts.status === "ready" && !accounts.data.some(item => item.id === selectedAccount);
+  const account = unknownAccount ? "" : selectedAccount;
   const currencies = mapArea(accounts, data => accountGroups(data, currency).currencies);
   const insights = useAreaResult(useInsights(range, currency, account));
   const netWorthChange = useAreaResult(useNetWorthChange(range, currency, account));
-  const unknownAccount = account !== "" && accounts.status === "ready" && !accounts.data.some(item => item.id === account);
 
   useEffect(() => {
     if (unknownAccount) {
       dropAccountFilter();
     }
-  }, [unknownAccount]);
+  }, [unknownAccount, dropAccountFilter]);
 
   // The net-worth change covers every booking, so a category narrows only the flows.
   const flows = category ? mapArea(insights, data => filterInsights(data, category)) : insights;

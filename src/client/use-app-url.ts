@@ -201,11 +201,17 @@ export function setAccountFilter(account: string) {
   }, "push");
 }
 
-/** Drops an account filter that names no account, such as a deleted one from a bookmark, in place. */
-export function dropAccountFilter() {
-  updateQuery({
-    account: ""
-  }, "replace");
+/** Drops an account filter that names no account, such as a deleted one from a bookmark, in place. It goes through the router because it can run on the first render, before Next.js follows history writes. */
+export function useDropAccountFilter() {
+  const router = useRouter();
+
+  return useCallback(() => {
+    router.replace(withQueryChanges(window.location.pathname, window.location.search, {
+      account: ""
+    }), {
+      scroll: false
+    });
+  }, [router]);
 }
 
 export function setCategoryFilter(category: string) {

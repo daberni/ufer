@@ -117,3 +117,11 @@ These rules add to [docs/code-style.md](docs/code-style.md) and [HTTP errors](do
 - If a PR requires an unapproved migration, pause automatic preview deployment and document the dependency. Existing immutable preview URLs retain their old code and environment. Do not create replacement cloud resources or alter production as an implicit workaround.
 - Keep local, preview and production data and credentials separate. Use synthetic fixtures and demos for verification; real bank authorizations, financial syncs, hosted data changes and production operations require matching authorization.
 - Retrieve production secrets through the approved password manager. Never print or commit secrets or store them in project files. Keep any necessary temporary secret file outside the repository with restricted permissions and remove it promptly.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
