@@ -15,6 +15,10 @@
   background: var(--gold-soft);
   color: var(--gold-text);
 }
+.text.unbalanced,
+.warning-icon {
+  color: var(--gold-text);
+}
 
 .section {
   display: grid;

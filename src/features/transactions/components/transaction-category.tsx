@@ -9,6 +9,7 @@ import { Check, CircleAlert, LoaderCircle } from "lucide-react";
 import type { Category, Rule } from "@/features/categorization/types";
 import type { Transaction } from "@/features/transactions/types";
 import { TraceId } from "@/components/ui/trace-id";
+import { CategoryGlyph, categoryNameColor } from "@/features/categorization/components/category-label";
 import { CategoryPicker } from "@/features/categorization/components/category-picker";
 import { useTransactionCategory } from "@/features/transactions/use-transaction-category";
 import { useTransactionRules } from "./transaction-rule-provider";
@@ -142,6 +143,26 @@ export function TransactionCategory({
       )}
 
     </div>
+  );
+}
+
+/** The symbol of the category that TransactionCategory shows, for a place outside its field; it follows a change while that is saved. */
+export function TransactionCategoryGlyph({
+  categories,
+  transaction
+}: Props) {
+  const { categoryId } = useTransactionCategory(transaction);
+  const category = categories.find(candidate => candidate.id === categoryId) ?? "uncategorized";
+
+  return (
+    <span
+      className={styles["glyph"]}
+      style={{
+        color: categoryNameColor(category)
+      }}
+    >
+      <CategoryGlyph category={category} />
+    </span>
   );
 }
 

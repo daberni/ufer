@@ -7,11 +7,11 @@ import styles from "./transaction-list.module.css";
 import { useState } from "react";
 import { DateValue } from "@/components/ui/date-value";
 import { money, signedMoney } from "@/lib/money";
-import { TransactionCategory, TransactionCategorySkeleton } from "@/features/transactions/components/transaction-category";
+import { TransactionCategory, TransactionCategoryGlyph, TransactionCategorySkeleton } from "@/features/transactions/components/transaction-category";
 import { AccountName, TransactionTypeIcon, TransferDirection, TransferRoute, transferPair } from "@/features/transactions/components/transaction-type";
 import { formatQuantity } from "@/features/securities/components/holding-format";
 import { TransactionEditDialog } from "@/features/transactions/components/transaction-edit-dialog";
-import { SplitTag } from "@/features/transactions/components/transaction-split";
+import { SplitGlyph, SplitTag } from "@/features/transactions/components/transaction-split";
 import type { Category } from "@/features/categorization/types";
 import type { Transaction } from "@/features/transactions/types";
 import { useLocale } from "@/client/locale-provider";
@@ -21,7 +21,7 @@ import { countedTransactionTypes } from "@/lib/transaction-types";
 
 type Props = {
   categories: Category[];
-  /** The account whose bookings the list shows, on its page or through the account filter; empty for a list spanning accounts. A list of one account shows linked transfers as that account's own leg and the category in place of the account name, which every row would repeat. */
+  /** The account whose bookings the list shows, on its page or through the account filter; empty for a list spanning accounts. A list of one account shows linked transfers as that account's own leg and the category in place of the account name, which every row would repeat; the tile then carries the category's symbol instead of the type arrow. */
   viewedAccountId: string;
   transactions: Transaction[];
 };
@@ -101,7 +101,10 @@ function TransactionRow({
   // Transfers, balance entries and trade legs never count in reports, so the list shows no category for them; the edit dialog still has it.
   const categorized = countedTransactionTypes.includes(transaction.type);
   const picker = categorized ? <TransactionCategory categories={categories} transaction={transaction} /> : null;
-  const category = transaction.split ? <SplitTag transaction={transaction} split={transaction.split} /> : picker;
+  // In a list of one account the category moves beside the tile, which then shows its symbol.
+  const folded = viewedAccountId !== "" && categorized;
+  const category = transaction.split ? <SplitTag transaction={transaction} split={transaction.split} besideTile={folded} /> : picker;
+  const categoryGlyph = transaction.split ? <SplitGlyph split={transaction.split} /> : <TransactionCategoryGlyph categories={categories} transaction={transaction} />;
 
   return (
     <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"])}>
@@ -137,11 +140,18 @@ function TransactionRow({
       {viewedAccountId === "" && <td role="cell" className={styles["category"]}>{category}</td>}
       <td role="cell" className={styles["account"]}>
         <div className={styles["account-with-type"]}>
-          <span className={clsx(styles["transaction-icon"], incoming && styles["incoming"])}><TransactionTypeIcon type={transaction.type} /></span>
+          <span className={clsx(styles["transaction-icon"], incoming && !folded && styles["incoming"])}>
+            {folded ? (
+              <>
+                <span className={ui["visually-hidden"]}>{t(`types.${transaction.type}`)}</span>
+                {categoryGlyph}
+              </>
+            ) : <TransactionTypeIcon type={transaction.type} />}
+          </span>
           <div className={styles["account-lines"]}>
             {route ?? (viewedAccountId === "" && <AccountName name={transaction.account_name} />)}
             {transfer && !route && <span className={styles["counterpart"]}><TransferDirection transaction={transaction} /></span>}
-            {viewedAccountId !== "" && category && <div className={styles["folded-category"]}>{category}</div>}
+            {folded && <div className={clsx(!transaction.split && styles["folded-category"])}>{category}</div>}
           </div>
         </div>
       </td>

@@ -19,7 +19,7 @@
 .account-column {
   width: 220px;
 }
-/* A list of one account shows the category or transfer route beside the type icon. */
+/* A list of one account shows the category or transfer route beside the tile. */
 .category-account-column {
   width: 280px;
 }
@@ -178,9 +178,11 @@
 .account-lines {
   min-width: 0;
 }
-/* Draws the field's own inset into the gap, so the category lines up with the routes and dates of other rows. */
+/* The tile shows the category's icon, so the picker's field leaves it out. Its border and inset reach into the gap, so the name lines up with the routes of other rows. */
 .folded-category {
-  margin-left: calc(-1 * var(--space-2));
+  --inline-select-icon: none;
+  --inline-select-inset: var(--space-2);
+  margin-left: calc(-1px - var(--space-2));
 }
 .date {
   color: var(--muted);
