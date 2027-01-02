@@ -1,11 +1,11 @@
 import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
+import { existingTransactions } from "@/server/database/existing-transactions";
 import { database, type Database, type DatabaseTransaction } from "@/server/database/connection";
 import { accounts, transactions } from "@/server/database/schema";
 import type { TransferBooking, TransferOptions } from "@/features/transactions/types";
 import { createdCounterpart, enteredInUfer, linkCandidate, touchesArchived } from "./transfer-rules";
 import { tradeLeg } from "./trade-leg-rules";
 import { bookableAccount } from "./booking-accounts";
-import { notDeleted } from "./deleted-bookings";
 
 type Executor = Database | DatabaseTransaction;
 
@@ -31,7 +31,7 @@ export type Subject = NonNullable<Awaited<ReturnType<typeof findSubject>>>;
 
 /** The booking `id`; undefined for an unknown or deleted one. */
 export async function findSubject(executor: Executor, id: string) {
-  return executor.select(subjectColumns).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(eq(transactions.id, id), notDeleted)).get();
+  return executor.select(subjectColumns).from(existingTransactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(eq(transactions.id, id)).get();
 }
 
 export async function findCounterpart(executor: Executor, subject: Subject) {
@@ -39,7 +39,7 @@ export async function findCounterpart(executor: Executor, subject: Subject) {
     return undefined;
   }
 
-  return executor.select(subjectColumns).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(eq(transactions.transfer_id, subject.transfer_id), ne(transactions.id, subject.id))).get();
+  return executor.select(subjectColumns).from(existingTransactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(eq(transactions.transfer_id, subject.transfer_id), ne(transactions.id, subject.id))).get();
 }
 
 export async function touchesArchivedAccount(executor: Executor, subject: Subject) {
@@ -54,7 +54,7 @@ export async function touchesArchivedAccount(executor: Executor, subject: Subjec
 export async function findLinkCandidate(tx: DatabaseTransaction, subject: Subject, counterpartId: string) {
   return tx.select({
     id: transactions.id
-  }).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(eq(transactions.id, counterpartId), linkCandidate(subject))).get();
+  }).from(existingTransactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(eq(transactions.id, counterpartId), linkCandidate(subject))).get();
 }
 
 /** An active manual account a counterpart can be created on or moved to. */
@@ -93,7 +93,7 @@ export async function readTransferOptions(id: string): Promise<TransferOptions |
   const counterpart = await findCounterpart(db, subject);
 
   const distance = sql`abs(julianday(${transactions.date})-julianday(${subject.date}))`;
-  const candidates = await db.select(subjectColumns).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(linkCandidate(subject)).orderBy(distance, asc(transactions.date), asc(transactions.id)).limit(20);
+  const candidates = await db.select(subjectColumns).from(existingTransactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(linkCandidate(subject)).orderBy(distance, asc(transactions.date), asc(transactions.id)).limit(20);
   const manualAccounts = subject.amount_minor === 0 ? [] : await db.select({
     id: accounts.id,
     name: accounts.name

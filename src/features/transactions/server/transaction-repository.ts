@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { existingTransactions, notDeleted } from "@/server/database/existing-transactions";
 import { database, type DatabaseTransaction } from "@/server/database/connection";
 import { transactions } from "@/server/database/schema";
 import type { Rule, RuleAssignment, RuleText } from "@/features/categorization/server/rule-assignment";
@@ -8,7 +9,6 @@ import { refusable, type ManualEntryResult } from "./manual-transaction-reposito
 import { assignRuleDecision, dissolveSplit, dropSplitsOnCurrencyChange, notSplit, splitRefusesType, writeSplit, type SplitChange } from "./split-repository";
 import type { CategorizedEntry, Entry, ProviderDetails } from "./transaction-entry";
 import { followImportedCorrections, releaseOutdatedLinks } from "./booking-ingestion";
-import { notDeleted } from "./deleted-bookings";
 import { applyTransactionType } from "./transaction-type-change";
 import { dissolveLink } from "./transfer-link-repository";
 import { pairTransfers } from "./transfer-pairing-repository";
@@ -37,7 +37,7 @@ export async function withStoredOverrides<Delivered extends Entry>(tx: DatabaseT
       reference: transactions.provider_reference,
       counterparty_override: transactions.counterparty_override,
       description_override: transactions.description_override
-    }).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, references), sql`(${transactions.counterparty_override} IS NOT NULL OR ${transactions.description_override} IS NOT NULL)`));
+    }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, references), sql`(${transactions.counterparty_override} IS NOT NULL OR ${transactions.description_override} IS NOT NULL)`));
 
     for (const row of rows) {
       overrides.set(String(row.reference), {
@@ -143,7 +143,7 @@ export async function returnTransactionToRules(id: string, assign: (rules: Rule[
     // A split booking keeps its categories in its parts.
     const returnable = await tx.select({
       id: transactions.id
-    }).from(transactions).where(and(eq(transactions.id, id), notSplit, notDeleted)).get();
+    }).from(existingTransactions).where(and(eq(transactions.id, id), notSplit)).get();
 
     if (!returnable) {
       return undefined;
@@ -158,7 +158,7 @@ export async function returnTransactionToRules(id: string, assign: (rules: Rule[
       category_id: transactions.category_id,
       category_source: transactions.category_source,
       category_rule_id: transactions.category_rule_id
-    }).from(transactions).where(eq(transactions.id, id)).get();
+    }).from(existingTransactions).where(eq(transactions.id, id)).get();
   });
 }
 
@@ -250,7 +250,7 @@ export async function saveTransactionDetails(
 async function isHidden(tx: DatabaseTransaction, id: string) {
   const booking = await tx.select({
     suppressed_at: transactions.suppressed_at
-  }).from(transactions).where(eq(transactions.id, id)).get();
+  }).from(existingTransactions).where(eq(transactions.id, id)).get();
 
   return Boolean(booking?.suppressed_at);
 }

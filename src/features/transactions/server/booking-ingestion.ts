@@ -1,10 +1,10 @@
 import { and, between, eq, inArray, isNotNull, like, ne, or } from "drizzle-orm";
+import { existingTransactions, storedTransactions } from "@/server/database/existing-transactions";
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { transactions } from "@/server/database/schema";
 import { createdCounterpartPrefix, isCounterBooking, mappedReferencePrefix, tradeSettlementPrefix } from "@/lib/booking-references";
 import { bookingDays, matchBooking, matchingWindow, prepareBooking, prepareBookings } from "@/lib/booking-matching";
 import { derivedTransactionType } from "@/lib/transaction-types";
-import { notDeleted } from "./deleted-bookings";
 import type { CategorizedEntry } from "./transaction-entry";
 import { createdCounterpart, enteredInUfer } from "./transfer-rules";
 import { findCounterpart, findSubject } from "./transfer-subjects";
@@ -36,7 +36,7 @@ export async function adoptImportedRows(tx: DatabaseTransaction, accountId: stri
     type: transactions.type,
     typeSource: transactions.type_source,
     typeRuleId: transactions.type_rule_id
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), or(like(transactions.provider_reference, `${mappedReferencePrefix}%`), like(transactions.provider_reference, `${createdCounterpartPrefix}%`), like(transactions.provider_reference, `${tradeSettlementPrefix}%`)), between(transactions.date, window.from, window.to), notDeleted));
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), or(like(transactions.provider_reference, `${mappedReferencePrefix}%`), like(transactions.provider_reference, `${createdCounterpartPrefix}%`), like(transactions.provider_reference, `${tradeSettlementPrefix}%`)), between(transactions.date, window.from, window.to)));
 
   if (imported.length === 0) {
     return entries;
@@ -49,7 +49,7 @@ export async function adoptImportedRows(tx: DatabaseTransaction, accountId: stri
     const references = entries.slice(offset, offset + referenceChunkSize).map(entry => entry.reference);
     const known = await tx.select({
       reference: transactions.provider_reference
-    }).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, references)));
+    }).from(storedTransactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, references)));
 
     for (const row of known) {
       knownReferences.add(row.reference);
@@ -119,7 +119,7 @@ export async function followImportedCorrections(tx: DatabaseTransaction, account
 
   const linked = await tx.select({
     id: transactions.id
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, [...deliveries.keys()]), isNotNull(transactions.transfer_id)));
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, [...deliveries.keys()]), isNotNull(transactions.transfer_id)));
 
   for (const { id } of linked) {
     const booking = await findSubject(tx, id);
@@ -171,7 +171,7 @@ export async function releaseOutdatedLinks(tx: DatabaseTransaction, accountId: s
     amount_minor: transactions.amount_minor,
     currency: transactions.currency,
     transfer_id: transactions.transfer_id
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, [...deliveries.keys()]), isNotNull(transactions.transfer_id)));
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, [...deliveries.keys()]), isNotNull(transactions.transfer_id)));
 
   for (const booking of linked) {
     const delivery = deliveries.get(booking.provider_reference);
@@ -186,7 +186,7 @@ export async function releaseOutdatedLinks(tx: DatabaseTransaction, accountId: s
       provider_reference: transactions.provider_reference,
       amount_minor: transactions.amount_minor,
       currency: transactions.currency
-    }).from(transactions).where(and(eq(transactions.transfer_id, booking.transfer_id), ne(transactions.id, booking.id))).get();
+    }).from(existingTransactions).where(and(eq(transactions.transfer_id, booking.transfer_id), ne(transactions.id, booking.id))).get();
     const stillPairs = counterpart !== undefined && delivery.amount === -counterpart.amount_minor && delivery.currency === counterpart.currency;
 
     if (stillPairs) {

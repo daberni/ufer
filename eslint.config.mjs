@@ -27,6 +27,16 @@ const serverLayers = [
 ];
 const sharedServerElements = ["auth-server", "appearance-server", "legal-server"];
 
+// `transactions` also stores deleted imported bookings, so reads go through the shared source that leaves them out.
+const directTransactionReads = [
+  "CallExpression[callee.property.name=/^(from|innerJoin|leftJoin|rightJoin|fullJoin|crossJoin)$/] > Identifier.arguments[name='transactions']",
+  "TaggedTemplateExpression[tag.name='sql'] > TemplateLiteral > Identifier.expressions[name='transactions']",
+  "TemplateElement[value.raw=/\\b(FROM|JOIN)\\s+transactions\\b/i]"
+].map(selector => ({
+  selector,
+  message: "Read bookings through existingTransactions, or storedTransactions where deleted ones matter (src/server/database/existing-transactions.ts)."
+}));
+
 const featureServerElements = ["auth", "appearance", "legal", ...serverLayers.flat()].map(feature => ({
   type: `${feature}-server`,
   pattern: `src/features/${feature}/server`
@@ -221,6 +231,12 @@ export default [{
     }]
   }
 }, {
+  files: ["src/**/*.ts"],
+  ignores: ["src/server/database/existing-transactions.ts"],
+  rules: {
+    "no-restricted-syntax": ["error", ...directTransactionReads]
+  }
+}, {
   files: ["src/lib/**/*.ts", "src/features/**/server/**/*service.ts", "src/features/banking/server/connect-bank.ts"],
   rules: {
     "no-restricted-imports": ["error", {
@@ -229,7 +245,7 @@ export default [{
         message: "Services and utilities delegate data access to repositories; use inferred model types when needed."
       }, dashboardImports]
     }],
-    "no-restricted-syntax": ["error", {
+    "no-restricted-syntax": ["error", ...directTransactionReads, {
       selector: "MemberExpression[property.name='$client']",
       message: "Raw client access belongs in repositories, read projections or database infrastructure."
     }]

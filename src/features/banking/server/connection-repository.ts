@@ -1,6 +1,7 @@
 import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { bookableAccount } from "@/features/transactions/server/booking-accounts";
 import { Temporal } from "temporal-polyfill";
+import { existingTransactionsAs } from "@/server/database/existing-transactions";
 import { database } from "@/server/database/connection";
 import type { AuthContext } from "@/server/security/session";
 import { accounts, requisitions } from "@/server/database/schema";
@@ -231,7 +232,7 @@ export async function removeConnection(id: string, exchangeCutoff: Temporal.Inst
     }
 
     // The balance is the sum of the visible bookings, 0 without any.
-    const zeroBalance = sql`COALESCE((SELECT SUM(t.amount_minor) FROM transactions t WHERE t.account_id=${accounts.id} AND t.suppressed_at IS NULL),0)=0`;
+    const zeroBalance = sql`COALESCE((SELECT SUM(t.amount_minor) FROM ${existingTransactionsAs("t")} WHERE t.account_id=${accounts.id} AND t.suppressed_at IS NULL),0)=0`;
     const detached = await tx.update(accounts).set({
       provider: "manual",
       provider_uid: null,

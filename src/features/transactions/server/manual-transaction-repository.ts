@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import { TransactionRollbackError } from "drizzle-orm/errors";
+import { existingTransactions } from "@/server/database/existing-transactions";
 import { database, type DatabaseTransaction } from "@/server/database/connection";
 import { transactions } from "@/server/database/schema";
 import { HttpError } from "@/lib/errors";
@@ -247,7 +248,7 @@ async function reapplyRuleCategory(tx: DatabaseTransaction, id: string, category
     description: transactions.description,
     counterparty_override: transactions.counterparty_override,
     description_override: transactions.description_override
-  }).from(transactions).where(automatic).get();
+  }).from(existingTransactions).where(automatic).get();
 
   if (!booking) {
     return;
@@ -311,7 +312,7 @@ export async function recordManualBalance(tx: DatabaseTransaction, account: {
   const booked = await tx.select({
     count: sql<number>`COUNT(*)`,
     onDate: sql<number>`COALESCE(SUM(CASE WHEN ${lte(transactions.date, date)} THEN ${transactions.amount_minor} ELSE 0 END),0)`
-  }).from(transactions).where(and(eq(transactions.account_id, account.id), isNull(transactions.suppressed_at))).get();
+  }).from(existingTransactions).where(and(eq(transactions.account_id, account.id), isNull(transactions.suppressed_at))).get();
   const booking = decideManualBalance({
     count: Number(booked?.count ?? 0),
     onDate: Number(booked?.onDate ?? 0)

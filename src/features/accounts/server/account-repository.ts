@@ -1,5 +1,6 @@
 import { and, eq, inArray, desc, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { bookableAccount } from "@/features/transactions/server/booking-accounts";
+import { existingTransactions, existingTransactionsAs } from "@/server/database/existing-transactions";
 import { database, type Database, type DatabaseTransaction } from "@/server/database/connection";
 import { withRefusableTransaction, withTransaction } from "@/server/database/transaction";
 import { accountIdentifiers, accounts, balanceSnapshots, categorizationRules, securityTrades, securityTransfers, transactions } from "@/server/database/schema";
@@ -42,7 +43,7 @@ export async function readBookedTotal(tx: DatabaseTransaction, accountId: string
   const total = await tx.select({
     amount: sql<number>`COALESCE(SUM(${transactions.amount_minor}),0)`.mapWith(Number),
     latest: sql<string | null>`MAX(${transactions.date})`
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), isNull(transactions.suppressed_at))).get();
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), isNull(transactions.suppressed_at))).get();
 
   return {
     amount: total?.amount ?? 0,
@@ -71,7 +72,7 @@ export async function readLatestReportedBalance(tx: DatabaseTransaction, account
 }
 
 // The current balance in one statement with the update, as listed: the sum of visible (not hidden) bookings, 0 without any.
-const currentBalance = sql`COALESCE((SELECT SUM(t.amount_minor) FROM transactions t WHERE t.account_id=accounts.id AND t.suppressed_at IS NULL),0)`;
+const currentBalance = sql`COALESCE((SELECT SUM(t.amount_minor) FROM ${existingTransactionsAs("t")} WHERE t.account_id=accounts.id AND t.suppressed_at IS NULL),0)`;
 
 /** Archives an active account only if its balance is exactly 0 at the moment of the update; returns whether it was archived. */
 export async function archiveSettledAccount(id: string, archivedAt: string) {
@@ -168,7 +169,7 @@ export async function deleteUnlinkedAccount(id: string, confirmedName: string) {
 
     const settled = await tx.select({
       id: securityTrades.id
-    }).from(securityTrades).innerJoin(transactions, eq(transactions.id, securityTrades.settlement_transaction_id)).where(eq(transactions.account_id, id)).get();
+    }).from(securityTrades).innerJoin(existingTransactions, eq(transactions.id, securityTrades.settlement_transaction_id)).where(eq(transactions.account_id, id)).get();
 
     if (settled) {
       throw new HttpError(409, "This account holds the cash side of security trades. Delete those trades first.");
@@ -176,11 +177,11 @@ export async function deleteUnlinkedAccount(id: string, confirmedName: string) {
 
     const own = tx.select({
       transfer_id: transactions.transfer_id
-    }).from(transactions).where(and(eq(transactions.account_id, id), isNotNull(transactions.transfer_id)));
+    }).from(existingTransactions).where(and(eq(transactions.account_id, id), isNotNull(transactions.transfer_id)));
     const counterparts = await tx.select({
       id: transactions.id,
       provider_reference: transactions.provider_reference
-    }).from(transactions).where(and(ne(transactions.account_id, id), inArray(transactions.transfer_id, own)));
+    }).from(existingTransactions).where(and(ne(transactions.account_id, id), inArray(transactions.transfer_id, own)));
 
     for (const counterpart of counterparts) {
       const created = counterpart.provider_reference.startsWith(createdCounterpartPrefix);

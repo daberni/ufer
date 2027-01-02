@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import { storedTransactions } from "@/server/database/existing-transactions";
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { transactions } from "@/server/database/schema";
 import { mappedReferencePrefix } from "@/lib/booking-references";
@@ -27,7 +28,7 @@ async function rowReference(tx: DatabaseTransaction, subject: Subject) {
 async function isReferenceTaken(tx: DatabaseTransaction, accountId: string, reference: string) {
   const booked = await tx.select({
     id: transactions.id
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), eq(transactions.provider_reference, reference))).get();
+  }).from(storedTransactions).where(and(eq(transactions.account_id, accountId), eq(transactions.provider_reference, reference))).get();
 
   return booked !== undefined;
 }

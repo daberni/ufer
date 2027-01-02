@@ -1,5 +1,6 @@
 import { Temporal } from "temporal-polyfill";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { existingTransactions, existingTransactionsAs } from "@/server/database/existing-transactions";
 import { database } from "@/server/database/connection";
 import { accounts, balanceSnapshots, requisitions, transactions } from "@/server/database/schema";
 import { HttpError } from "@/lib/errors";
@@ -12,7 +13,7 @@ import { valuationOn, valueHoldings, valuationSeries } from "@/features/securiti
 import { readHoldingInputs } from "@/features/securities/server/valuation-repository";
 
 // Every account's balance is the sum of its visible transactions, dated with its newest one.
-const balance = sql<number | null>`(SELECT SUM(${transactions.amount_minor}) FROM ${transactions} WHERE ${transactions.account_id}=${accounts.id} AND ${transactions.suppressed_at} IS NULL)`;
+const balance = sql<number | null>`(SELECT SUM(${transactions.amount_minor}) FROM ${existingTransactions} WHERE ${transactions.account_id}=${accounts.id} AND ${transactions.suppressed_at} IS NULL)`;
 
 /** Balance types that report booked money; available balances include credit lines and pending items, so they are never compared with bookings. */
 export const comparableBankBalanceTypes = ["CLBD", "ITBD", "PRCD"];
@@ -24,12 +25,12 @@ const reportedBalanceDate = sql<string | null>`(SELECT ${balanceSnapshots.observ
 const comparableTypes = sql.join(comparableBankBalanceTypes.map(type => sql`${type}`), sql`,`);
 // Bookings through the reported date, and all bookings: a bank may date a weekend booking on the next business day while its same-day balance already contains it.
 // The bank's balance follows its own booking dates, not the value dates bookings count on.
-const bookedThroughReport = sql`COALESCE((SELECT SUM(t.amount_minor) FROM ${transactions} t WHERE t.account_id=${accounts.id} AND t.suppressed_at IS NULL AND COALESCE(t.booking_date,t.date)<=${balanceSnapshots.observed_at}),0)`;
-const bookedInTotal = sql`COALESCE((SELECT SUM(t.amount_minor) FROM ${transactions} t WHERE t.account_id=${accounts.id} AND t.suppressed_at IS NULL),0)`;
+const bookedThroughReport = sql`COALESCE((SELECT SUM(t.amount_minor) FROM ${existingTransactionsAs("t")} WHERE t.account_id=${accounts.id} AND t.suppressed_at IS NULL AND COALESCE(t.booking_date,t.date)<=${balanceSnapshots.observed_at}),0)`;
+const bookedInTotal = sql`COALESCE((SELECT SUM(t.amount_minor) FROM ${existingTransactionsAs("t")} WHERE t.account_id=${accounts.id} AND t.suppressed_at IS NULL),0)`;
 // Reported minus calculated balance at the end of the reported date, 0 when the report matches either reading; NULL when the newest report is not a booked balance.
 const reportedDifference = sql<number | null>`(SELECT CASE WHEN ${balanceSnapshots.amount_minor}=${bookedInTotal} THEN 0 ELSE ${balanceSnapshots.amount_minor}-${bookedThroughReport} END FROM ${balanceSnapshots} WHERE ${balanceSnapshots.id}=${latestReport} AND ${balanceSnapshots.bank_balance_type} IN (${comparableTypes}))`;
 
-const lastBookingDate = sql<string | null>`(SELECT MAX(${transactions.date}) FROM ${transactions} WHERE ${transactions.account_id}=${accounts.id} AND ${transactions.suppressed_at} IS NULL)`;
+const lastBookingDate = sql<string | null>`(SELECT MAX(${transactions.date}) FROM ${existingTransactions} WHERE ${transactions.account_id}=${accounts.id} AND ${transactions.suppressed_at} IS NULL)`;
 
 const kindOrder = sql`CASE ${accounts.kind} WHEN 'checking' THEN 0 WHEN 'savings' THEN 1 WHEN 'investment' THEN 2 ELSE 3 END`;
 
@@ -195,7 +196,7 @@ export async function readBalanceHistory(accountId: string, now = Temporal.Now.i
   const bookings = await db.select({
     date: transactions.date,
     amount_minor: sql<number>`SUM(${transactions.amount_minor})`.mapWith(Number)
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), eq(transactions.currency, account.currency), sql`${transactions.suppressed_at} IS NULL`, sql`${transactions.date} <= ${currentDate}`)).groupBy(transactions.date).orderBy(asc(transactions.date));
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), eq(transactions.currency, account.currency), sql`${transactions.suppressed_at} IS NULL`, sql`${transactions.date} <= ${currentDate}`)).groupBy(transactions.date).orderBy(asc(transactions.date));
 
   const reported = await readReportedBalances(accountId, account.provider, account.currency);
 
@@ -252,7 +253,7 @@ async function readReportedBalances(accountId: string, provider: string, currenc
   const bookings = await db.select({
     date: bookingDate,
     amount_minor: sql<number>`SUM(${transactions.amount_minor})`.mapWith(Number)
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), eq(transactions.currency, currency), sql`${transactions.suppressed_at} IS NULL`)).groupBy(bookingDate);
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), eq(transactions.currency, currency), sql`${transactions.suppressed_at} IS NULL`)).groupBy(bookingDate);
 
   return reportedBalanceDifferences(reports, bookings);
 }

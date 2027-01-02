@@ -3,11 +3,11 @@ import { bookableAccount } from "@/features/transactions/server/booking-accounts
 import type { ImportType } from "../import-rows";
 import { randomUUID } from "node:crypto";
 import { and, between, eq, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { existingTransactions, storedTransactions } from "@/server/database/existing-transactions";
 import { database, type DatabaseTransaction } from "@/server/database/connection";
 import { accounts, categories, transactionSplits, transactions } from "@/server/database/schema";
 import type { AccountKind } from "@/features/accounts/account-kinds";
 import { manualEntryPrefix } from "@/lib/booking-references";
-import { notDeleted } from "@/features/transactions/server/deleted-bookings";
 import { newCategoryColor } from "@/features/categorization/category-color-suggestions";
 import { suggestCategoryIcon, type CategoryIconKey } from "@/features/categorization/category-icons";
 import { createCategory } from "@/features/categorization/server/category-repository";
@@ -127,7 +127,7 @@ export async function findImportOpening(accountId: string, ids: string[]) {
     id: transactions.id,
     date: transactions.date,
     amount: transactions.amount_minor
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.id, ids))).get();
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.id, ids))).get();
 
   if (!opening) {
     return null;
@@ -136,7 +136,7 @@ export async function findImportOpening(accountId: string, ids: string[]) {
   // Rows a person hid later count here too: this sum identifies the import's stated balance, which they did not change. Rows hidden by the import never counted toward it.
   const others = await db.select({
     total: sql<number>`COALESCE(SUM(${transactions.amount_minor}),0)`.mapWith(Number)
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, opening.id), countedTowardOpening)).get();
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, opening.id), countedTowardOpening)).get();
 
   return {
     ...opening,
@@ -148,9 +148,9 @@ export async function findImportOpening(accountId: string, ids: string[]) {
 function bookingsBetween(executor: Executor, accountId: string, from: string, to: string): Promise<StoredBooking[]> {
   // A bank booking may match on its value date or on the bank's booking date.
   const inWindow = or(between(transactions.date, from, to), between(transactions.booking_date, from, to));
-  const scope = and(eq(transactions.account_id, accountId), notDeleted, inWindow, notInArray(transactions.type, ["opening_balance", "adjustment"]));
+  const scope = and(eq(transactions.account_id, accountId), inWindow, notInArray(transactions.type, ["opening_balance", "adjustment"]));
 
-  return executor.select(storedBooking).from(transactions).where(scope);
+  return executor.select(storedBooking).from(existingTransactions).where(scope);
 }
 
 export async function listCategoryNames() {
@@ -182,7 +182,7 @@ async function bookingsWithReferences(executor: Executor, accountId: string, ref
   for (let offset = 0; offset < references.length; offset += referenceChunkSize) {
     const chunk = references.slice(offset, offset + referenceChunkSize);
 
-    found.push(...await executor.select(storedBooking).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, chunk), notDeleted)));
+    found.push(...await executor.select(storedBooking).from(existingTransactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, chunk))));
   }
 
   return found;
@@ -197,7 +197,7 @@ export async function findDeletedReferences(accountId: string, entries: MappedEn
     const chunk = entries.slice(offset, offset + referenceChunkSize).map(entry => entry.reference);
     const rows = await executor.select({
       reference: transactions.provider_reference
-    }).from(transactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, chunk), isNotNull(transactions.deleted_at)));
+    }).from(storedTransactions).where(and(eq(transactions.account_id, accountId), inArray(transactions.provider_reference, chunk), isNotNull(transactions.deleted_at)));
 
     for (const row of rows) {
       found.add(row.reference);
@@ -316,7 +316,7 @@ async function saveImportedParts(tx: DatabaseTransaction, inserted: {
 export async function readOpeningOthers(tx: DatabaseTransaction, accountId: string, openingId: string) {
   const others = await tx.select({
     total: sql<number>`COALESCE(SUM(${transactions.amount_minor}),0)`.mapWith(Number)
-  }).from(transactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, openingId), countedTowardOpening)).get();
+  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, openingId), countedTowardOpening)).get();
 
   return others?.total ?? 0;
 }

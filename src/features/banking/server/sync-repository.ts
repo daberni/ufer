@@ -4,6 +4,7 @@ import { adoptImportedRows } from "@/features/transactions/server/booking-ingest
 import { syncRunTransactions } from "@/features/transactions/server/sync-run-transactions";
 import { randomUUID } from "node:crypto";
 import { and, count, eq, getTableColumns, isNull, ne, notLike, sql } from "drizzle-orm";
+import { existingTransactions } from "@/server/database/existing-transactions";
 import { database } from "@/server/database/connection";
 import { timestamp } from "@/lib/time";
 import { accounts, balanceSnapshots, requisitions, syncRuns, transactions } from "@/server/database/schema";
@@ -16,7 +17,7 @@ export type SyncRunStart = {
 };
 
 /** Number of transactions a `sync_runs` row inserted. Run counts are derived from it, so the history never reports rows the run cannot show. */
-export const linkedTransactionCount = sql<number>`(SELECT COUNT(*) FROM ${transactions} INNER JOIN ${accounts} ON ${eq(accounts.id, transactions.account_id)} WHERE ${syncRunTransactions(syncRuns.started_at)})`;
+export const linkedTransactionCount = sql<number>`(SELECT COUNT(*) FROM ${existingTransactions} INNER JOIN ${accounts} ON ${eq(accounts.id, transactions.account_id)} WHERE ${syncRunTransactions(syncRuns.started_at)})`;
 
 /** Demo accounts simulate bank connections and must never be requested from a provider. */
 const demoAccountIds = "demo-%";
@@ -123,7 +124,7 @@ export async function saveSyncedAccount(run: SyncRunStart, accountId: string, ba
     });
     const inserted = await tx.select({
       count: count()
-    }).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(eq(transactions.account_id, accountId), syncRunTransactions(run.startedAt))).get();
+    }).from(existingTransactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(and(eq(transactions.account_id, accountId), syncRunTransactions(run.startedAt))).get();
 
     return inserted?.count ?? 0;
   });

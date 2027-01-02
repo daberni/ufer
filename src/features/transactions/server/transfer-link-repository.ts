@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
+import { existingTransactions } from "@/server/database/existing-transactions";
 import type { DatabaseTransaction } from "@/server/database/connection";
 import { transactions } from "@/server/database/schema";
 import { createdCounterpartPrefix, manualEntryPrefix } from "@/lib/booking-references";
@@ -97,7 +98,7 @@ export async function createCounterpart(tx: DatabaseTransaction, subject: Subjec
 export async function createTransferCounterpart(tx: DatabaseTransaction, sourceAccountId: string, sourceReference: string, accountId: string) {
   const source = await tx.select({
     id: transactions.id
-  }).from(transactions).where(and(eq(transactions.account_id, sourceAccountId), eq(transactions.provider_reference, sourceReference))).get();
+  }).from(existingTransactions).where(and(eq(transactions.account_id, sourceAccountId), eq(transactions.provider_reference, sourceReference))).get();
   const subject = source ? await findSubject(tx, source.id) : undefined;
 
   if (!subject) {

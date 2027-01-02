@@ -27,6 +27,8 @@ The shared Drizzle [schema](../src/server/database/schema.ts) defines typed pers
 
 Repositories own database reads/writes, atomic batches, conflict handling and transaction boundaries. Services coordinate repositories and provider calls without executing queries or constructing SQL statement arrays. Pure normalization and categorization produce data for persistence, not SQL. A shared transaction may be passed through a repository operation so related writes commit or roll back together. Raw SQL is permitted inside focused repositories/read projections and migration infrastructure where it serves a concrete purpose; it is not a parallel persistence architecture in `lib`.
 
+The `transactions` table also stores deleted imported bookings ([file import](file-import.md#deleted-bookings)). Queries read bookings through `existingTransactions`, or `existingTransactionsAs` in raw SQL, from [existing-transactions](../src/server/database/existing-transactions.ts), which leave them out; `storedTransactions` names the few reads that need every stored row. ESLint rejects reading the table directly. Writes use the table itself: an update that does not follow such a read adds the `notDeleted` condition.
+
 Delegate security protocols to maintained libraries: Better Auth handles credentials, persisted sessions, revocation and rate limiting; jose handles bank application JWT serialization/signing. Small application guards still enforce origin, authorization and rate-limit policies. Node's standard cryptographic primitives remain appropriate for constant-time secret comparison and the existing persisted bank-secret format. See [security boundaries](security.md).
 
 ## Compatibility policy

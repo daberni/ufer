@@ -1,4 +1,5 @@
 import { eq, sql, type SQL } from "drizzle-orm";
+import { existingTransactions, existingTransactionsAs, storedTransactions } from "@/server/database/existing-transactions";
 import { database, type Database } from "@/server/database/connection";
 import { accounts, transactions } from "@/server/database/schema";
 import { syncRunTransactions } from "@/features/transactions/server/sync-run-transactions";
@@ -96,16 +97,16 @@ function listScope(db: Database, filters: DashboardFilters, syncRun: ListedSyncR
   if (syncRun) {
     const inserted = db.select({
       id: transactions.id
-    }).from(transactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(syncRunTransactions(syncRun.started_at));
+    }).from(existingTransactions).innerJoin(accounts, eq(accounts.id, transactions.account_id)).where(syncRunTransactions(syncRun.started_at));
 
-    return [sql`t.deleted_at IS NULL`, sql`t.id IN (${inserted})`];
+    return [sql`t.id IN (${inserted})`];
   }
 
   const dates = filters.range ? dateRangeCondition(filters.range.start.toString(), filters.range.end.add({
     days: 1
   }).toString()) : periodCondition(filters.period);
 
-  return [sql`t.deleted_at IS NULL`, sql`t.currency=${filters.currency}`, dates];
+  return [sql`t.currency=${filters.currency}`, dates];
 }
 
 /**
@@ -150,7 +151,7 @@ export async function readTransactionPage<Run extends ListedSyncRun>(filters: Da
   const matches = sql.join(where, sql.raw(" AND "));
   // Lists spanning accounts show a linked transfer pair once; an account's own list shows that account's leg.
   const pairsTransfers = !filters.accountId;
-  const listed = pairsTransfers ? listedPairBookings(matches) : sql`SELECT t.id FROM transactions t JOIN accounts a ON a.id=t.account_id WHERE ${matches}`;
+  const listed = pairsTransfers ? listedPairBookings(matches) : sql`SELECT t.id FROM ${existingTransactionsAs("t")} JOIN accounts a ON a.id=t.account_id WHERE ${matches}`;
   const transactionsQuery = selectTransactions(db, sql`t.id IN (${listed})`, transactionPageSize, (filters.page - 1) * transactionPageSize);
   const countQuery = db.all<Record<string, unknown>>(sql`SELECT COUNT(*) AS n FROM (${listed})`);
   const [transactions, count] = await Promise.all([transactionsQuery, countQuery]);
@@ -167,7 +168,7 @@ export async function readTransactionPage<Run extends ListedSyncRun>(filters: Da
 
 /** Whether any booking exists at all, so an empty list can tell a first start from a selection without matches. */
 async function anyTransactions(db: Database) {
-  const rows = await db.all<Record<string, unknown>>(sql`SELECT EXISTS (SELECT 1 FROM transactions WHERE deleted_at IS NULL) AS found`);
+  const rows = await db.all<Record<string, unknown>>(sql`SELECT EXISTS (SELECT 1 FROM ${existingTransactions}) AS found`);
 
   return Boolean(rows[0].found);
 }
@@ -176,9 +177,9 @@ async function anyTransactions(db: Database) {
 function selectTransactions(db: Awaited<ReturnType<typeof database>>, condition: SQL, limit: number, offset: number) {
   return db.all<Record<string, unknown>>(sql`
     SELECT t.id,t.date,t.booking_date,${sourceColumn("t")} AS source,t.amount_minor,t.currency,t.instructed_amount_minor,t.instructed_currency,COALESCE(t.counterparty_override,t.counterparty) AS counterparty,COALESCE(t.description_override,t.description) AS description,t.counterparty AS source_counterparty,t.description AS source_description,t.counterparty_override,t.description_override,t.suppressed_at IS NOT NULL AS hidden,a.name AS account_name,t.account_id,t.category_id,t.category_source,t.category_rule_id,t.type,t.type_source,t.type_rule_id,a.provider='manual' AS manual_account,a.archived_at IS NOT NULL AS account_archived,COALESCE(pa.archived_at IS NOT NULL,0) AS counterpart_archived,t.provider_reference LIKE ${`${createdCounterpartPrefix}%`} AS created_counterpart,${enteredColumn("t", "a")} AS entered,${enteredColumn("p", "pa")} AS counterpart_entered,p.id AS counterpart_id,p.account_id AS counterpart_account_id,p.amount_minor AS counterpart_amount_minor,p.currency AS counterpart_currency,pa.name AS counterpart_account_name,p.date AS counterpart_booking_date,st.id AS trade_id,st.side AS trade_side,st.date AS trade_date,st.quantity_micros AS trade_quantity_micros,st.price_micros AS trade_price_micros,st.gross_minor AS trade_gross_minor,st.fee_minor AS trade_fee_minor,st.tax_minor AS trade_tax_minor,sec.name AS trade_security_name,sec.isin AS trade_security_isin,ba.id AS trade_account_id,ba.name AS trade_account_name,ba.archived_at IS NOT NULL AS trade_account_archived,t.provider_reference LIKE ${`${tradeSettlementPrefix}%`} AS trade_entry_owned
-    FROM transactions t
+    FROM ${existingTransactionsAs("t")}
     JOIN accounts a ON a.id=t.account_id
-    LEFT JOIN transactions p ON p.transfer_id=t.transfer_id AND p.id<>t.id
+    LEFT JOIN ${storedTransactions} p ON p.transfer_id=t.transfer_id AND p.id<>t.id
     LEFT JOIN accounts pa ON pa.id=p.account_id
     LEFT JOIN security_trades st ON st.settlement_transaction_id=t.id
     LEFT JOIN securities sec ON sec.id=st.security_id
@@ -256,7 +257,7 @@ async function toTransactions(rows: Record<string, unknown>[]): Promise<Transact
 /** One booking as the transaction list shows it, for opening it from elsewhere, such as a brokerage trade; undefined when it does not exist. */
 export async function readTransaction(id: string) {
   const db = await database();
-  const [transaction] = await toTransactions(await selectTransactions(db, sql`t.id=${id} AND t.deleted_at IS NULL`, 1, 0));
+  const [transaction] = await toTransactions(await selectTransactions(db, sql`t.id=${id}`, 1, 0));
 
   return transaction;
 }
