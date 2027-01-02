@@ -7,6 +7,7 @@ All notable changes to Ufer are documented here. Versions follow [Semantic Versi
 ### Transactions
 
 - A trade can be linked to an existing cash booking on a manual account, also an excluded one, so the payment is listed and counted once; unlinking restores both.
+- A booking without a payee shows its description in the muted description style instead of as a bold title, so it no longer looks like a payee.
 
 ## [0.6.1] - 2027-01-01
 

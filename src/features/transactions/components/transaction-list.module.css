@@ -386,6 +386,12 @@
   }
 }
 
+/* A description without a payee keeps the description's look in the title's place. */
+.description-only .name {
+  font-weight: 400;
+  color: var(--muted);
+}
+
 /* A hidden booking stays listed so it can be shown again, but reads as not counting. */
 .hidden .name,
 .hidden .description {

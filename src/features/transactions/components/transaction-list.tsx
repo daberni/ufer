@@ -97,6 +97,8 @@ function TransactionRow({
   const detail = (trade ? tradeDetail : transaction.description) ?? "";
   // Without a payee the description is already the title, so it is not repeated below.
   const showsDescription = trade ? Boolean(tradeDetail) : Boolean(transaction.counterparty) || !transaction.description;
+  // That description keeps its own muted style, so it does not read as a payee.
+  const descriptionAsTitle = !trade && !showsDescription;
   const transfer = transaction.type === "transfer";
   // Transfers, balance entries and trade legs never count in reports, so the list shows no category for them; the edit dialog still has it.
   const categorized = countedTransactionTypes.includes(transaction.type);
@@ -106,7 +108,7 @@ function TransactionRow({
   return (
     <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"])}>
       <th role="rowheader" scope="row" className={styles["payee"]}>
-        <div className={clsx(styles["transaction-name"], !showsDescription && styles["title-only"])}>
+        <div className={clsx(styles["transaction-name"], !showsDescription && styles["title-only"], descriptionAsTitle && styles["description-only"])}>
           <strong className={styles["name"]}>
             <button
               className={styles["edit-transaction"]}
