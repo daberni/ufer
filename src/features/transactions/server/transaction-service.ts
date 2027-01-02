@@ -10,13 +10,14 @@ import { requireWritableManualAccount } from "./booking-accounts";
 import { categoryExists } from "@/features/categorization/server/category-repository";
 import { listRules } from "@/features/categorization/server/rule-repository";
 import { entryTransactionTypes } from "@/lib/transaction-types";
-import { createManualTransaction, deleteManualTransaction, findEntryAccount, updateManualTransaction, type ManualEntryResult } from "./manual-transaction-repository";
-import { deleteImportedTransaction } from "./imported-transaction-repository";
+import { createManualTransaction, deleteManualTransaction, findEntryAccount, refusable, updateManualTransaction, type ManualEntryResult } from "./manual-transaction-repository";
+import { markDeleted } from "./imported-transaction-repository";
+import { deletionRefusal } from "./deletion-decision";
 import { returnTransactionToRules, saveTransactionDetails, setTransactionCategory, setTransactionHidden } from "./transaction-repository";
 import { isSplit, type SplitChange } from "./split-repository";
 import { splitDecision, splitInput } from "./split-service";
 import { manualLinkDays } from "./transfer-pairing";
-import { readTransferOptions } from "./transfer-subjects";
+import { findCounterpart, findSubject, readTransferOptions } from "./transfer-subjects";
 import type { TransferTarget } from "./type-change-decision";
 import { formatCount } from "@/lib/locale";
 import { currentFormatLocale } from "@/server/http/request-locale";
@@ -284,6 +285,27 @@ async function withBankSyncLease(bankLinked: boolean, write: () => Promise<Manua
   }
 
   return withLease(syncLease, "A sync is running. Change the booking after it has finished.", write);
+}
+
+/** Deletes a booking a file import saved on a manual account; the decision and the write share one transaction. */
+function deleteImportedTransaction(id: string, at: string) {
+  return refusable(async tx => {
+    const subject = await findSubject(tx, id);
+
+    if (!subject) {
+      return "not_found";
+    }
+
+    const refusal = deletionRefusal(subject, await findCounterpart(tx, subject));
+
+    if (refusal) {
+      return refusal;
+    }
+
+    await markDeleted(tx, subject, at);
+
+    return "saved";
+  });
 }
 
 /** Deletes a transaction entered in Ufer or imported from a file into a manual account; later imports skip a deleted file row. */
