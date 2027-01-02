@@ -142,7 +142,7 @@ Use the same synthetic data for these end-to-end checks; they are pending, not c
 
 Open work grouped by phase, in priority order. Budgets and forecasting have lower priority than reliable insights and brokerage accounts.
 
-1. **Insights:** an insights page that evaluates income, expenses and net worth over a chosen period against the previous period, with a category breakdown, category history reached from the overview, configurable reports and the full net-worth history ([#249](https://github.com/daberni/ufer/issues/249), [#87](https://github.com/daberni/ufer/issues/87)), plus category grouping or tags ([#387](https://github.com/daberni/ufer/issues/387)).
+1. **Insights:** an insights page that evaluates income, expenses and net worth over a chosen period against the previous period, with a category breakdown, category history reached from the overview, an account filter, the full net-worth history and category trends ([#249](https://github.com/daberni/ufer/issues/249), [#87](https://github.com/daberni/ufer/issues/87)); it stays one fixed page with a shared period instead of configurable tiles, plus category grouping or tags ([#387](https://github.com/daberni/ufer/issues/387)).
 2. **Planning (lower priority):** budgets, recurring entries and forecasting (feature comparison K-04).
 3. **Platform (last):** user management with enforced roles (owner and member exist, but routes do not enforce different rights), OpenID Connect single sign-on ([#389](https://github.com/daberni/ufer/issues/389)), localized server errors ([#386](https://github.com/daberni/ufer/issues/386)), PostgreSQL and multi-tenant hosting. A hosted service is a medium-term goal.
 

@@ -42,13 +42,22 @@ function unbalancedNote(transaction: Transaction, split: TransactionSplit, local
   });
 }
 
-/** The split cell of a transaction row: how many categories, flagged when the parts no longer add up to the booking. Pressing the row opens the split in the edit dialog. */
+/** Marks a split booking, or warns when its parts no longer add up. Decorative: SplitTag always accompanies it. */
+export function SplitGlyph({ split }: {
+  split: TransactionSplit;
+}) {
+  return split.balanced ? <Split size={14} aria-hidden="true" /> : <CircleAlert className={styles["warning-icon"]} size={14} aria-hidden="true" />;
+}
+
+/** The split cell of a transaction row: how many categories, flagged when the parts no longer add up to the booking. Beside a tile that shows its glyph, only the text remains. Pressing the row opens the split in the edit dialog. */
 export function SplitTag({
   transaction,
-  split
+  split,
+  besideTile
 }: {
   transaction: Transaction;
   split: TransactionSplit;
+  besideTile: boolean;
 }) {
   const locale = useLocale();
   const t = useTranslations("transactions.split");
@@ -58,8 +67,8 @@ export function SplitTag({
   const warning = split.balanced ? undefined : unbalancedNote(transaction, split, locale, t);
 
   return (
-    <span className={clsx(styles["tag"], !split.balanced && styles["unbalanced"])} title={warning}>
-      {split.balanced ? <Split size={14} aria-hidden="true" /> : <CircleAlert size={14} aria-hidden="true" />}
+    <span className={clsx(besideTile ? styles["text"] : styles["tag"], !split.balanced && styles["unbalanced"])} title={warning}>
+      {!besideTile && <SplitGlyph split={split} />}
       <span>{label}</span>
       {warning && <span className={ui["visually-hidden"]}>{` ${warning}`}</span>}
     </span>

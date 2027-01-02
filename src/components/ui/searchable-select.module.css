@@ -24,6 +24,13 @@
 .control.inline .toggle {
   display: var(--inline-select-toggle, flex);
 }
+/* A row that shows the selection's icon elsewhere hides it here and sets the text's inset. */
+.control.inline .selected-icon {
+  display: var(--inline-select-icon, flex);
+}
+.control.inline > .input:first-child {
+  padding-left: var(--inline-select-inset, var(--space-3));
+}
 .control.inline .toggle svg {
   opacity: var(--inline-select-indicator-opacity, 0);
 }
