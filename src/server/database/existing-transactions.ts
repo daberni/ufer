@@ -17,7 +17,7 @@ export function existingTransactionsAs(alias: string) {
 }
 
 /**
- * Every stored booking, deleted ones included, for the few reads that need them: an import recognizing its rows, checks for taken references and the demo seed.
+ * Every stored booking, deleted ones included, for the few reads that need them: an import recognizing its rows and its stated opening balance, checks for taken references and the demo seed.
  * LEFT JOINs to a transfer's counterpart or a trade's cash side use it too: SQLite copies a filtered source there instead of using the index, and a deleted booking is never linked to either.
  */
 export const storedTransactions = transactions;

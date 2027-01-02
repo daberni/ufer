@@ -117,7 +117,7 @@ export async function findImportTarget(id: string) {
   }).from(accounts).where(and(eq(accounts.id, id), bookableAccount)).get();
 }
 
-/** Rows that decide a new import account's opening balance: all but those the import itself saved hidden, which the shown balance never includes. */
+/** Stored rows that decide a new import account's opening balance, also those a person excluded or deleted later: all but those the import itself saved hidden, which the shown balance never includes. */
 const countedTowardOpening = sql`(${transactions.suppressed_at} IS NULL OR ${transactions.suppressed_at}<>${transactions.created_at})`;
 
 /** The opening balance an import booked on its new account under one of the given IDs, with the sum of the account's other transactions. */
@@ -133,10 +133,10 @@ export async function findImportOpening(accountId: string, ids: string[]) {
     return null;
   }
 
-  // Rows a person hid later count here too: this sum identifies the import's stated balance, which they did not change. Rows hidden by the import never counted toward it.
+  // Rows a person hid or deleted later count here too: this sum identifies the import's stated balance, which they did not change. Rows hidden by the import never counted toward it.
   const others = await db.select({
     total: sql<number>`COALESCE(SUM(${transactions.amount_minor}),0)`.mapWith(Number)
-  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, opening.id), countedTowardOpening)).get();
+  }).from(storedTransactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, opening.id), countedTowardOpening)).get();
 
   return {
     ...opening,
@@ -316,7 +316,7 @@ async function saveImportedParts(tx: DatabaseTransaction, inserted: {
 export async function readOpeningOthers(tx: DatabaseTransaction, accountId: string, openingId: string) {
   const others = await tx.select({
     total: sql<number>`COALESCE(SUM(${transactions.amount_minor}),0)`.mapWith(Number)
-  }).from(existingTransactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, openingId), countedTowardOpening)).get();
+  }).from(storedTransactions).where(and(eq(transactions.account_id, accountId), ne(transactions.id, openingId), countedTowardOpening)).get();
 
   return others?.total ?? 0;
 }
