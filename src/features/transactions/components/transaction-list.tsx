@@ -87,16 +87,16 @@ function TransactionRow({
   const original = originalAmount(transaction, locale);
   const trade = transaction.trade;
   // A trade's cash side leads with the trade itself; its own entry names the brokerage account below, a linked bank booking keeps its bank text there.
-  const tradeTitle = trade && t("list.trade", {
+  const title = trade ? t("list.trade", {
     side: trade.side,
     quantity: formatQuantity(trade.quantity_micros, locale),
     security: trade.security_name
-  });
-  const tradeDetail = trade && (trade.entry_owned ? trade.account_name : transaction.counterparty || transaction.description);
-  const subject = tradeTitle || transaction.counterparty || transaction.description || t(`types.${transaction.type}`);
-  const detail = (trade ? tradeDetail : transaction.description) ?? "";
-  // Without a payee the description is already the title, so it is not repeated below.
-  const showsDescription = trade ? Boolean(tradeDetail) : Boolean(transaction.counterparty) || !transaction.description;
+  }) : transaction.counterparty;
+  const description = trade?.entry_owned ? trade.account_name : (trade && transaction.counterparty) || transaction.description;
+  const subject = title || description || t(`types.${transaction.type}`);
+  // Without a payee the description takes the title's place in its own muted style, so it does not read as a payee.
+  const descriptionAsTitle = !title && Boolean(description);
+  const detail = descriptionAsTitle ? null : description || (trade ? null : t("list.noDescription"));
   const transfer = transaction.type === "transfer";
   // Transfers, balance entries and trade legs never count in reports, so the list shows no category for them; the edit dialog still has it.
   const categorized = countedTransactionTypes.includes(transaction.type);
@@ -106,7 +106,7 @@ function TransactionRow({
   return (
     <tr role="row" className={clsx(styles["row"], transaction.hidden && styles["hidden"])}>
       <th role="rowheader" scope="row" className={styles["payee"]}>
-        <div className={clsx(styles["transaction-name"], !showsDescription && styles["title-only"])}>
+        <div className={clsx(styles["transaction-name"], !detail && styles["title-only"], descriptionAsTitle && styles["description-only"])}>
           <strong className={styles["name"]}>
             <button
               className={styles["edit-transaction"]}
@@ -121,9 +121,9 @@ function TransactionRow({
               </Tooltip>
             </button>
           </strong>
-          {showsDescription ? (
+          {detail ? (
             <Tooltip text={detail} describes={false} onlyWhenTruncated>
-              {trigger => <span {...trigger} className={styles["description"]}>{detail || t("list.noDescription")}</span>}
+              {trigger => <span {...trigger} className={styles["description"]}>{detail}</span>}
             </Tooltip>
           ) : (
             <>
